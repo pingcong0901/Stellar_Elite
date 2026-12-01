@@ -1,0 +1,45 @@
+package com.stellarelite.core.data
+
+import com.stellarelite.core.config.BuildConfig
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.realtime.Realtime
+import io.github.jan.supabase.storage.Storage
+
+/** Supabase 连接配置。anon key 是公开密钥，安全性由数据库 RLS 保证；service_role key 绝不能放进任何一端。 */
+data class SupabaseConfig(val url: String, val anonKey: String) {
+    val isConfigured: Boolean get() = url.isNotBlank() && anonKey.isNotBlank()
+
+    companion object {
+        /** 构建时从 local.properties 注入的默认配置。 */
+        val Default = SupabaseConfig(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY)
+    }
+}
+
+fun createStellarSupabaseClient(config: SupabaseConfig): SupabaseClient {
+    require(config.isConfigured) {
+        "Supabase 未配置：请在根目录 local.properties 中填写 supabase.url 与 supabase.anonKey（参考 local.properties.example）"
+    }
+    return createSupabaseClient(supabaseUrl = config.url, supabaseKey = config.anonKey) {
+        install(Auth)
+        install(Postgrest)
+        install(Realtime)
+        install(Storage)
+    }
+}
+
+/** 数据库表名与 RPC 名，集中管理避免散落的字符串。 */
+internal object Db {
+    const val PROFILES = "profiles"
+    const val DRIVERS = "drivers"
+    const val VEHICLES = "vehicles"
+    const val ORDERS = "orders"
+
+    const val RPC_CREATE_ORDER = "create_order"
+    const val RPC_ACCEPT_ORDER = "accept_order"
+    const val RPC_ADVANCE_ORDER = "advance_order_status"
+    const val RPC_CANCEL_ORDER = "cancel_order"
+    const val RPC_SET_DRIVER_VERIFICATION = "set_driver_verification"
+}

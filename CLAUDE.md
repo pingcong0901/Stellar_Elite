@@ -1,0 +1,24 @@
+# 星域臻旅 开发约定
+
+三端（乘客 / 司机 / 后台）出行平台，Kotlin Multiplatform + Compose Multiplatform，后端 Supabase。架构详见 `docs/ARCHITECTURE.md`。
+
+## 规则
+
+- 与用户交流、代码注释、界面文案使用中文。
+- 业务规则放 `shared/core`，通用 UI 放 `shared/designsystem`，各端界面放 `apps/*`。
+- 客户端只用 anon key；任何权限都由 RLS / RPC 保证，不要在客户端做“安全检查”来代替数据库约束。
+- 修改订单状态机时同时改 `OrderStatus.kt` 与迁移中的 `order_transition_allowed()`，并更新两边的测试。
+- 数据库变更一律新增迁移文件（`supabase/migrations/<时间戳>_<描述>.sql`），不要修改已发布的迁移。
+- 依赖版本统一在 `gradle/libs.versions.toml` 中管理。
+
+## 常用命令
+
+```bash
+./gradlew :shared:core:jvmTest                         # 单元测试
+./gradlew :apps:passenger:androidApp:assembleDebug     # 乘客端 APK
+./gradlew :apps:driver:androidApp:assembleDebug        # 司机端 APK
+./gradlew :apps:admin:compileKotlinWasmJs              # 后台 Web 编译
+psql -v ON_ERROR_STOP=1 -f supabase/tests/supabase_stub.sql \
+  -f supabase/migrations/20261201000000_init_schema.sql \
+  -f supabase/tests/order_flow_test.sql                 # 数据库测试（空 Postgres 16）
+```

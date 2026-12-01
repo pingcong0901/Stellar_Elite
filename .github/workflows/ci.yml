@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  database:
+    name: 数据库迁移与订单流程测试
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run migration + tests
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 \
+            -f supabase/tests/supabase_stub.sql \
+            -f supabase/migrations/20261201000000_init_schema.sql \
+            -f supabase/tests/order_flow_test.sql
+
+  build:
+    name: 编译三端 + 单元测试
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-37.2"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        run: >-
+          ./gradlew
+          :shared:core:jvmTest
+          :apps:passenger:androidApp:assembleDebug
+          :apps:driver:androidApp:assembleDebug
+          :apps:admin:compileKotlinJvm
+          :apps:admin:compileKotlinWasmJs
+
+  ios:
+    name: iOS 框架编译
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Link iOS frameworks
+        run: >-
+          ./gradlew
+          :apps:passenger:app:linkDebugFrameworkIosSimulatorArm64
+          :apps:driver:app:linkDebugFrameworkIosSimulatorArm64

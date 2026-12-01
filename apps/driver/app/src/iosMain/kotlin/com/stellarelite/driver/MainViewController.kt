@@ -1,0 +1,11 @@
+package com.stellarelite.driver
+
+import androidx.compose.ui.window.ComposeUIViewController
+import com.stellarelite.core.di.initStellarKoin
+import platform.UIKit.UIViewController
+
+/** iOS 入口：在 Xcode 工程的 SwiftUI 中通过 UIViewControllerRepresentable 调用。 */
+fun MainViewController(): UIViewController {
+    initStellarKoin()
+    return ComposeUIViewController { DriverApp() }
+}
