@@ -4,7 +4,11 @@ import com.stellarelite.core.data.AuthRepository
 import com.stellarelite.core.data.DriverRepository
 import com.stellarelite.core.data.OrderRepository
 import com.stellarelite.core.data.SupabaseConfig
+import com.stellarelite.core.i18n.ZhStrings
+import com.stellarelite.core.model.AppLanguage
 import com.stellarelite.core.model.CreateOrderRequest
+import com.stellarelite.core.model.Currency
+import com.stellarelite.core.model.formatMoney
 import com.stellarelite.core.model.DriverOnlineStatus
 import com.stellarelite.core.model.DriverVerificationStatus
 import com.stellarelite.core.model.OrderStatus
@@ -71,9 +75,9 @@ class LiveFlowTest {
 
         // ---- 注册与登录 ----
         val passengerAuth = AuthRepository(passengerClient)
-        passengerAuth.signUp("qa.passenger.$tag@stellarelite.test", password, "测试乘客$tag", UserRole.PASSENGER)
+        passengerAuth.signUp("qa.passenger.$tag@stellarelite.test", password, "测试乘客$tag", "+60123450000", UserRole.PASSENGER, AppLanguage.ZH)
         val driverAuth = AuthRepository(driverClient)
-        driverAuth.signUp("qa.driver.$tag@stellarelite.test", password, "测试司机$tag", UserRole.DRIVER)
+        driverAuth.signUp("qa.driver.$tag@stellarelite.test", password, "测试司机$tag", "+6591230000", UserRole.DRIVER, AppLanguage.EN)
         AuthRepository(adminClient).signIn(adminEmail, adminPassword)
 
         assertEquals(UserRole.PASSENGER, passengerAuth.currentProfile()?.role)
@@ -89,18 +93,20 @@ class LiveFlowTest {
         // ---- 乘客下单 ----
         val order = passengerOrders.createOrder(
             CreateOrderRequest(
+                cityCode = "KUL",
                 vehicleClass = VehicleClass.PREMIUM,
-                pickupAddress = "上海浦东国际机场 T2", pickupLat = 31.1443, pickupLng = 121.8083,
-                dropoffAddress = "外滩华尔道夫酒店", dropoffLat = 31.2397, dropoffLng = 121.4900,
+                pickupAddress = "KLIA", pickupLat = 2.7456, pickupLng = 101.7099,
+                dropoffAddress = "KLCC", dropoffLat = 3.1579, dropoffLng = 101.7123,
                 passengerNote = "联调测试 $tag",
             ),
         )
         assertEquals(OrderStatus.PENDING, order.status)
         assertTrue((order.estimatedFare ?: 0.0) > 0, "应有预估价")
-        println("下单成功：${order.orderNo} 预估 ¥${order.estimatedFare}")
+        assertEquals(Currency.MYR, order.currency)
+        println("下单成功：${order.orderNo} 预估 ${formatMoney(order.estimatedFare ?: 0.0, order.currency)}")
 
         // ---- 司机：未审核不能上线 ----
-        val vehicle = driverRepo.addVehicle("沪QA$tag", "奔驰", "E 300L", "黑色", VehicleClass.PREMIUM)
+        val vehicle = driverRepo.addVehicle("QA $tag", "Mercedes-Benz", "E 300", "Black", VehicleClass.PREMIUM)
         expectFailure("未审核司机上线") { driverRepo.setOnlineStatus(DriverOnlineStatus.ONLINE) }
         expectFailure("司机自己调用审核") { driverRepo.setVerification(vehicle.driverId, DriverVerificationStatus.APPROVED) }
 
@@ -127,7 +133,7 @@ class LiveFlowTest {
                 expectFailure("上车后乘客取消") { passengerOrders.cancelOrder(order.id, "测试") }
             }
             current = driverOrders.advanceStatus(order.id, next).status
-            println("状态 → ${current.displayName}")
+            println("状态 → ${ZhStrings.status(current)}")
         }
         val done = passengerOrders.getOrder(order.id)
         assertEquals(OrderStatus.COMPLETED, done?.status)
@@ -136,7 +142,7 @@ class LiveFlowTest {
 
         // ---- 取消流程 + 后台可见 ----
         val order2 = passengerOrders.createOrder(
-            CreateOrderRequest(VehicleClass.PREMIUM, "上海虹桥站", 31.1947, 121.3203, "陆家嘴金融中心", 31.2397, 121.4998),
+            CreateOrderRequest("KUL", VehicleClass.PREMIUM, "KL Sentral", 3.1340, 101.6865, "Pavilion KL", 3.1490, 101.7133),
         )
         driverOrders.acceptOrder(order2.id, vehicle.id)
         assertEquals(OrderStatus.CANCELLED, passengerOrders.cancelOrder(order2.id, "行程有变").status)

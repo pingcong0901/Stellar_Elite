@@ -1,6 +1,9 @@
 package com.stellarelite.passenger
 
 import com.stellarelite.core.data.OrderRepository
+import com.stellarelite.core.data.ReferenceRepository
+import com.stellarelite.core.i18n.Strings
+import com.stellarelite.core.model.City
 import com.stellarelite.core.model.CreateOrderRequest
 import com.stellarelite.core.model.Order
 import com.stellarelite.core.model.VehicleClass
@@ -17,16 +20,26 @@ data class PassengerHomeState(
     val loading: Boolean = false,
     val activeOrder: Order? = null,
     val history: List<Order> = emptyList(),
+    val cities: List<City> = emptyList(),
     val error: String? = null,
 )
 
 /** 乘客首页的状态与操作。 */
-class PassengerHomeModel(private val orders: OrderRepository, private val scope: CoroutineScope) {
+class PassengerHomeModel(
+    private val orders: OrderRepository,
+    private val reference: ReferenceRepository,
+    private val scope: CoroutineScope,
+    private val strings: () -> Strings,
+) {
     private val _state = MutableStateFlow(PassengerHomeState())
     val state: StateFlow<PassengerHomeState> = _state.asStateFlow()
     private var watchJob: Job? = null
 
     fun refresh() = launchCatching {
+        if (_state.value.cities.isEmpty()) {
+            val cities = reference.activeCities()
+            _state.update { it.copy(cities = cities) }
+        }
         val list = orders.myOrders()
         val active = list.firstOrNull { !it.status.isTerminal }
         _state.update { it.copy(activeOrder = active, history = list.filter { o -> o.status.isTerminal }) }
@@ -36,9 +49,10 @@ class PassengerHomeModel(private val orders: OrderRepository, private val scope:
     fun callCar(from: Place, to: Place, vehicleClass: VehicleClass, note: String?) = launchCatching {
         val order = orders.createOrder(
             CreateOrderRequest(
+                cityCode = from.cityCode,
                 vehicleClass = vehicleClass,
-                pickupAddress = from.name, pickupLat = from.lat, pickupLng = from.lng,
-                dropoffAddress = to.name, dropoffLat = to.lat, dropoffLng = to.lng,
+                pickupAddress = from.name(strings().language), pickupLat = from.lat, pickupLng = from.lng,
+                dropoffAddress = to.name(strings().language), dropoffLat = to.lat, dropoffLng = to.lng,
                 passengerNote = note?.takeIf { it.isNotBlank() },
             ),
         )
@@ -69,7 +83,7 @@ class PassengerHomeModel(private val orders: OrderRepository, private val scope:
     private fun launchCatching(block: suspend () -> Unit) {
         scope.launch {
             _state.update { it.copy(loading = true, error = null) }
-            runCatching { block() }.onFailure { e -> _state.update { it.copy(error = e.toUserMessage()) } }
+            runCatching { block() }.onFailure { e -> _state.update { it.copy(error = e.toUserMessage(strings())) } }
             _state.update { it.copy(loading = false) }
         }
     }

@@ -12,6 +12,8 @@ data class Profile(
     @SerialName("full_name") val fullName: String? = null,
     val phone: String? = null,
     @SerialName("avatar_url") val avatarUrl: String? = null,
+    @SerialName("preferred_language") val preferredLanguage: AppLanguage? = null,
+    @SerialName("preferred_currency") val preferredCurrency: Currency? = null,
     @SerialName("created_at") val createdAt: Instant? = null,
 )
 
@@ -25,6 +27,8 @@ data class Driver(
     @SerialName("current_lat") val currentLat: Double? = null,
     @SerialName("current_lng") val currentLng: Double? = null,
     val rating: Double? = null,
+    /** 运营城市（由后台设置）；为空表示可接所有城市的单。 */
+    @SerialName("city_code") val cityCode: String? = null,
 )
 
 /** public.vehicles：司机名下车辆。 */
@@ -53,6 +57,10 @@ data class Order(
     @SerialName("vehicle_id") val vehicleId: String? = null,
     @SerialName("vehicle_class") val vehicleClass: VehicleClass,
     val status: OrderStatus,
+    @SerialName("city_code") val cityCode: String,
+    /** 计价币种 = 城市币种（吉隆坡 MYR、新加坡 SGD）。 */
+    val currency: Currency,
+    @SerialName("estimated_distance_km") val estimatedDistanceKm: Double? = null,
     @SerialName("pickup_address") val pickupAddress: String,
     @SerialName("pickup_lat") val pickupLat: Double,
     @SerialName("pickup_lng") val pickupLng: Double,
@@ -74,6 +82,7 @@ data class Order(
 /** 乘客下单请求，对应 RPC public.create_order 的参数。 */
 @Serializable
 data class CreateOrderRequest(
+    @SerialName("p_city_code") val cityCode: String,
     @SerialName("p_vehicle_class") val vehicleClass: VehicleClass,
     @SerialName("p_pickup_address") val pickupAddress: String,
     @SerialName("p_pickup_lat") val pickupLat: Double,

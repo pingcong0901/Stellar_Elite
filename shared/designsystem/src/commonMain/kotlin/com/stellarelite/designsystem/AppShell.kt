@@ -6,7 +6,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.intl.Locale
+import com.stellarelite.core.data.ReferenceRepository
+import com.stellarelite.core.i18n.Strings
+import com.stellarelite.core.i18n.stringsFor
+import com.stellarelite.core.model.AppLanguage
+import com.stellarelite.core.model.Currency
+import com.stellarelite.core.model.ExchangeRates
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,45 +45,98 @@ import org.koin.compose.koinInject
 
 /**
  * 三端统一的应用外壳：主题 → Supabase 配置检查 → 登录 → 角色校验 → 业务内容。
- * 各端只需要提供 [content]。
+ * 同时按用户偏好提供界面语言（[LocalStrings]）与金额换算设置（[LocalMoneyDisplay]）。
+ * 各端只需要提供 [content]；标题与副标题按语言取，所以传函数。
  */
 @Composable
 fun StellarAppShell(
     role: UserRole,
-    appTitle: String,
-    appSubtitle: String,
+    appTitle: (Strings) -> String,
+    appSubtitle: (Strings) -> String,
     allowSignUp: Boolean = role != UserRole.ADMIN,
     /** 传入则启动时检查新版本（Android / 后台桌面版）；iOS 与开发预览传 null。 */
     buildInfo: AppBuildInfo? = null,
     content: @Composable (profile: Profile, session: SessionController) -> Unit,
 ) {
-    StellarTheme {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            UpdatePrompt(buildInfo)
-            if (!SupabaseConfig.Default.isConfigured) {
-                MessageScreen("尚未配置 Supabase", "请复制 local.properties.example 为 local.properties，填写 supabase.url 与 supabase.anonKey 后重新构建。")
-                return@Surface
-            }
-            val scope = rememberCoroutineScope()
-            val auth: AuthRepository = koinInject()
-            val session = remember(role) { SessionController(auth = auth, scope = scope, requiredRole = role) }
-            val state by session.state.collectAsState()
-            val profile = state.profile
-            when {
-                state.checking -> LoadingScreen()
-                profile == null -> AuthScreen(
-                    title = appTitle,
-                    subtitle = appSubtitle,
-                    allowSignUp = allowSignUp,
-                    loading = state.loading,
-                    error = state.error,
-                    onSignIn = session::signIn,
-                    onSignUp = session::signUp,
-                )
-                else -> content(profile, session)
+    val scope = rememberCoroutineScope()
+    val systemLanguage = remember { AppLanguage.fromSystem(Locale.current.language) }
+    val session: SessionController? = if (SupabaseConfig.Default.isConfigured) {
+        val auth: AuthRepository = koinInject()
+        remember(role) { SessionController(auth = auth, scope = scope, requiredRole = role, initialLanguage = systemLanguage) }
+    } else null
+    val state = session?.state?.collectAsState()?.value
+    val t = stringsFor(state?.language ?: systemLanguage)
+
+    CompositionLocalProvider(LocalStrings provides t) {
+        StellarTheme {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                UpdatePrompt(buildInfo)
+                if (session == null || state == null) {
+                    MessageScreen(t.notConfiguredTitle, t.notConfiguredMessage)
+                    return@Surface
+                }
+                val profile = state.profile
+                when {
+                    state.checking -> LoadingScreen()
+                    profile == null -> AuthScreen(
+                        title = appTitle(t),
+                        subtitle = appSubtitle(t),
+                        allowSignUp = allowSignUp,
+                        loading = state.loading,
+                        error = state.error,
+                        language = state.language,
+                        onLanguageChange = session::setLanguage,
+                        onSignIn = session::signIn,
+                        onSignUp = session::signUp,
+                    )
+                    else -> {
+                        val reference: ReferenceRepository = koinInject()
+                        var rates by remember { mutableStateOf(ExchangeRates.Empty) }
+                        LaunchedEffect(profile.id) { runCatching { reference.exchangeRates() }.onSuccess { rates = it } }
+                        CompositionLocalProvider(LocalMoneyDisplay provides MoneyDisplay(profile.preferredCurrency, rates)) {
+                            content(profile, session)
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+/** 顶栏上的“设置”按钮：语言、参考币种。 */
+@Composable
+fun SettingsButton(session: SessionController, showCurrency: Boolean = true) {
+    var open by remember { mutableStateOf(false) }
+    TextButton(onClick = { open = true }) { Text(strings.settings) }
+    if (open) SettingsDialog(session, showCurrency) { open = false }
+}
+
+@Composable
+fun SettingsDialog(session: SessionController, showCurrency: Boolean, onDismiss: () -> Unit) {
+    val state by session.state.collectAsState()
+    val t = strings
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t.settings) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(t.languageLabel, style = MaterialTheme.typography.titleSmall)
+                LanguageSwitch(state.language, session::setLanguage)
+                if (showCurrency) {
+                    Text(t.displayCurrency, style = MaterialTheme.typography.titleSmall)
+                    val current = state.profile?.preferredCurrency
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = current == null, onClick = { session.setDisplayCurrency(null) }, label = { Text(t.orderCurrencyOnly) })
+                        Currency.entries.forEach { c ->
+                            FilterChip(selected = current == c, onClick = { session.setDisplayCurrency(c) }, label = { Text(c.name) })
+                        }
+                    }
+                    Text(t.displayCurrencyHint, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
+    )
 }
 
 @Composable

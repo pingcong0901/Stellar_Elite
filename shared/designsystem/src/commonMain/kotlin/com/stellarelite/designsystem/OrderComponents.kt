@@ -26,10 +26,7 @@ fun OrderStatus.color(): Color = when (this) {
 }
 
 @Composable
-fun OrderStatusChip(status: OrderStatus) = StatusChip(status.displayName, status.color())
-
-fun formatFare(value: Double?): String =
-    if (value == null) "--" else "¥" + ((value * 100).toLong() / 100.0).toString()
+fun OrderStatusChip(status: OrderStatus) = StatusChip(strings.status(status), status.color())
 
 /** 订单摘要卡片，三端列表通用；[actions] 放各端自己的按钮。 */
 @Composable
@@ -37,14 +34,17 @@ fun OrderCard(order: Order, modifier: Modifier = Modifier, actions: @Composable 
     Card(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(order.vehicleClass.displayName, fontWeight = FontWeight.SemiBold)
+                Text(strings.vehicleClass(order.vehicleClass), fontWeight = FontWeight.SemiBold)
                 OrderStatusChip(order.status)
             }
-            Text("起：${order.pickupAddress}", style = MaterialTheme.typography.bodyMedium)
-            Text("终：${order.dropoffAddress}", style = MaterialTheme.typography.bodyMedium)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(order.orderNo, style = MaterialTheme.typography.labelSmall)
-                Text(formatFare(order.finalFare ?: order.estimatedFare), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Text(strings.pickupLine(order.pickupAddress), style = MaterialTheme.typography.bodyMedium)
+            Text(strings.dropoffLine(order.dropoffAddress), style = MaterialTheme.typography.bodyMedium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text(order.orderNo, style = MaterialTheme.typography.labelSmall)
+                    order.estimatedDistanceKm?.let { Text(strings.distance(it), style = MaterialTheme.typography.labelSmall) }
+                }
+                Text(fareText(order.finalFare ?: order.estimatedFare, order.currency), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }
             actions()
         }

@@ -2,6 +2,9 @@ package com.stellarelite.driver
 
 import com.stellarelite.core.data.DriverRepository
 import com.stellarelite.core.data.OrderRepository
+import com.stellarelite.core.data.ReferenceRepository
+import com.stellarelite.core.i18n.Strings
+import com.stellarelite.core.model.City
 import com.stellarelite.core.model.Driver
 import com.stellarelite.core.model.DriverOnlineStatus
 import com.stellarelite.core.model.Order
@@ -25,6 +28,7 @@ data class DriverHomeState(
     val vehicles: List<Vehicle> = emptyList(),
     val activeOrder: Order? = null,
     val pendingOrders: List<Order> = emptyList(),
+    val cities: List<City> = emptyList(),
     val error: String? = null,
 ) {
     val isOnline: Boolean get() = driver?.onlineStatus != null && driver.onlineStatus != DriverOnlineStatus.OFFLINE
@@ -34,7 +38,9 @@ data class DriverHomeState(
 class DriverHomeModel(
     private val drivers: DriverRepository,
     private val orders: OrderRepository,
+    private val reference: ReferenceRepository,
     private val scope: CoroutineScope,
+    private val strings: () -> Strings,
 ) {
     private val _state = MutableStateFlow(DriverHomeState())
     val state: StateFlow<DriverHomeState> = _state.asStateFlow()
@@ -42,6 +48,10 @@ class DriverHomeModel(
     private var watchJob: Job? = null
 
     fun refresh() = launchCatching {
+        if (_state.value.cities.isEmpty()) {
+            val cities = reference.activeCities()
+            _state.update { it.copy(cities = cities) }
+        }
         val driver = drivers.myDriverProfile()
         val vehicles = drivers.myVehicles()
         val active = orders.myOrders(limit = 20).firstOrNull { it.driverId == driver?.id && !it.status.isTerminal }
@@ -62,7 +72,7 @@ class DriverHomeModel(
 
     fun accept(order: Order) = launchCatching {
         val vehicle = _state.value.vehicles.firstOrNull { it.isActive && it.vehicleClass == order.vehicleClass }
-            ?: error("没有与该订单车型匹配的可用车辆")
+            ?: error(strings().noMatchingVehicle)
         val accepted = orders.acceptOrder(order.id, vehicle.id)
         _state.update { it.copy(activeOrder = accepted, pendingOrders = emptyList()) }
         refresh()
@@ -101,7 +111,7 @@ class DriverHomeModel(
             runCatching {
                 orders.observeOrder(order.id).collect { updated ->
                     if (updated.status == OrderStatus.CANCELLED) {
-                        _state.update { it.copy(error = "乘客已取消订单 ${updated.orderNo}") }
+                        _state.update { it.copy(error = strings().passengerCancelled(updated.orderNo)) }
                         refresh()
                     } else {
                         _state.update { it.copy(activeOrder = updated) }
@@ -114,7 +124,7 @@ class DriverHomeModel(
     private fun launchCatching(block: suspend () -> Unit) {
         scope.launch {
             _state.update { it.copy(loading = true, error = null) }
-            runCatching { block() }.onFailure { e -> _state.update { it.copy(error = e.toUserMessage()) } }
+            runCatching { block() }.onFailure { e -> _state.update { it.copy(error = e.toUserMessage(strings())) } }
             _state.update { it.copy(loading = false) }
         }
     }

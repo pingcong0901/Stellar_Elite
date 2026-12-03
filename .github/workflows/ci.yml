@@ -26,6 +26,7 @@ jobs:
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 \
             -f supabase/tests/supabase_stub.sql \
             -f supabase/migrations/20261201000000_init_schema.sql \
+            -f supabase/migrations/20261203000000_cities_currency_i18n.sql \
             -f supabase/tests/order_flow_test.sql
 
   build:

@@ -54,6 +54,13 @@ class DriverRepository(private val supabase: SupabaseClient) {
             order("created_at", SortOrder.ASCENDING)
         }.decodeList()
 
+    /** 后台设置司机运营城市（只有管理员能改，数据库触发器拦截司机自改）；null 表示不限城市。 */
+    suspend fun setDriverCity(driverId: String, cityCode: String?) {
+        supabase.from(Db.DRIVERS).update({
+            if (cityCode == null) setToNull("city_code") else set("city_code", cityCode)
+        }) { filter { eq("id", driverId) } }
+    }
+
     /** 仅管理员可调用；数据库函数内部会校验 is_admin()。 */
     suspend fun setVerification(driverId: String, status: DriverVerificationStatus) {
         supabase.postgrest.rpc(Db.RPC_SET_DRIVER_VERIFICATION, VerificationParams(driverId, status))
@@ -90,6 +97,7 @@ data class AdminDriverRow(
     @SerialName("verification_status") val verificationStatus: DriverVerificationStatus,
     @SerialName("online_status") val onlineStatus: DriverOnlineStatus,
     val rating: Double? = null,
+    @SerialName("city_code") val cityCode: String? = null,
     val profile: ProfileSummary? = null,
 ) {
     @Serializable

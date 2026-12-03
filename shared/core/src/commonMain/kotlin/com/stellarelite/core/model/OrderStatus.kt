@@ -16,14 +16,14 @@ import kotlinx.serialization.Serializable
  * ```
  */
 @Serializable
-enum class OrderStatus(val displayName: String) {
-    @SerialName("pending") PENDING("待接单"),
-    @SerialName("assigned") ASSIGNED("已接单"),
-    @SerialName("driver_arriving") DRIVER_ARRIVING("司机前往中"),
-    @SerialName("driver_arrived") DRIVER_ARRIVED("司机已到达"),
-    @SerialName("in_progress") IN_PROGRESS("行程中"),
-    @SerialName("completed") COMPLETED("已完成"),
-    @SerialName("cancelled") CANCELLED("已取消");
+enum class OrderStatus {
+    @SerialName("pending") PENDING,
+    @SerialName("assigned") ASSIGNED,
+    @SerialName("driver_arriving") DRIVER_ARRIVING,
+    @SerialName("driver_arrived") DRIVER_ARRIVED,
+    @SerialName("in_progress") IN_PROGRESS,
+    @SerialName("completed") COMPLETED,
+    @SerialName("cancelled") CANCELLED;
 
     val isTerminal: Boolean get() = this == COMPLETED || this == CANCELLED
 

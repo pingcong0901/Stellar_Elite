@@ -11,13 +11,13 @@ enum class UserRole {
     @SerialName("admin") ADMIN,
 }
 
-/** 车型等级，对应 public.vehicle_class。 */
+/** 车型等级，对应 public.vehicle_class。显示名称见 i18n.Strings.vehicleClass。 */
 @Serializable
-enum class VehicleClass(val displayName: String) {
-    @SerialName("comfort") COMFORT("臻享舒适"),
-    @SerialName("premium") PREMIUM("臻选商务"),
-    @SerialName("luxury") LUXURY("臻耀豪华"),
-    @SerialName("business_van") BUSINESS_VAN("臻礼商务MPV"),
+enum class VehicleClass {
+    @SerialName("comfort") COMFORT,
+    @SerialName("premium") PREMIUM,
+    @SerialName("luxury") LUXURY,
+    @SerialName("business_van") BUSINESS_VAN,
 }
 
 /** 司机资质审核状态，对应 public.driver_verification_status。只有后台可修改。 */

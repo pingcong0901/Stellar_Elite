@@ -43,9 +43,12 @@ class OrderRepository(private val supabase: SupabaseClient) {
         }.decodeList()
 
     /** 后台：按状态筛选全部订单（RLS 对管理员放开）。 */
-    suspend fun listOrdersForAdmin(status: OrderStatus? = null, limit: Long = 200): List<Order> =
+    suspend fun listOrdersForAdmin(status: OrderStatus? = null, cityCode: String? = null, limit: Long = 200): List<Order> =
         supabase.from(Db.ORDERS).select {
-            if (status != null) filter { eq("status", status.dbValue()) }
+            filter {
+                if (status != null) eq("status", status.dbValue())
+                if (cityCode != null) eq("city_code", cityCode)
+            }
             order("created_at", SortOrder.DESCENDING)
             limit(limit)
         }.decodeList()

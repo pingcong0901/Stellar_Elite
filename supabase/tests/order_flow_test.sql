@@ -2,6 +2,7 @@
 -- 用法（在空的 Postgres 上）：
 --   psql -v ON_ERROR_STOP=1 -f supabase/tests/supabase_stub.sql \
 --        -f supabase/migrations/20261201000000_init_schema.sql \
+--        -f supabase/migrations/20261203000000_cities_currency_i18n.sql \
 --        -f supabase/tests/order_flow_test.sql
 -- 全部通过时最后输出 “ALL TESTS PASSED”。
 
@@ -33,8 +34,8 @@ $$;
 
 -- ---------- 准备账号（以 service_role/后台身份） ----------
 insert into auth.users (id, email, raw_user_meta_data) values
-    (:P,  'p@test',  '{"full_name":"乘客甲","role":"passenger"}'),
-    (:D,  'd@test',  '{"full_name":"司机乙","role":"driver"}'),
+    (:P,  'p@test',  '{"full_name":"乘客甲","role":"passenger","phone":"+60123456789","language":"en"}'),
+    (:D,  'd@test',  '{"full_name":"司机乙","role":"driver","phone":"0123456789"}'),
     (:D2, 'd2@test', '{"full_name":"司机丙","role":"driver"}'),
     (:A,  'a@test',  '{"full_name":"想当管理员","role":"admin"}');
 
@@ -42,6 +43,10 @@ do $$ begin
     assert (select role from profiles where id = '44444444-4444-4444-4444-444444444444') = 'passenger',
         '注册时请求 admin 必须被降级为 passenger';
     assert (select count(*) from drivers) = 2, '司机注册应自动建 drivers 记录';
+    assert (select phone = '+60123456789' and preferred_language = 'en' from profiles where id = '11111111-1111-1111-1111-111111111111'),
+        '注册时保存国际手机号与语言';
+    assert (select phone is null from profiles where id = '22222222-2222-2222-2222-222222222222'),
+        '非 E.164 格式的手机号不保存，且不影响注册';
 end $$;
 update profiles set role = 'admin' where id = :A;   -- 后台（auth.uid() 为空）授予管理员
 
@@ -51,9 +56,17 @@ set role authenticated;
 select pg_temp.act_as(:P);
 select pg_temp.expect_error($$update profiles set role = 'admin' where id = auth.uid()$$, '乘客自提管理员');
 select pg_temp.expect_error($$insert into orders (order_no, passenger_id, vehicle_class, pickup_address, pickup_lat, pickup_lng, dropoff_address, dropoff_lat, dropoff_lng) values ('X', auth.uid(), 'premium', 'a', 0, 0, 'b', 0, 0)$$, '乘客直接插入订单');
-select id as order_id from create_order('premium', '浦东国际机场 T2', 31.1443, 121.8083, '外滩华尔道夫', 31.2397, 121.4900) \gset
-select pg_temp.check((select status = 'pending' and estimated_fare > 0 from orders where id = :'order_id'), '新订单为待接单且有预估价');
-select pg_temp.expect_error($$select create_order('premium', 'a', 31, 121, 'b', 31.1, 121.1)$$, '有进行中订单时重复下单');
+select pg_temp.expect_error($$update profiles set phone = '12345' where id = auth.uid()$$, '保存非国际格式手机号');
+update profiles set preferred_currency = 'CNY' where id = auth.uid();
+select pg_temp.expect_error($$select create_order('XXX', 'premium', 'a', 3, 101, 'b', 3.1, 101.1)$$, '未开通城市下单');
+update fare_rules set base_fare = 0;   -- RLS 下不会命中任何行
+select pg_temp.check((select min(base_fare) > 0 from fare_rules), '乘客无法改价格表');
+select id as order_id from create_order('KUL', 'premium', 'KLIA 吉隆坡国际机场', 2.7456, 101.7099, 'KLCC 双子塔', 3.1579, 101.7123) \gset
+select pg_temp.check((select status = 'pending' and currency = 'MYR' and city_code = 'KUL' and order_no like 'SEKUL%'
+                             and estimated_distance_km between 45 and 47 and estimated_fare between 150 and 170
+                        from orders where id = :'order_id'), '吉隆坡订单以 MYR 计价，按价格表估价');
+select pg_temp.check((select count(*) = 2 from cities) and (select count(*) = 4 from exchange_rates), '乘客可读城市与汇率');
+select pg_temp.expect_error($$select create_order('KUL', 'premium', 'a', 3, 101, 'b', 3.1, 101.1)$$, '有进行中订单时重复下单');
 select pg_temp.expect_error($$update orders set status = 'completed'$$, '乘客直接改订单');
 
 -- ---------- 司机未审核 ----------
@@ -71,12 +84,12 @@ do $$ begin assert (select count(*) from orders) = 1, '管理员可见全部订�
 
 -- ---------- 司机登记车辆、上线、抢单 ----------
 select pg_temp.act_as(:D);
-insert into vehicles (driver_id, plate_number, brand, model, vehicle_class) values (auth.uid(), '沪A·S8888', '奔驰', 'E 300L', 'premium') returning id as d_vehicle \gset
+insert into vehicles (driver_id, plate_number, brand, model, vehicle_class) values (auth.uid(), 'WXY 8888', 'Mercedes-Benz', 'E 300', 'premium') returning id as d_vehicle \gset
 update drivers set online_status = 'online' where id = auth.uid();
 do $$ begin assert (select count(*) from orders where status = 'pending') = 1, '在线司机能看到匹配车型的待接单'; end $$;
 
 select pg_temp.act_as(:D2);
-insert into vehicles (driver_id, plate_number, brand, model, vehicle_class) values (auth.uid(), '沪A·L6666', '宝马', '7系', 'luxury') returning id as d2_vehicle \gset
+insert into vehicles (driver_id, plate_number, brand, model, vehicle_class) values (auth.uid(), 'SLX 6666L', 'BMW', '7 Series', 'luxury') returning id as d2_vehicle \gset
 update drivers set online_status = 'online' where id = auth.uid();
 do $$ begin assert (select count(*) from orders) = 0, '车型不匹配的司机看不到该单'; end $$;
 select pg_temp.expect_error(format('select accept_order(%L, %L)', :'order_id', :'d2_vehicle'), '车型不匹配仍接单');
@@ -118,9 +131,20 @@ end $$;
 select pg_temp.act_as(:P);
 do $$ begin assert (select count(*) from drivers) = 0, '行程结束后乘客看不到司机'; end $$;
 
--- ---------- 取消流程 ----------
-select id as order2 from create_order('luxury', '虹桥站', 31.19, 121.32, '陆家嘴', 31.24, 121.50) \gset
+-- ---------- 运营城市限制 + 取消流程 ----------
+select id as order2 from create_order('SIN', 'luxury', 'Changi Airport T3', 1.3555, 103.9867, 'Marina Bay Sands', 1.2834, 103.8607) \gset
+select pg_temp.check((select currency = 'SGD' and order_no like 'SESIN%' from orders where id = :'order2'), '新加坡订单以 SGD 计价');
 select pg_temp.act_as(:D2);
+select pg_temp.expect_error($$update drivers set city_code = 'SIN' where id = auth.uid()$$, '司机自改运营城市');
+select pg_temp.act_as(:A);
+update drivers set city_code = 'KUL' where id = :D2;
+select pg_temp.act_as(:D2);
+do $$ begin assert (select count(*) from orders) = 0, '吉隆坡司机看不到新加坡的单'; end $$;
+select pg_temp.expect_error(format('select accept_order(%L, %L)', :'order2', :'d2_vehicle'), '跨城市接单');
+select pg_temp.act_as(:A);
+update drivers set city_code = 'SIN' where id = :D2;
+select pg_temp.act_as(:D2);
+do $$ begin assert (select count(*) from orders) = 1, '新加坡司机能看到新加坡的单'; end $$;
 select accept_order(:'order2', :'d2_vehicle');
 select pg_temp.act_as(:P);
 select status from cancel_order(:'order2', '行程有变');

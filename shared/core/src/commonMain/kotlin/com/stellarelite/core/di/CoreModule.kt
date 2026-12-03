@@ -3,6 +3,7 @@ package com.stellarelite.core.di
 import com.stellarelite.core.data.AuthRepository
 import com.stellarelite.core.data.DriverRepository
 import com.stellarelite.core.data.OrderRepository
+import com.stellarelite.core.data.ReferenceRepository
 import com.stellarelite.core.data.SupabaseConfig
 import com.stellarelite.core.data.createStellarSupabaseClient
 import org.koin.core.context.startKoin
@@ -22,4 +23,5 @@ fun coreModule(config: SupabaseConfig = SupabaseConfig.Default): Module = module
     single { AuthRepository(get()) }
     single { OrderRepository(get()) }
     single { DriverRepository(get()) }
+    single { ReferenceRepository(get()) }
 }

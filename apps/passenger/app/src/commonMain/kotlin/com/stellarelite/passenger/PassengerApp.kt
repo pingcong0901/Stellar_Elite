@@ -23,12 +23,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.stellarelite.core.data.OrderRepository
+import com.stellarelite.core.data.ReferenceRepository
+import com.stellarelite.core.model.City
 import com.stellarelite.core.model.Order
 import com.stellarelite.core.model.Profile
 import com.stellarelite.core.model.UserRole
@@ -38,13 +41,15 @@ import com.stellarelite.core.update.AppBuildInfo
 import com.stellarelite.designsystem.ErrorText
 import com.stellarelite.designsystem.OrderCard
 import com.stellarelite.designsystem.PrimaryButton
+import com.stellarelite.designsystem.SettingsButton
+import com.stellarelite.designsystem.strings
 import com.stellarelite.designsystem.StellarAppShell
 import org.koin.compose.koinInject
 
 /** 客户端（乘客）根界面，Android / iOS / 桌面预览共用。 */
 @Composable
 fun PassengerApp(buildInfo: AppBuildInfo? = null) {
-    StellarAppShell(buildInfo = buildInfo, role = UserRole.PASSENGER, appTitle = "星域臻旅", appSubtitle = "臻享每一程") { profile, session ->
+    StellarAppShell(buildInfo = buildInfo, role = UserRole.PASSENGER, appTitle = { it.appName }, appSubtitle = { it.passengerTagline }) { profile, session ->
         PassengerHome(profile, session)
     }
 }
@@ -52,8 +57,11 @@ fun PassengerApp(buildInfo: AppBuildInfo? = null) {
 @Composable
 private fun PassengerHome(profile: Profile, session: SessionController) {
     val repo: OrderRepository = koinInject()
+    val reference: ReferenceRepository = koinInject()
     val scope = rememberCoroutineScope()
-    val model = remember { PassengerHomeModel(repo, scope) }
+    val t = strings
+    val currentStrings by rememberUpdatedState(t)
+    val model = remember { PassengerHomeModel(repo, reference, scope) { currentStrings } }
     val state by model.state.collectAsState()
     LaunchedEffect(Unit) { model.refresh() }
 
@@ -63,18 +71,19 @@ private fun PassengerHome(profile: Profile, session: SessionController) {
     ) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("您好，${profile.fullName ?: "尊贵的客人"}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                TextButton(onClick = session::signOut) { Text("退出") }
+                Text(t.greeting(profile.fullName), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                SettingsButton(session)
+                TextButton(onClick = session::signOut) { Text(t.signOut) }
             }
         }
         item { ErrorText(state.error) }
         item {
             val active = state.activeOrder
-            if (active != null) ActiveOrderPanel(active, state.loading, onCancel = { model.cancel("乘客取消") })
-            else CallCarPanel(state.loading) { from, to, cls, note -> model.callCar(from, to, cls, note) }
+            if (active != null) ActiveOrderPanel(active, state.loading, onCancel = { model.cancel(t.passengerCancelReason) })
+            else CallCarPanel(state.cities, state.loading) { from, to, cls, note -> model.callCar(from, to, cls, note) }
         }
         if (state.history.isNotEmpty()) {
-            item { Text("历史行程", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
+            item { Text(t.history, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
             items(state.history, key = { it.id }) { OrderCard(it) }
         }
     }
@@ -83,56 +92,64 @@ private fun PassengerHome(profile: Profile, session: SessionController) {
 @Composable
 private fun ActiveOrderPanel(order: Order, loading: Boolean, onCancel: () -> Unit) {
     OrderCard(order) {
-        val hint = when (order.status) {
-            com.stellarelite.core.model.OrderStatus.PENDING -> "正在为您匹配专属司机…"
-            com.stellarelite.core.model.OrderStatus.ASSIGNED -> "司机已接单，即将出发"
-            com.stellarelite.core.model.OrderStatus.DRIVER_ARRIVING -> "司机正在赶来"
-            com.stellarelite.core.model.OrderStatus.DRIVER_ARRIVED -> "司机已到达上车点，请尽快上车"
-            com.stellarelite.core.model.OrderStatus.IN_PROGRESS -> "行程进行中，祝您旅途愉快"
-            else -> ""
-        }
-        Text(hint, color = MaterialTheme.colorScheme.primary)
+        Text(strings.passengerHint(order.status), color = MaterialTheme.colorScheme.primary)
         if (order.status.isCancellable) {
-            OutlinedButton(onClick = onCancel, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text("取消订单") }
+            OutlinedButton(onClick = onCancel, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text(strings.cancelOrder) }
         }
     }
 }
 
 @Composable
-private fun CallCarPanel(loading: Boolean, onCall: (Place, Place, VehicleClass, String?) -> Unit) {
+private fun CallCarPanel(cities: List<City>, loading: Boolean, onCall: (Place, Place, VehicleClass, String?) -> Unit) {
+    val t = strings
+    var cityCode by remember { mutableStateOf("KUL") }
     var from by remember { mutableStateOf<Place?>(null) }
     var to by remember { mutableStateOf<Place?>(null) }
     var vehicleClass by remember { mutableStateOf(VehicleClass.PREMIUM) }
     var note by remember { mutableStateOf("") }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("上车地点", fontWeight = FontWeight.SemiBold)
-        PlacePicker(selected = from, onSelect = { from = it })
-        Text("目的地", fontWeight = FontWeight.SemiBold)
-        PlacePicker(selected = to, onSelect = { to = it })
-        Text("车型", fontWeight = FontWeight.SemiBold)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            VehicleClass.entries.forEach { cls ->
-                FilterChip(selected = vehicleClass == cls, onClick = { vehicleClass = cls }, label = { Text(cls.displayName) })
+        if (cities.size > 1) {
+            Text(t.city, fontWeight = FontWeight.SemiBold)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                cities.forEach { c ->
+                    FilterChip(
+                        selected = cityCode == c.code,
+                        onClick = { if (cityCode != c.code) { cityCode = c.code; from = null; to = null } },
+                        label = { Text("${c.name(t.language)} · ${c.currency.name}") },
+                    )
+                }
             }
         }
-        OutlinedTextField(note, { note = it }, label = { Text("备注（选填，如航班号、举牌接机）") }, modifier = Modifier.fillMaxWidth())
+        val places = PresetPlaces.filter { it.cityCode == cityCode }
+        Text(t.pickup, fontWeight = FontWeight.SemiBold)
+        PlacePicker(places, selected = from, onSelect = { from = it })
+        Text(t.dropoff, fontWeight = FontWeight.SemiBold)
+        PlacePicker(places, selected = to, onSelect = { to = it })
+        Text(t.vehicleType, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            VehicleClass.entries.forEach { cls ->
+                FilterChip(selected = vehicleClass == cls, onClick = { vehicleClass = cls }, label = { Text(t.vehicleClass(cls)) })
+            }
+        }
+        OutlinedTextField(note, { note = it }, label = { Text(t.noteHint) }, modifier = Modifier.fillMaxWidth())
         val f = from
-        val t = to
+        val d = to
         PrimaryButton(
-            text = "立即用车",
+            text = t.callNow,
             loading = loading,
-            enabled = f != null && t != null && f != t,
-            onClick = { if (f != null && t != null) onCall(f, t, vehicleClass, note) },
+            enabled = f != null && d != null && f != d,
+            onClick = { if (f != null && d != null) onCall(f, d, vehicleClass, note) },
         )
     }
 }
 
 @Composable
-private fun PlacePicker(selected: Place?, onSelect: (Place) -> Unit) {
+private fun PlacePicker(places: List<Place>, selected: Place?, onSelect: (Place) -> Unit) {
+    val lang = strings.language
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PresetPlaces.forEach { place ->
-            FilterChip(selected = selected == place, onClick = { onSelect(place) }, label = { Text(place.name) })
+        places.forEach { place ->
+            FilterChip(selected = selected == place, onClick = { onSelect(place) }, label = { Text(place.name(lang)) })
         }
     }
 }

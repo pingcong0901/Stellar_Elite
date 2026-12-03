@@ -31,22 +31,14 @@ fun UpdatePrompt(app: AppBuildInfo?) {
     if (dismissed) return
     AlertDialog(
         onDismissRequest = { dismissed = true },
-        title = { Text("发现新版本 ${r.version}") },
-        text = {
-            Text(
-                buildString {
-                    append("建议更新到最新版本以获得最新功能和修复。")
-                    r.size?.let { append("\n安装包大小：$it") }
-                    append("\n\n下载完成后点击安装包即可覆盖安装，无需卸载旧版。")
-                },
-            )
-        },
+        title = { Text(strings.updateTitle(r.version)) },
+        text = { Text(strings.updateBody(r.size)) },
         confirmButton = {
             TextButton(onClick = {
                 runCatching { uriHandler.openUri(r.downloadUrl) }
                 dismissed = true
-            }) { Text("立即更新") }
+            }) { Text(strings.updateNow) }
         },
-        dismissButton = { TextButton(onClick = { dismissed = true }) { Text("稍后") } },
+        dismissButton = { TextButton(onClick = { dismissed = true }) { Text(strings.updateLater) } },
     )
 }

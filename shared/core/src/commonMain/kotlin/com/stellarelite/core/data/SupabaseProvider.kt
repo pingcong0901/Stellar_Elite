@@ -36,6 +36,8 @@ internal object Db {
     const val DRIVERS = "drivers"
     const val VEHICLES = "vehicles"
     const val ORDERS = "orders"
+    const val CITIES = "cities"
+    const val EXCHANGE_RATES = "exchange_rates"
 
     const val RPC_CREATE_ORDER = "create_order"
     const val RPC_ACCEPT_ORDER = "accept_order"

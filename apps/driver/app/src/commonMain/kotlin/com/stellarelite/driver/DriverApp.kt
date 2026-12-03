@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.stellarelite.core.data.DriverRepository
 import com.stellarelite.core.data.OrderRepository
+import com.stellarelite.core.data.ReferenceRepository
 import com.stellarelite.core.model.DriverOnlineStatus
 import com.stellarelite.core.model.DriverVerificationStatus
 import com.stellarelite.core.model.OrderStatus
@@ -42,6 +44,8 @@ import com.stellarelite.core.update.AppBuildInfo
 import com.stellarelite.designsystem.ErrorText
 import com.stellarelite.designsystem.OrderCard
 import com.stellarelite.designsystem.PrimaryButton
+import com.stellarelite.designsystem.SettingsButton
+import com.stellarelite.designsystem.strings
 import com.stellarelite.designsystem.StatusChip
 import com.stellarelite.designsystem.StellarAppShell
 import com.stellarelite.designsystem.StellarColors
@@ -50,7 +54,7 @@ import org.koin.compose.koinInject
 /** 司机端根界面，Android / iOS / 桌面预览共用。 */
 @Composable
 fun DriverApp(buildInfo: AppBuildInfo? = null) {
-    StellarAppShell(buildInfo = buildInfo, role = UserRole.DRIVER, appTitle = "星域臻旅 · 司机", appSubtitle = "专业 · 守时 · 臻心服务") { profile, session ->
+    StellarAppShell(buildInfo = buildInfo, role = UserRole.DRIVER, appTitle = { it.driverTitle }, appSubtitle = { it.driverTagline }) { profile, session ->
         DriverHome(profile, session)
     }
 }
@@ -59,8 +63,11 @@ fun DriverApp(buildInfo: AppBuildInfo? = null) {
 private fun DriverHome(profile: Profile, session: SessionController) {
     val driversRepo: DriverRepository = koinInject()
     val ordersRepo: OrderRepository = koinInject()
+    val reference: ReferenceRepository = koinInject()
     val scope = rememberCoroutineScope()
-    val model = remember { DriverHomeModel(driversRepo, ordersRepo, scope) }
+    val t = strings
+    val currentStrings by rememberUpdatedState(t)
+    val model = remember { DriverHomeModel(driversRepo, ordersRepo, reference, scope) { currentStrings } }
     val state by model.state.collectAsState()
     LaunchedEffect(Unit) { model.refresh() }
 
@@ -71,67 +78,66 @@ private fun DriverHome(profile: Profile, session: SessionController) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(profile.fullName ?: "司机", style = MaterialTheme.typography.titleLarge)
+                    Text(profile.fullName ?: t.driverDefaultName, style = MaterialTheme.typography.titleLarge)
                     driver?.let { VerificationChip(it.verificationStatus) }
+                    driver?.let { d ->
+                        val cityName = state.cities.firstOrNull { it.code == d.cityCode }?.name(t.language)
+                        Text(t.operatingCity(cityName), style = MaterialTheme.typography.bodySmall)
+                    }
                 }
                 if (approved) {
-                    Text(if (state.isOnline) "接单中" else "已下线", modifier = Modifier.padding(end = 8.dp))
+                    Text(if (state.isOnline) t.onDuty else t.offDuty, modifier = Modifier.padding(end = 8.dp))
                     Switch(
                         checked = state.isOnline,
                         enabled = !state.loading && driver?.onlineStatus != DriverOnlineStatus.BUSY,
                         onCheckedChange = model::setOnline,
                     )
                 }
-                TextButton(onClick = session::signOut) { Text("退出") }
+                SettingsButton(session)
+                TextButton(onClick = session::signOut) { Text(t.signOut) }
             }
         }
         item { ErrorText(state.error) }
 
         if (driver != null && !approved) {
-            item { Text("资质审核通过后即可上线接单，请耐心等待平台审核。", color = MaterialTheme.colorScheme.secondary) }
+            item { Text(t.awaitingVerification, color = MaterialTheme.colorScheme.secondary) }
         }
         if (state.vehicles.isEmpty()) {
             item { AddVehicleForm(state.loading, model::addVehicle) }
         } else {
-            item { Text("我的车辆：" + state.vehicles.joinToString { "${it.plateNumber}（${it.vehicleClass.displayName}）" }, style = MaterialTheme.typography.bodySmall) }
+            item { Text(t.myVehicles(state.vehicles.joinToString { "${it.plateNumber} (${t.vehicleClass(it.vehicleClass)})" }), style = MaterialTheme.typography.bodySmall) }
         }
 
         val active = state.activeOrder
         if (active != null) {
             item {
                 OrderCard(active) {
-                    active.passengerNote?.let { Text("乘客备注：$it", style = MaterialTheme.typography.bodySmall) }
+                    active.passengerNote?.let { Text(t.passengerNote(it), style = MaterialTheme.typography.bodySmall) }
                     val next = OrderStatus.driverNextStep(active.status)
                     if (next != null) {
-                        PrimaryButton(text = nextStepLabel(next), loading = state.loading, onClick = model::advance)
+                        PrimaryButton(text = t.driverNextStep(next), loading = state.loading, onClick = model::advance)
                     }
                 }
             }
         } else if (state.isOnline) {
-            item { Text("待接订单（${state.pendingOrders.size}）", style = MaterialTheme.typography.titleMedium) }
-            if (state.pendingOrders.isEmpty()) item { Text("暂无匹配订单，系统每 10 秒自动刷新", style = MaterialTheme.typography.bodySmall) }
+            item { Text(t.pendingOrders(state.pendingOrders.size), style = MaterialTheme.typography.titleMedium) }
+            if (state.pendingOrders.isEmpty()) item { Text(t.noPendingOrders, style = MaterialTheme.typography.bodySmall) }
             items(state.pendingOrders, key = { it.id }) { order ->
-                OrderCard(order) { PrimaryButton(text = "立即接单", loading = state.loading, onClick = { model.accept(order) }) }
+                OrderCard(order) { PrimaryButton(text = t.acceptNow, loading = state.loading, onClick = { model.accept(order) }) }
             }
         }
     }
 }
 
-private fun nextStepLabel(next: OrderStatus) = when (next) {
-    OrderStatus.DRIVER_ARRIVING -> "出发去接乘客"
-    OrderStatus.DRIVER_ARRIVED -> "已到达上车点"
-    OrderStatus.IN_PROGRESS -> "乘客已上车，开始行程"
-    OrderStatus.COMPLETED -> "到达目的地，结束行程"
-    else -> next.displayName
-}
-
 @Composable
-private fun VerificationChip(status: DriverVerificationStatus) = when (status) {
-    DriverVerificationStatus.PENDING -> StatusChip("审核中", StellarColors.Warning)
-    DriverVerificationStatus.APPROVED -> StatusChip("已认证", StellarColors.Success)
-    DriverVerificationStatus.REJECTED -> StatusChip("未通过", StellarColors.Danger)
-    DriverVerificationStatus.SUSPENDED -> StatusChip("已停用", StellarColors.Danger)
-}
+private fun VerificationChip(status: DriverVerificationStatus) = StatusChip(
+    strings.verification(status),
+    when (status) {
+        DriverVerificationStatus.PENDING -> StellarColors.Warning
+        DriverVerificationStatus.APPROVED -> StellarColors.Success
+        DriverVerificationStatus.REJECTED, DriverVerificationStatus.SUSPENDED -> StellarColors.Danger
+    },
+)
 
 @Composable
 private fun AddVehicleForm(loading: Boolean, onSubmit: (String, String, String, String?, VehicleClass) -> Unit) {
@@ -140,18 +146,19 @@ private fun AddVehicleForm(loading: Boolean, onSubmit: (String, String, String, 
     var modelName by remember { mutableStateOf("") }
     var color by remember { mutableStateOf("") }
     var cls by remember { mutableStateOf(VehicleClass.PREMIUM) }
+    val t = strings
     Card {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("登记车辆", fontWeight = FontWeight.SemiBold)
-            OutlinedTextField(plate, { plate = it }, label = { Text("车牌号") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(brand, { brand = it }, label = { Text("品牌（如 奔驰）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(modelName, { modelName = it }, label = { Text("型号（如 E 300L）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(color, { color = it }, label = { Text("颜色（选填）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Text(t.registerVehicle, fontWeight = FontWeight.SemiBold)
+            OutlinedTextField(plate, { plate = it }, label = { Text(t.plateNumber) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(brand, { brand = it }, label = { Text(t.brandHint) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(modelName, { modelName = it }, label = { Text(t.modelHint) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(color, { color = it }, label = { Text(t.colorOptional) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                VehicleClass.entries.forEach { c -> FilterChip(selected = cls == c, onClick = { cls = c }, label = { Text(c.displayName) }) }
+                VehicleClass.entries.forEach { c -> FilterChip(selected = cls == c, onClick = { cls = c }, label = { Text(t.vehicleClass(c)) }) }
             }
             PrimaryButton(
-                text = "提交",
+                text = t.submit,
                 loading = loading,
                 enabled = plate.isNotBlank() && brand.isNotBlank() && modelName.isNotBlank(),
                 onClick = { onSubmit(plate, brand, modelName, color.ifBlank { null }, cls) },
