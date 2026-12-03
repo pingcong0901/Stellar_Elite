@@ -23,6 +23,7 @@ import com.stellarelite.core.data.SupabaseConfig
 import com.stellarelite.core.model.Profile
 import com.stellarelite.core.model.UserRole
 import com.stellarelite.core.presentation.SessionController
+import com.stellarelite.core.update.AppBuildInfo
 import org.koin.compose.koinInject
 
 /**
@@ -35,10 +36,13 @@ fun StellarAppShell(
     appTitle: String,
     appSubtitle: String,
     allowSignUp: Boolean = role != UserRole.ADMIN,
+    /** 传入则启动时检查新版本（Android / 后台桌面版）；iOS 与开发预览传 null。 */
+    buildInfo: AppBuildInfo? = null,
     content: @Composable (profile: Profile, session: SessionController) -> Unit,
 ) {
     StellarTheme {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            UpdatePrompt(buildInfo)
             if (!SupabaseConfig.Default.isConfigured) {
                 MessageScreen("尚未配置 Supabase", "请复制 local.properties.example 为 local.properties，填写 supabase.url 与 supabase.anonKey 后重新构建。")
                 return@Surface

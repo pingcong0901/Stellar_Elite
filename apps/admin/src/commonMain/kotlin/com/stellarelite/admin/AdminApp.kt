@@ -39,6 +39,7 @@ import com.stellarelite.core.model.OrderStatus
 import com.stellarelite.core.model.Profile
 import com.stellarelite.core.model.UserRole
 import com.stellarelite.core.presentation.SessionController
+import com.stellarelite.core.update.AppBuildInfo
 import com.stellarelite.designsystem.ErrorText
 import com.stellarelite.designsystem.OrderCard
 import com.stellarelite.designsystem.StellarAppShell
@@ -47,8 +48,8 @@ import org.koin.compose.koinInject
 
 /** 后台端根界面，Web 与桌面共用。 */
 @Composable
-fun AdminApp() {
-    StellarAppShell(role = UserRole.ADMIN, appTitle = "星域臻旅 · 运营后台", appSubtitle = "仅限平台管理员登录") { profile, session ->
+fun AdminApp(buildInfo: AppBuildInfo? = null) {
+    StellarAppShell(buildInfo = buildInfo, role = UserRole.ADMIN, appTitle = "星域臻旅 · 运营后台", appSubtitle = "仅限平台管理员登录") { profile, session ->
         AdminHome(profile, session)
     }
 }

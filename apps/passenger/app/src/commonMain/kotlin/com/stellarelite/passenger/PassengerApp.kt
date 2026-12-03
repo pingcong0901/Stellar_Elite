@@ -34,6 +34,7 @@ import com.stellarelite.core.model.Profile
 import com.stellarelite.core.model.UserRole
 import com.stellarelite.core.model.VehicleClass
 import com.stellarelite.core.presentation.SessionController
+import com.stellarelite.core.update.AppBuildInfo
 import com.stellarelite.designsystem.ErrorText
 import com.stellarelite.designsystem.OrderCard
 import com.stellarelite.designsystem.PrimaryButton
@@ -42,8 +43,8 @@ import org.koin.compose.koinInject
 
 /** 客户端（乘客）根界面，Android / iOS / 桌面预览共用。 */
 @Composable
-fun PassengerApp() {
-    StellarAppShell(role = UserRole.PASSENGER, appTitle = "星域臻旅", appSubtitle = "臻享每一程") { profile, session ->
+fun PassengerApp(buildInfo: AppBuildInfo? = null) {
+    StellarAppShell(buildInfo = buildInfo, role = UserRole.PASSENGER, appTitle = "星域臻旅", appSubtitle = "臻享每一程") { profile, session ->
         PassengerHome(profile, session)
     }
 }

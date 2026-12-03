@@ -21,6 +21,7 @@ captures/
 *.aab
 *.jks
 *.keystore
+!distribution/signing/beta.keystore
 
 # iOS / Xcode
 xcuserdata/

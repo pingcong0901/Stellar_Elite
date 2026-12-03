@@ -31,6 +31,8 @@ jobs:
       SUPABASE_ANONKEY: ${{ vars.SUPABASE_ANONKEY }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 构建号 = git 提交数，需要完整历史
       - name: Check Supabase config
         shell: bash
         run: |

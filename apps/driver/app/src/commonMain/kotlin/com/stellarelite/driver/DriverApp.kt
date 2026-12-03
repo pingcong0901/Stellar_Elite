@@ -38,6 +38,7 @@ import com.stellarelite.core.model.Profile
 import com.stellarelite.core.model.UserRole
 import com.stellarelite.core.model.VehicleClass
 import com.stellarelite.core.presentation.SessionController
+import com.stellarelite.core.update.AppBuildInfo
 import com.stellarelite.designsystem.ErrorText
 import com.stellarelite.designsystem.OrderCard
 import com.stellarelite.designsystem.PrimaryButton
@@ -48,8 +49,8 @@ import org.koin.compose.koinInject
 
 /** 司机端根界面，Android / iOS / 桌面预览共用。 */
 @Composable
-fun DriverApp() {
-    StellarAppShell(role = UserRole.DRIVER, appTitle = "星域臻旅 · 司机", appSubtitle = "专业 · 守时 · 臻心服务") { profile, session ->
+fun DriverApp(buildInfo: AppBuildInfo? = null) {
+    StellarAppShell(buildInfo = buildInfo, role = UserRole.DRIVER, appTitle = "星域臻旅 · 司机", appSubtitle = "专业 · 守时 · 臻心服务") { profile, session ->
         DriverHome(profile, session)
     }
 }

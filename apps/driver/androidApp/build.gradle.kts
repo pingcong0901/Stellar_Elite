@@ -3,6 +3,8 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+val stellarBuild = rootProject.extra["stellarBuild"] as Int
+
 android {
     namespace = "com.stellarelite.driver"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -12,19 +14,48 @@ android {
         applicationId = "com.stellarelite.driver"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = stellarBuild
+        versionName = "0.1.$stellarBuild"
+        manifestPlaceholders["appLabel"] = "星域臻旅司机"
+        // App 内更新检查用：在下载站 version.json 中对应的键
+        buildConfigField("String", "UPDATE_KEY", "\"driver\"")
     }
+
+    signingConfigs {
+        // 固定的测试签名（见 distribution/signing/README.md），保证测试版可以覆盖安装
+        create("beta") {
+            storeFile = rootProject.file("distribution/signing/beta.keystore")
+            storePassword = "stellar-beta"
+            keyAlias = "stellar-beta"
+            keyPassword = "stellar-beta"
+        }
+    }
+
+    buildTypes {
+        // 测试版：发到下载站给内部测试，包名带 .beta，可与正式版同时安装
+        create("beta") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".beta"
+            versionNameSuffix = "-beta"
+            manifestPlaceholders["appLabel"] = "星域臻旅司机 Beta"
+            signingConfig = signingConfigs.getByName("beta")
+            isMinifyEnabled = false
+            matchingFallbacks += "release"
+        }
+        release {
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // 正式签名待配置：密钥由负责人保管，打包时通过环境变量提供
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
-    buildTypes {
-        release {
-            isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-        }
+    buildFeatures {
+        compose = true
+        buildConfig = true
     }
 }
 

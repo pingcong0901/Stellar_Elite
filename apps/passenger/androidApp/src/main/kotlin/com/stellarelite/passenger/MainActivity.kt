@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.stellarelite.core.di.initStellarKoin
+import com.stellarelite.core.update.AppBuildInfo
 
 class PassengerApplication : Application() {
     override fun onCreate() {
@@ -18,6 +19,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { PassengerApp() }
+        setContent { PassengerApp(AppBuildInfo(BuildConfig.UPDATE_KEY, BuildConfig.VERSION_CODE)) }
     }
 }

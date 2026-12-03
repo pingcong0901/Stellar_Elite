@@ -39,7 +39,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
             packageName = "StellarEliteAdmin"
-            packageVersion = "1.0.0"
+            packageVersion = "1.0.${rootProject.extra["stellarBuild"]}"
             description = "星域臻旅运营后台"
             vendor = "Stellar Elite"
             modules("java.net.http", "java.sql", "jdk.unsupported")
