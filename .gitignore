@@ -36,3 +36,8 @@ supabase/.temp/
 # 系统文件
 .DS_Store
 Thumbs.db
+
+# 下载站发布目录（OpenClaw 同步到服务器网站根目录），安装包需要提交
+!site/files/*.apk
+!site/files/*.msi
+!site/files/*.dmg

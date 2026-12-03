@@ -53,6 +53,9 @@ if [ -n "$DMG" ]; then cp "$DMG" "$OUT/files/StellarEliteAdmin.dmg"; entries+=("
 
 { echo "{"; (IFS=$'\n'; echo "${entries[*]}" | sed '$!s/$/,/'); echo "}"; } > "$OUT/version.json"
 
-echo "下载站已生成：$OUT"
+# 同步到仓库的 site/ 目录（服务器上的 OpenClaw 拉取仓库后把它同步到网站根目录）
+rm -rf site && cp -r "$OUT" site && cp distribution/README-DEPLOY.md site/
+
+echo "下载站已生成：$OUT，并已同步到 site/（提交并推送后服务器即可拉取）"
 [ -z "$MSI$DMG" ] && echo "提示：未找到后台安装包（$ADMIN_IN/*.msi|*.dmg），后台下载页会显示“即将提供”。"
 find "$OUT" -type f | sort

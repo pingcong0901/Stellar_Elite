@@ -1,0 +1,55 @@
+/* 星域臻旅下载站公共样式。不引用任何外部 CDN 与字体，保证国内外都能快速打开。 */
+:root {
+  --bg: #0B1426; --bg2: #111D35; --card: #16233F; --line: #24365C;
+  --gold: #C9A96E; --gold2: #E8D5AE; --text: #F5F2EA; --muted: #A9B3C7;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: radial-gradient(1200px 600px at 80% -10%, #1B2A4A 0%, transparent 60%), var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  line-height: 1.6; min-height: 100vh;
+}
+a { color: inherit; }
+.wrap { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 0; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .04em; min-width: 0; }
+.brand svg { width: 34px; height: 34px; flex: none; }
+.brand small { color: var(--muted); font-weight: 500; }
+.lang { display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; flex: none; }
+.lang button { background: none; border: 0; color: var(--muted); padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13px; }
+.lang button.on { background: var(--gold); color: var(--bg); }
+.hero { padding: 36px 0 20px; }
+.hero .tag { margin-bottom: 14px; }
+.hero h1 { font-size: clamp(30px, 6vw, 44px); margin: 0 0 8px; line-height: 1.2; }
+.hero h1 em { font-style: normal; color: var(--gold); }
+.hero p { color: var(--muted); margin: 0; font-size: 17px; }
+.tag { display: inline-block; font-size: 12px; color: var(--gold); border: 1px solid rgba(201,169,110,.4); border-radius: 999px; padding: 2px 10px; }
+.card { background: linear-gradient(180deg, var(--card), var(--bg2)); border: 1px solid var(--line); border-radius: 20px; padding: 24px; margin: 20px 0 28px; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 14px 18px; border-radius: 14px;
+       text-decoration: none; font-weight: 600; font-size: 16px; margin-top: 12px; border: 1px solid transparent; cursor: pointer; }
+.btn:first-child { margin-top: 0; }
+.btn svg { width: 22px; height: 22px; flex: none; }
+.btn.primary { background: var(--gold); color: var(--bg); }
+.btn.primary:hover { background: var(--gold2); }
+.btn.ghost { background: transparent; color: var(--text); border-color: var(--line); }
+.btn.disabled { opacity: .55; cursor: default; pointer-events: none; }
+.meta { font-size: 12px; color: var(--muted); margin-top: 8px; text-align: center; min-height: 1em; }
+.qr { display: flex; gap: 16px; align-items: center; margin-top: 20px; padding-top: 18px; border-top: 1px dashed var(--line); }
+.qr img { width: 96px; height: 96px; background: #fff; border-radius: 10px; padding: 6px; }
+.qr span { font-size: 13px; color: var(--muted); }
+.steps { border-top: 1px solid var(--line); padding: 22px 0 6px; color: var(--muted); font-size: 14px; }
+.steps h3 { color: var(--text); font-size: 16px; margin: 0 0 8px; }
+.steps ol { margin: 0 0 12px; padding-left: 20px; }
+footer { color: var(--muted); font-size: 12px; padding: 28px 0 40px; text-align: center; }
+/* 微信 / QQ 内置浏览器无法下载安装包，引导用系统浏览器打开 */
+.wx { position: fixed; inset: 0; background: rgba(5,10,20,.92); display: none; z-index: 10; padding: 24px; text-align: right; }
+.wx.show { display: block; }
+.wx div { display: inline-block; text-align: left; max-width: 260px; font-size: 17px; margin-top: 40px; }
+.wx svg { width: 60px; height: 60px; display: block; margin-left: auto; }
+@media (max-width: 640px) {
+  .qr { display: none; }
+  .hero { padding-top: 16px; }
+  .brand small { display: none; }
+}
