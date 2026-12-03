@@ -90,3 +90,15 @@ delete from auth.users where email like 'qa.%@stellarelite.test';
 ```
 
 CI（`.github/workflows/ci.yml`）会在每次推送时跑数据库测试、三端编译和 iOS 框架编译（不跑联调测试）。
+
+## 下载站
+
+`www.app.stellarelite-xingyuzhenlv.com`：根路径跳转到 `/client/`，另有 `/driver/`、`/admin/` 三个下载页（源文件在 `distribution/download-site/`）。
+
+```bash
+scripts/build-download-site.sh    # 生成 build/download-site/，整个目录上传到服务器网站根目录
+```
+
+后台端 Windows / macOS 安装包由 GitHub Actions 工作流「后台端安装包」（`.github/workflows/admin-desktop.yml`）打包：
+在仓库 Settings → Secrets and variables → Actions → Variables 设置 `SUPABASE_URL`、`SUPABASE_ANONKEY` 后，
+修改后台代码或在 Actions 页面手动运行即可；把产物中的 .msi / .dmg 放进 `build/admin-installers/` 再运行上面的脚本。

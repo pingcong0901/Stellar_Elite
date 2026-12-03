@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>星域臻旅 · 客户端下载</title>
+<meta name="description" content="星域臻旅 Stellar Elite 高端专车出行 App 下载">
+<meta name="theme-color" content="#0B1426">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B1426'/%3E%3Cpath d='M32 10l5.6 15.4L54 27l-12.7 10.1L45.6 54 32 44.6 18.4 54l4.3-16.9L10 27l16.4-1.6z' fill='%23C9A96E'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#16233F"/><path d="M32 10l5.6 15.4L54 27l-12.7 10.1L45.6 54 32 44.6 18.4 54l4.3-16.9L10 27l16.4-1.6z" fill="#C9A96E"/></svg>
+      <span>星域臻旅 <small>Stellar Elite</small></span>
+    </div>
+    <div class="lang" role="group" aria-label="Language"></div>
+  </header>
+
+  <section class="hero">
+    <span class="tag" data-i18n="tag">客户端</span>
+    <h1 data-i18n="heroTitle">臻享每一程，<em>星级出行</em></h1>
+    <p data-i18n="heroSub">高端专车 · 机场接送 · 商务用车</p>
+  </section>
+
+  <section class="card">
+    <a class="btn primary" id="android" href="#" download>
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.6 9.48l1.84-3.18a.4.4 0 00-.69-.4l-1.87 3.23A11.5 11.5 0 0012 8.1c-1.74 0-3.38.38-4.88 1.03L5.25 5.9a.4.4 0 00-.69.4L6.4 9.48A10.8 10.8 0 001 18h22a10.8 10.8 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z"/></svg>
+      <span data-i18n="dlAndroid">Android 下载</span>
+    </a>
+    <div class="meta" id="android-meta"></div>
+    <a class="btn ghost disabled">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.37 12.67c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.78-3.32-1.8-1.41-.14-2.76.83-3.47.83-.72 0-1.82-.81-2.99-.79-1.54.02-2.96.9-3.75 2.27-1.6 2.78-.41 6.89 1.15 9.14.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.39-.92-2.4-3.66zM14.1 5.92c.63-.77 1.06-1.83.94-2.9-.91.04-2.02.61-2.67 1.37-.59.68-1.1 1.77-.96 2.81 1.01.08 2.05-.51 2.69-1.28z"/></svg>
+      <span data-i18n="iosSoon">iOS 版即将上线</span>
+    </a>
+    <div class="qr">
+      <img src="qr.svg" alt="QR">
+      <span data-i18n="qr">用手机扫码，打开本页下载</span>
+    </div>
+  </section>
+
+  <section class="steps">
+    <h3 data-i18n="howTitle">Android 安装说明</h3>
+    <ol>
+      <li data-i18n="how1">点击「Android 下载」，下载完成后打开安装包。</li>
+      <li data-i18n="how2">如提示“禁止安装未知来源应用”，请在弹出的设置中允许本次安装。</li>
+      <li data-i18n="how3">安装完成后打开 App，注册账号即可使用。</li>
+    </ol>
+  </section>
+
+  <footer>© <span id="year"></span> Stellar Elite 星域臻旅</footer>
+</div>
+
+<script>
+window.SE_PAGE = {
+  downloads: [{ key: 'passenger', btn: 'android', meta: 'android-meta' }],
+  i18n: {
+    zh: {
+      title: '星域臻旅 · 客户端下载', tag: '客户端',
+      heroTitle: '臻享每一程，<em>星级出行</em>', heroSub: '高端专车 · 机场接送 · 商务用车',
+      dlAndroid: 'Android 下载', iosSoon: 'iOS 版即将上线', qr: '用手机扫码，打开本页下载',
+      howTitle: 'Android 安装说明', how1: '点击「Android 下载」，下载完成后打开安装包。',
+      how2: '如提示“禁止安装未知来源应用”，请在弹出的设置中允许本次安装。', how3: '安装完成后打开 App，注册账号即可使用。'
+    },
+    en: {
+      title: 'Stellar Elite · Download', tag: 'Passenger App',
+      heroTitle: 'Every journey, <em>first class</em>', heroSub: 'Premium rides · Airport transfers · Business travel',
+      dlAndroid: 'Download for Android', iosSoon: 'iOS coming soon', qr: 'Scan with your phone to download',
+      howTitle: 'Installing on Android', how1: 'Tap “Download for Android” and open the file when the download finishes.',
+      how2: 'If installs from unknown sources are blocked, allow it for this install in the settings prompt.', how3: 'Open the app and create an account.'
+    }
+  }
+};
+</script>
+<script src="/assets/site.js"></script>
+</body>
+</html>
