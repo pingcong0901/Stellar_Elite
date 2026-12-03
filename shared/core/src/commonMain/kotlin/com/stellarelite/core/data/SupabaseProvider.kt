@@ -43,3 +43,11 @@ internal object Db {
     const val RPC_CANCEL_ORDER = "cancel_order"
     const val RPC_SET_DRIVER_VERIFICATION = "set_driver_verification"
 }
+
+/**
+ * 枚举在数据库中的取值（即 @SerialName，例如 OrderStatus.DRIVER_ARRIVING → "driver_arriving"）。
+ * Postgrest 过滤条件会对参数调用 toString()，直接传枚举会变成 "DRIVER_ARRIVING" 导致报错，必须用这个。
+ */
+internal inline fun <reified T : Enum<T>> T.dbValue(): String =
+    kotlinx.serialization.json.Json.encodeToJsonElement(kotlinx.serialization.serializer<T>(), this)
+        .let { (it as kotlinx.serialization.json.JsonPrimitive).content }

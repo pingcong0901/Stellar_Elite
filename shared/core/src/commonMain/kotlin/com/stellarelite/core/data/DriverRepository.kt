@@ -34,7 +34,7 @@ class DriverRepository(private val supabase: SupabaseClient) {
         ) { select() }.decodeSingle()
 
     suspend fun setOnlineStatus(status: DriverOnlineStatus) {
-        supabase.from(Db.DRIVERS).update({ set("online_status", status) }) {
+        supabase.from(Db.DRIVERS).update({ set("online_status", status.dbValue()) }) {
             filter { eq("id", requireUid()) }
         }
     }
@@ -50,7 +50,7 @@ class DriverRepository(private val supabase: SupabaseClient) {
     /** 后台司机列表，带上 profiles 中的姓名与电话（PostgREST 外键嵌入查询）。 */
     suspend fun listDriversForAdmin(status: DriverVerificationStatus? = null): List<AdminDriverRow> =
         supabase.from(Db.DRIVERS).select(Columns.raw("*, profile:profiles(full_name, phone)")) {
-            if (status != null) filter { eq("verification_status", status) }
+            if (status != null) filter { eq("verification_status", status.dbValue()) }
             order("created_at", SortOrder.ASCENDING)
         }.decodeList()
 

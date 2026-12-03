@@ -76,6 +76,17 @@ psql -v ON_ERROR_STOP=1 \
   -f supabase/tests/supabase_stub.sql \
   -f supabase/migrations/20261201000000_init_schema.sql \
   -f supabase/tests/order_flow_test.sql
+
+# 连真实 Supabase 的端到端联调（会注册临时的 qa.*@stellarelite.test 测试账号，需要一个管理员账号）
+STELLAR_LIVE_TEST=1 STELLAR_ADMIN_EMAIL=你的管理员邮箱 STELLAR_ADMIN_PASSWORD=密码 \
+  ./gradlew :shared:core:jvmTest --tests '*LiveFlowTest*'
 ```
 
-CI（`.github/workflows/ci.yml`）会在每次推送时跑数据库测试、三端编译和 iOS 框架编译。
+联调测试跑完后可在 SQL Editor 中清理测试数据：
+
+```sql
+delete from public.orders where passenger_id in (select id from auth.users where email like 'qa.%@stellarelite.test');
+delete from auth.users where email like 'qa.%@stellarelite.test';
+```
+
+CI（`.github/workflows/ci.yml`）会在每次推送时跑数据库测试、三端编译和 iOS 框架编译（不跑联调测试）。

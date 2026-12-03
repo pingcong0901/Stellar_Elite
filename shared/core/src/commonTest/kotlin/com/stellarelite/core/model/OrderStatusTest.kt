@@ -1,5 +1,6 @@
 package com.stellarelite.core.model
 
+import com.stellarelite.core.data.dbValue
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -47,5 +48,13 @@ class OrderStatusTest {
     fun serializesToDatabaseEnumValues() {
         assertEquals("\"driver_arriving\"", Json.encodeToString(OrderStatus.serializer(), OrderStatus.DRIVER_ARRIVING))
         assertEquals("\"business_van\"", Json.encodeToString(VehicleClass.serializer(), VehicleClass.BUSINESS_VAN))
+    }
+
+    @Test
+    fun filterValuesUseDatabaseNames() {
+        // 回归：Postgrest 过滤用 toString() 会得到 "PENDING"，数据库只认 "pending"
+        assertEquals("driver_arriving", OrderStatus.DRIVER_ARRIVING.dbValue())
+        assertEquals("pending", DriverVerificationStatus.PENDING.dbValue())
+        assertEquals("online", DriverOnlineStatus.ONLINE.dbValue())
     }
 }

@@ -45,7 +45,7 @@ class OrderRepository(private val supabase: SupabaseClient) {
     /** 后台：按状态筛选全部订单（RLS 对管理员放开）。 */
     suspend fun listOrdersForAdmin(status: OrderStatus? = null, limit: Long = 200): List<Order> =
         supabase.from(Db.ORDERS).select {
-            if (status != null) filter { eq("status", status) }
+            if (status != null) filter { eq("status", status.dbValue()) }
             order("created_at", SortOrder.DESCENDING)
             limit(limit)
         }.decodeList()
@@ -58,7 +58,7 @@ class OrderRepository(private val supabase: SupabaseClient) {
     /** 抢单池：待接单订单。RLS 只对“已审核 + 在线”的司机开放，并按车型匹配。 */
     suspend fun pendingOrders(): List<Order> =
         supabase.from(Db.ORDERS).select {
-            filter { eq("status", "pending") }
+            filter { eq("status", OrderStatus.PENDING.dbValue()) }
             order("created_at", SortOrder.ASCENDING)
         }.decodeList()
 
