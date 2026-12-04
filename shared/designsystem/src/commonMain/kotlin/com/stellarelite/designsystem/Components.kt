@@ -1,5 +1,6 @@
 package com.stellarelite.designsystem
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,9 @@ import androidx.compose.ui.unit.dp
 import com.stellarelite.core.model.AppLanguage
 import com.stellarelite.core.model.DialCode
 import com.stellarelite.core.model.PhoneNumbers
+import com.stellarelite.designsystem.resources.Res
+import com.stellarelite.designsystem.resources.brand_logo
+import org.jetbrains.compose.resources.painterResource
 
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, loading: Boolean = false) {
@@ -90,6 +94,11 @@ fun AuthScreen(
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             LanguageSwitch(language, onLanguageChange, Modifier.align(Alignment.End))
+            Image(
+                painter = painterResource(Res.drawable.brand_logo),
+                contentDescription = t.appName,
+                modifier = Modifier.size(120.dp).align(Alignment.CenterHorizontally),
+            )
             Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium)
             if (signUpMode) {

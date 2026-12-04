@@ -54,14 +54,19 @@ compose.desktop {
             description = "Transit Pulse Console"
             vendor = "Transit Pulse"
             modules("java.net.http", "java.sql", "jdk.unsupported")
+            // 图标由 scripts/generate-brand-assets.py 从品牌原图生成
+            val brand = rootProject.file("distribution/brand/desktop")
+            linux { iconFile.set(brand.resolve("icon.png")) }
             windows {
                 menuGroup = "Transit Pulse"
                 shortcut = true
                 dirChooser = true
                 // 固定的升级码，保证新版本安装时覆盖旧版本（不可更改）
+                iconFile.set(brand.resolve("icon.ico"))
                 upgradeUuid = "5b3f2c1e-8a47-4d1b-9c6e-2f7a1d0e4b83"
             }
             macOS {
+                iconFile.set(brand.resolve("icon.icns"))
                 bundleID = "com.stellarelite.admin.desktop"
                 dockName = "途脉后台"
             }

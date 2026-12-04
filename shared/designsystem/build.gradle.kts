@@ -17,6 +17,8 @@ kotlin {
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+        // Compose 资源（品牌 LOGO 等图片）在 Android 上需要开启资源打包
+        androidResources { enable = true }
     }
     jvm {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
@@ -32,6 +34,12 @@ kotlin {
             api(compose.foundation)
             api(compose.material3)
             api(compose.ui)
+            implementation(compose.components.resources)
         }
     }
+}
+
+// 图片资源放在 src/commonMain/composeResources/drawable/，由 scripts/generate-brand-assets.py 生成
+compose.resources {
+    packageOfResClass = "com.stellarelite.designsystem.resources"
 }
