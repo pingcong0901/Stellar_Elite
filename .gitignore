@@ -37,7 +37,5 @@ supabase/.temp/
 .DS_Store
 Thumbs.db
 
-# 下载站发布目录（OpenClaw 同步到服务器网站根目录），安装包需要提交
-!site/files/*.apk
-!site/files/*.msi
-!site/files/*.dmg
+# 下载站与安装包由 GitHub Actions 发布到 downloads 分支，开发分支不再提交
+/site/

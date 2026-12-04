@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# 下载站自动上线：拉取仓库最新提交，把 site/ 同步到网站根目录。
-# 由 systemd 定时器（stellar-site-sync.timer）或 cron 每分钟执行；没有新提交时什么都不做。
+# 下载站自动上线：拉取 downloads 分支（GitHub Actions 自动生成，只保留最新一版），把 site/ 同步到网站根目录。
+# 由 systemd 定时器（stellar-site-sync.timer）或 cron 每分钟执行；没有新版本时什么都不做。
+# 只拉最新一个提交（--depth 1），上线后清理旧版本，服务器上的仓库不会越变越大。
 #
 # 可用环境变量覆盖默认值：
-#   REPO_DIR  仓库所在目录          默认 /srv/stellar-elite-repo
-#   BRANCH    跟踪的分支            默认 claude/gifted-johnson-vxaodn
+#   REPO_DIR  仓库所在目录          默认 /srv/stellar-elite-downloads
+#   BRANCH    跟踪的分支            默认 downloads
 #   WEB_ROOT  网站根目录            默认 /var/www/app.stellarelite-xingyuzhenlv.com
 #   FORCE=1   即使没有新提交也重新同步一次
 set -euo pipefail
 
-REPO_DIR="${REPO_DIR:-/srv/stellar-elite-repo}"
-BRANCH="${BRANCH:-claude/gifted-johnson-vxaodn}"
+REPO_DIR="${REPO_DIR:-/srv/stellar-elite-downloads}"
+BRANCH="${BRANCH:-downloads}"
 WEB_ROOT="${WEB_ROOT:-/var/www/app.stellarelite-xingyuzhenlv.com}"
 STATE_FILE="$REPO_DIR/.git/stellar-deployed-commit"
 log() { echo "[$(date '+%F %T')] $*"; }
@@ -20,7 +21,8 @@ exec 9>"$REPO_DIR/.git/stellar-site-sync.lock"
 flock -n 9 || { log "上一次同步仍在进行，跳过"; exit 0; }
 
 cd "$REPO_DIR"
-git fetch --quiet origin "$BRANCH"
+# downloads 分支每次被强制覆盖，只取最新一个提交即可
+git fetch --quiet --depth 1 origin "$BRANCH"
 NEW=$(git rev-parse FETCH_HEAD)
 OLD=$(cat "$STATE_FILE" 2>/dev/null || true)
 if [ "$NEW" = "$OLD" ] && [ "${FORCE:-0}" != 1 ]; then exit 0; fi
@@ -49,4 +51,7 @@ rsync -a site/version.json "$WEB_ROOT/version.json"
 rsync -a --delete "${EXCLUDES[@]}" site/ "$WEB_ROOT/"
 
 echo "$NEW" > "$STATE_FILE"
+# 删除其他本地分支与旧版本对象，仓库只保留当前这一版
+git for-each-ref --format='%(refname:short)' refs/heads | grep -vxF "$BRANCH" | xargs -r git branch -q -D
+git reflog expire --expire=now --all && git gc --quiet --prune=now
 log "已上线提交 ${NEW:0:7}：$(git log -1 --format=%s "$NEW")"

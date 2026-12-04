@@ -10,6 +10,10 @@
 # 用法：
 #   scripts/build-download-site.sh            # 测试版（beta：固定测试签名、包名带 .beta，可覆盖安装）
 #   scripts/build-download-site.sh release    # 正式版（需先配置正式签名）
+#   APK_IN=dir scripts/build-download-site.sh # 使用已打好的 APK（dir/<端>.apk），不再调用 Gradle（CI 用）
+#
+# 正式发布由 GitHub Actions（.github/workflows/release.yml）完成：生成的目录放在 downloads 分支的 site/ 下，
+# 该分支每次覆盖、只保留最新一版，服务器同步脚本跟踪它。开发分支不再提交安装包。
 #
 # 桌面安装包需在 Windows / macOS 上打包（由 GitHub Actions 完成）。
 # 把 .msi / .dmg 按端放进 build/desktop-installers/<passenger|driver|admin>/ 后再运行本脚本，即会一并收录。
@@ -28,12 +32,16 @@ BETA=$([ "$MODE" = release ] && echo false || echo true)
 TODAY=$(date +%Y-%m-%d)
 
 APPS=(passenger driver admin)
-./gradlew -Pstellar.build="$BUILD" $(for a in "${APPS[@]}"; do echo ":apps:$a:androidApp:assemble$TASK_SUFFIX"; done)
+if [ -z "${APK_IN:-}" ]; then
+  ./gradlew -Pstellar.build="$BUILD" $(for a in "${APPS[@]}"; do echo ":apps:$a:androidApp:assemble$TASK_SUFFIX"; done)
+fi
 
 rm -rf "$OUT" && mkdir -p "$OUT/files"
 cp -r distribution/download-site/. "$OUT/"
 
-apk_path() { ls "apps/$1/androidApp/build/outputs/apk/$APK_DIR/"*.apk | head -n 1; }
+apk_path() {
+  if [ -n "${APK_IN:-}" ]; then echo "$APK_IN/$1.apk"; else ls "apps/$1/androidApp/build/outputs/apk/$APK_DIR/"*.apk | head -n 1; fi
+}
 android_version() { echo "0.1.$BUILD"; }
 desktop_version() { basename "$1" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1; }
 size_of() { awk -v b="$(wc -c < "$1")" 'BEGIN { printf "%.1f MB", b / 1048576 }'; }
@@ -55,9 +63,7 @@ done
 
 { echo "{"; (IFS=$'\n'; echo "${entries[*]}" | sed '$!s/$/,/'); echo "}"; } > "$OUT/version.json"
 
-# 同步到仓库的 site/ 目录（服务器上的 OpenClaw 拉取仓库后把它同步到网站根目录）
-rm -rf site && cp -r "$OUT" site && cp distribution/README-DEPLOY.md site/
-
-echo "下载站已生成：$OUT，并已同步到 site/（提交并推送后服务器即可拉取）"
+cp distribution/README-DEPLOY.md "$OUT/"
+echo "下载站已生成：$OUT"
 [ -z "$DESKTOP_FOUND" ] && echo "提示：未找到桌面安装包（$DESKTOP_IN/<端>/*.msi|*.dmg），Windows / macOS 按钮会显示“即将提供”。"
 find "$OUT" -type f | sort

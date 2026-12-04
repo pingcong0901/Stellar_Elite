@@ -30,7 +30,7 @@
       android1: '下载 APK 后打开安装；如提示“禁止安装未知来源应用”，在弹出的设置中允许本次安装。',
       android2: '以后有新版本时 App 会提示更新，直接覆盖安装即可，无需卸载。',
       windows1: '下载 .msi 安装包并双击运行；如出现“Windows 已保护你的电脑”，点击「更多信息」→「仍要运行」。',
-      mac1: '下载 .dmg，打开后把应用拖入「应用程序」；首次打开如提示无法验证开发者，请右键点击应用 →「打开」→「打开」。',
+      mac1: '下载 .dmg，打开后把应用拖入「应用程序」；首次打开如被拦截，请到「系统设置 → 隐私与安全性」点击「仍要打开」。（需搭载 Apple 芯片的 Mac）',
       ios1: 'iPhone / iPad 版通过 App Store（测试期为 TestFlight）安装。'
     },
     en: {
@@ -41,7 +41,7 @@
       android1: 'Open the downloaded APK to install. If unknown sources are blocked, allow it for this install in the prompt.',
       android2: 'When a new version is out, the app will tell you. Just install it over the current one.',
       windows1: 'Run the downloaded .msi. If “Windows protected your PC” appears, click “More info” → “Run anyway”.',
-      mac1: 'Open the .dmg and drag the app into Applications. If macOS cannot verify the developer, right-click the app → Open → Open.',
+      mac1: 'Open the .dmg and drag the app into Applications. If macOS blocks it the first time, go to System Settings → Privacy & Security and click “Open Anyway”. (Apple silicon Macs)',
       ios1: 'The iPhone / iPad version is installed from the App Store (TestFlight during testing).'
     },
     ms: {
@@ -52,7 +52,7 @@
       android1: 'Buka fail APK untuk memasang. Jika sumber tidak diketahui disekat, benarkan untuk pemasangan ini.',
       android2: 'Apabila ada versi baharu, aplikasi akan memberitahu anda. Pasang terus di atas versi semasa.',
       windows1: 'Jalankan fail .msi. Jika “Windows protected your PC” muncul, klik “More info” → “Run anyway”.',
-      mac1: 'Buka .dmg dan seret aplikasi ke Applications. Jika pembangun tidak dapat disahkan, klik kanan aplikasi → Open → Open.',
+      mac1: 'Buka .dmg dan seret aplikasi ke Applications. Jika disekat, pergi ke System Settings → Privacy & Security dan klik “Open Anyway”. (Mac Apple silicon)',
       ios1: 'Versi iPhone / iPad dipasang dari App Store (TestFlight semasa ujian).'
     }
   };
