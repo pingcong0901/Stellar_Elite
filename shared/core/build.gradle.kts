@@ -27,12 +27,12 @@ val generateBuildConfig by tasks.registering {
     inputs.property("supabaseAnonKey", anonKey)
     outputs.dir(outDir)
     doLast {
-        val file = outDir.get().file("com/stellarelite/core/config/BuildConfig.kt").asFile
+        val file = outDir.get().file("com/transitpulse/core/config/BuildConfig.kt").asFile
         file.parentFile.mkdirs()
         file.writeText(
             """
             |// 自动生成，请勿手改。值来自 local.properties 的 supabase.url / supabase.anonKey。
-            |package com.stellarelite.core.config
+            |package com.transitpulse.core.config
             |
             |internal object BuildConfig {
             |    const val SUPABASE_URL: String = "$url"
@@ -45,7 +45,7 @@ val generateBuildConfig by tasks.registering {
 
 kotlin {
     android {
-        namespace = "com.stellarelite.core"
+        namespace = "com.transitpulse.core"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()

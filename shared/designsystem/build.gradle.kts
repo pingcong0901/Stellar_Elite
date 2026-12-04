@@ -9,7 +9,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.stellarelite.designsystem"
+        namespace = "com.transitpulse.designsystem"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -41,5 +41,5 @@ kotlin {
 
 // 图片资源放在 src/commonMain/composeResources/drawable/，由 scripts/generate-brand-assets.py 生成
 compose.resources {
-    packageOfResClass = "com.stellarelite.designsystem.resources"
+    packageOfResClass = "com.transitpulse.designsystem.resources"
 }

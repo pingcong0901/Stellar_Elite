@@ -126,7 +126,7 @@
   if (/MicroMessenger|QQ\//i.test(ua)) {
     var wx = document.createElement('div');
     wx.className = 'wx show';
-    wx.innerHTML = '<svg viewBox="0 0 60 60" fill="none" stroke="#C9A96E" stroke-width="3"><path d="M10 50 C 20 20, 35 12, 50 10"/><path d="M40 6 L51 10 L45 20"/></svg><div data-i18n="wx"></div>';
+    wx.innerHTML = '<svg viewBox="0 0 60 60" fill="none" stroke="#F59E1B" stroke-width="3"><path d="M10 50 C 20 20, 35 12, 50 10"/><path d="M40 6 L51 10 L45 20"/></svg><div data-i18n="wx"></div>';
     document.body.appendChild(wx);
   }
   var y = document.getElementById('year'); if (y) y.textContent = new Date().getFullYear();

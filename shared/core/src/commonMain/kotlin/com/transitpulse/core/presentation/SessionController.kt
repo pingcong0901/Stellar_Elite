@@ -1,0 +1,108 @@
+package com.transitpulse.core.presentation
+
+import com.transitpulse.core.data.AuthRepository
+import com.transitpulse.core.i18n.Strings
+import com.transitpulse.core.i18n.ZhStrings
+import com.transitpulse.core.i18n.stringsFor
+import com.transitpulse.core.model.AppLanguage
+import com.transitpulse.core.model.Currency
+import com.transitpulse.core.model.Profile
+import com.transitpulse.core.model.UserRole
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class SessionState(
+    val checking: Boolean = true,
+    val loading: Boolean = false,
+    val profile: Profile? = null,
+    val error: String? = null,
+    /** 当前界面语言：已登录用资料里的偏好，否则用系统语言 / 登录页上的选择。 */
+    val language: AppLanguage = AppLanguage.ZH,
+) {
+    val strings: Strings get() = stringsFor(language)
+}
+
+/**
+ * 三端共用的登录态管理。[requiredRole] 表示本端只允许哪种角色登录，
+ * 例如司机端用乘客账号登录会被拒绝并自动登出。
+ */
+class SessionController(
+    private val auth: AuthRepository,
+    private val scope: CoroutineScope,
+    private val requiredRole: UserRole,
+    initialLanguage: AppLanguage = AppLanguage.ZH,
+) {
+    private val _state = MutableStateFlow(SessionState(language = initialLanguage))
+    val state: StateFlow<SessionState> = _state.asStateFlow()
+
+    init {
+        scope.launch {
+            auth.isSignedIn.collect { signedIn ->
+                if (signedIn) loadProfile() else _state.update { SessionState(checking = false, language = it.language) }
+            }
+        }
+    }
+
+    fun signIn(email: String, password: String) = run { auth.signIn(email, password) }
+
+    fun signUp(email: String, password: String, fullName: String, phoneE164: String) =
+        run { auth.signUp(email, password, fullName, phoneE164, requiredRole, _state.value.language) }
+
+    /** 切换语言：立即生效，已登录时同步保存到资料。 */
+    fun setLanguage(language: AppLanguage) {
+        _state.update { it.copy(language = language, profile = it.profile?.copy(preferredLanguage = language)) }
+        if (_state.value.profile != null) scope.launch { runCatching { auth.updatePreferences(language = language) } }
+    }
+
+    /** 设置参考币种（订单金额旁显示换算）；传 null 表示不换算。 */
+    fun setDisplayCurrency(currency: Currency?) {
+        val profile = _state.value.profile ?: return
+        _state.update { it.copy(profile = profile.copy(preferredCurrency = currency)) }
+        scope.launch {
+            runCatching {
+                if (currency != null) auth.updatePreferences(currency = currency) else auth.clearDisplayCurrency()
+            }
+        }
+    }
+
+    fun signOut() = run { auth.signOut() }
+
+    private suspend fun loadProfile() {
+        val profile = runCatching { auth.currentProfile() }.getOrNull()
+        when {
+            profile == null -> _state.update { it.copy(checking = false, loading = false, profile = null) }
+            profile.role != requiredRole -> {
+                auth.signOut()
+                _state.update { SessionState(checking = false, language = it.language, error = it.strings.wrongRole(profile.role)) }
+            }
+            else -> _state.update {
+                it.copy(checking = false, loading = false, profile = profile, error = null, language = profile.preferredLanguage ?: it.language)
+            }
+        }
+    }
+
+    private fun run(block: suspend () -> Unit) {
+        scope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            runCatching { block() }
+                .onSuccess { _state.update { it.copy(loading = false) } }
+                .onFailure { e -> _state.update { it.copy(loading = false, error = e.toUserMessage(it.strings)) } }
+        }
+    }
+}
+
+/** 把底层异常转成可展示给用户的提示。数据库函数里 raise 的中文信息在英文界面下会被翻译。 */
+fun Throwable.toUserMessage(strings: Strings = ZhStrings): String {
+    val msg = message.orEmpty()
+    return when {
+        "Invalid login credentials" in msg -> strings.invalidCredentials
+        "User already registered" in msg -> strings.alreadyRegistered
+        "Email not confirmed" in msg -> strings.emailNotConfirmed
+        msg.isBlank() -> strings.genericError
+        else -> strings.serverMessage(msg.lineSequence().first().take(120))
+    }
+}

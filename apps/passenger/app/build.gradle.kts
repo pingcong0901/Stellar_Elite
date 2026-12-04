@@ -11,7 +11,7 @@ plugins {
 // 发布平台：Android（../androidApp）、iOS（framework，由 Xcode 工程引用）、Windows / macOS（桌面安装包）
 kotlin {
     android {
-        namespace = "com.stellarelite.passenger.app"
+        namespace = "com.transitpulse.passenger.app"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -44,7 +44,7 @@ kotlin {
 
 compose.desktop {
     application {
-        mainClass = "com.stellarelite.passenger.MainKt"
+        mainClass = "com.transitpulse.passenger.MainKt"
         // .msi 只能在 Windows 上打、.dmg 只能在 macOS 上打（由 GitHub Actions 完成）；.deb 仅供 Linux 上自测
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
@@ -67,7 +67,7 @@ compose.desktop {
             }
             macOS {
                 iconFile.set(brand.resolve("icon.icns"))
-                bundleID = "com.stellarelite.passenger.desktop"
+                bundleID = "com.transitpulse.passenger.desktop"
                 dockName = "途脉"
             }
         }

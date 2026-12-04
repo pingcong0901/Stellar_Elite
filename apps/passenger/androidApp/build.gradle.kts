@@ -6,12 +6,12 @@ plugins {
 val stellarBuild = rootProject.extra["stellarBuild"] as Int
 
 android {
-    namespace = "com.stellarelite.passenger"
+    namespace = "com.transitpulse.passenger"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
     compileSdkMinor = libs.versions.android.compileSdkMinor.get().toInt()
 
     defaultConfig {
-        applicationId = "com.stellarelite.passenger"
+        applicationId = "com.transitpulse.passenger"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = stellarBuild

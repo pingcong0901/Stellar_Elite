@@ -1,0 +1,95 @@
+package com.transitpulse.core.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlin.time.Instant
+
+/** public.profiles：所有账号的基础资料，id 与 auth.users.id 一致。 */
+@Serializable
+data class Profile(
+    val id: String,
+    val role: UserRole,
+    @SerialName("full_name") val fullName: String? = null,
+    val phone: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    @SerialName("preferred_language") val preferredLanguage: AppLanguage? = null,
+    @SerialName("preferred_currency") val preferredCurrency: Currency? = null,
+    @SerialName("created_at") val createdAt: Instant? = null,
+)
+
+/** public.drivers：司机扩展资料，id 与 profiles.id 一致。 */
+@Serializable
+data class Driver(
+    val id: String,
+    @SerialName("license_number") val licenseNumber: String? = null,
+    @SerialName("verification_status") val verificationStatus: DriverVerificationStatus = DriverVerificationStatus.PENDING,
+    @SerialName("online_status") val onlineStatus: DriverOnlineStatus = DriverOnlineStatus.OFFLINE,
+    @SerialName("current_lat") val currentLat: Double? = null,
+    @SerialName("current_lng") val currentLng: Double? = null,
+    val rating: Double? = null,
+    /** 运营城市（由后台设置）；为空表示可接所有城市的单。 */
+    @SerialName("city_code") val cityCode: String? = null,
+)
+
+/** public.vehicles：司机名下车辆。 */
+@Serializable
+data class Vehicle(
+    val id: String,
+    @SerialName("driver_id") val driverId: String,
+    @SerialName("plate_number") val plateNumber: String,
+    val brand: String,
+    val model: String,
+    val color: String? = null,
+    @SerialName("vehicle_class") val vehicleClass: VehicleClass,
+    @SerialName("is_active") val isActive: Boolean = true,
+)
+
+@Serializable
+data class GeoPoint(val lat: Double, val lng: Double)
+
+/** public.orders：一次用车订单。 */
+@Serializable
+data class Order(
+    val id: String,
+    @SerialName("order_no") val orderNo: String,
+    @SerialName("passenger_id") val passengerId: String,
+    @SerialName("driver_id") val driverId: String? = null,
+    @SerialName("vehicle_id") val vehicleId: String? = null,
+    @SerialName("vehicle_class") val vehicleClass: VehicleClass,
+    val status: OrderStatus,
+    @SerialName("city_code") val cityCode: String,
+    /** 计价币种 = 城市币种（吉隆坡 MYR、新加坡 SGD）。 */
+    val currency: Currency,
+    @SerialName("estimated_distance_km") val estimatedDistanceKm: Double? = null,
+    @SerialName("pickup_address") val pickupAddress: String,
+    @SerialName("pickup_lat") val pickupLat: Double,
+    @SerialName("pickup_lng") val pickupLng: Double,
+    @SerialName("dropoff_address") val dropoffAddress: String,
+    @SerialName("dropoff_lat") val dropoffLat: Double,
+    @SerialName("dropoff_lng") val dropoffLng: Double,
+    @SerialName("scheduled_at") val scheduledAt: Instant? = null,
+    @SerialName("estimated_fare") val estimatedFare: Double? = null,
+    @SerialName("final_fare") val finalFare: Double? = null,
+    @SerialName("passenger_note") val passengerNote: String? = null,
+    @SerialName("cancel_reason") val cancelReason: String? = null,
+    @SerialName("created_at") val createdAt: Instant? = null,
+    @SerialName("updated_at") val updatedAt: Instant? = null,
+) {
+    val pickup: GeoPoint get() = GeoPoint(pickupLat, pickupLng)
+    val dropoff: GeoPoint get() = GeoPoint(dropoffLat, dropoffLng)
+}
+
+/** 乘客下单请求，对应 RPC public.create_order 的参数。 */
+@Serializable
+data class CreateOrderRequest(
+    @SerialName("p_city_code") val cityCode: String,
+    @SerialName("p_vehicle_class") val vehicleClass: VehicleClass,
+    @SerialName("p_pickup_address") val pickupAddress: String,
+    @SerialName("p_pickup_lat") val pickupLat: Double,
+    @SerialName("p_pickup_lng") val pickupLng: Double,
+    @SerialName("p_dropoff_address") val dropoffAddress: String,
+    @SerialName("p_dropoff_lat") val dropoffLat: Double,
+    @SerialName("p_dropoff_lng") val dropoffLng: Double,
+    @SerialName("p_scheduled_at") val scheduledAt: Instant? = null,
+    @SerialName("p_passenger_note") val passengerNote: String? = null,
+)
