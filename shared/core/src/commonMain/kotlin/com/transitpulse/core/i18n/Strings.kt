@@ -258,7 +258,7 @@ object ZhStrings : Strings {
     override val driverDefaultName = "司机"
     override val onDuty = "接单中"
     override val offDuty = "已下线"
-    override val awaitingVerification = "资质审核通过后即可上线接单，请耐心等待平台审核。"
+    override val awaitingVerification = "所属公司审核通过后，调度派给你的任务会显示在这里。"
     override fun myVehicles(list: String) = "我的车辆：$list"
     override fun passengerNote(note: String) = "乘客备注：$note"
     override fun driverNextStep(next: OrderStatus) = when (next) {
@@ -287,8 +287,8 @@ object ZhStrings : Strings {
     override fun passengerCancelled(orderNo: String) = "乘客已取消订单 $orderNo"
     override fun operatingCity(name: String?) = "运营城市：${name ?: "未分配"}"
 
-    override val adminTitle = "途脉 · 运营后台"
-    override val adminTagline = "仅限平台管理员登录"
+    override val adminTitle = "途脉 · 车队管理"
+    override val adminTagline = "旅游运输·车队数字化 SaaS 管理工具"
     override val adminDefaultName = "管理员"
     override val tabOrders = "订单监控"
     override val tabDrivers = "司机审核"
@@ -336,14 +336,16 @@ object ZhStrings : Strings {
         SubscriptionState.GRACE -> "宽限期"
         SubscriptionState.EXPIRED -> "已停服"
         SubscriptionState.SUSPENDED -> "已暂停"
+        SubscriptionState.NOT_APPROVED -> "待审核"
     }
     override fun subscriptionUntil(date: String) = "服务期至 $date"
     override fun companyBanner(s: SubscriptionState, date: String) = when (s) {
         SubscriptionState.ACTIVE -> "服务期至 $date"
         SubscriptionState.EXPIRING_SOON -> "服务将于 $date 到期，请联系平台续费"
-        SubscriptionState.GRACE -> "服务已于 $date 到期，宽限期内仍可接单，请尽快续费"
-        SubscriptionState.EXPIRED -> "服务已停止（$date 到期），乘客暂时无法向本公司下单，请联系平台续费"
+        SubscriptionState.GRACE -> "服务已于 $date 到期，宽限期内仍可使用，请尽快续费"
+        SubscriptionState.EXPIRED -> "服务已停止（$date 到期），暂时不能录单和派车，请联系平台续费"
         SubscriptionState.SUSPENDED -> "服务已被平台暂停，请联系平台"
+        SubscriptionState.NOT_APPROVED -> "入驻申请审核中"
     }
     override fun joinCodeLabel(code: String) = "司机邀请码：$code"
     override val newCompany = "新建公司"
@@ -383,7 +385,11 @@ object ZhStrings : Strings {
     override val alreadyRegistered = "该邮箱已注册"
     override val emailNotConfirmed = "请先到邮箱完成验证"
     override val genericError = "操作失败，请稍后重试"
-    override fun serverMessage(zh: String) = zh
+    override fun serverMessage(zh: String) = when {
+        "vehicles_company_plate_key" in zh -> "车队里已有这个车牌"
+        "orders_odometer_order" in zh -> "结束里程不能小于开始里程"
+        else -> zh
+    }
 }
 
 object EnStrings : Strings {
@@ -467,7 +473,7 @@ object EnStrings : Strings {
     override val driverDefaultName = "Driver"
     override val onDuty = "On duty"
     override val offDuty = "Off duty"
-    override val awaitingVerification = "You can go online once your documents are approved. Our team is reviewing them."
+    override val awaitingVerification = "Once your company approves you, jobs assigned by the dispatcher will appear here."
     override fun myVehicles(list: String) = "My vehicles: $list"
     override fun passengerNote(note: String) = "Passenger note: $note"
     override fun driverNextStep(next: OrderStatus) = when (next) {
@@ -496,8 +502,8 @@ object EnStrings : Strings {
     override fun passengerCancelled(orderNo: String) = "The passenger cancelled ride $orderNo"
     override fun operatingCity(name: String?) = "City: ${name ?: "not assigned"}"
 
-    override val adminTitle = "Transit Pulse Console"
-    override val adminTagline = "Platform administrators only"
+    override val adminTitle = "Transit Pulse Fleet"
+    override val adminTagline = "A Digital SaaS Management Tool for Fleet & Transport"
     override val adminDefaultName = "Admin"
     override val tabOrders = "Rides"
     override val tabDrivers = "Drivers"
@@ -545,14 +551,16 @@ object EnStrings : Strings {
         SubscriptionState.GRACE -> "Grace period"
         SubscriptionState.EXPIRED -> "Expired"
         SubscriptionState.SUSPENDED -> "Suspended"
+        SubscriptionState.NOT_APPROVED -> "Pending review"
     }
     override fun subscriptionUntil(date: String) = "Subscription until $date"
     override fun companyBanner(s: SubscriptionState, date: String) = when (s) {
         SubscriptionState.ACTIVE -> "Subscription until $date"
         SubscriptionState.EXPIRING_SOON -> "Your subscription ends on $date. Please contact the platform to renew."
         SubscriptionState.GRACE -> "Your subscription ended on $date. You can still take rides during the grace period. Please renew soon."
-        SubscriptionState.EXPIRED -> "Service stopped (ended $date). Passengers cannot book with you until you renew."
+        SubscriptionState.EXPIRED -> "Service stopped (ended $date). You cannot add or dispatch bookings until you renew."
         SubscriptionState.SUSPENDED -> "Your service has been suspended by the platform. Please contact the platform."
+        SubscriptionState.NOT_APPROVED -> "Your application is under review"
     }
     override fun joinCodeLabel(code: String) = "Driver invite code: $code"
     override val newCompany = "New operator"
@@ -594,6 +602,28 @@ object EnStrings : Strings {
     override val genericError = "Something went wrong. Please try again."
 
     private val server = mapOf(
+        "请填写公司名称" to "Please enter the company name",
+        "没有可修改的入驻申请" to "There is no application to update",
+        "试用天数不正确" to "Invalid trial period",
+        "退回申请需填写原因" to "Please give a reason for returning the application",
+        "该申请不存在或已处理" to "This application does not exist or was already processed",
+        "常用司机必须是本公司司机" to "The default driver must belong to your company",
+        "无权修改审核状态、运营城市或人事档案" to "You cannot change verification, city or HR records",
+        "仅本公司管理员可操作" to "Only your company's admins can do this",
+        "仅本公司管理员可查看" to "Only your company's admins can view this",
+        "请填写客户、上车地点、车型和城市" to "Please fill in the customer, pickup, vehicle class and city",
+        "订单不存在或无权操作" to "Booking not found or not allowed",
+        "订单不存在" to "Booking not found",
+        "已取消的订单不能修改" to "Cancelled bookings cannot be edited",
+        "已指派的订单不能更换城市" to "Assigned bookings cannot change city",
+        "行程已开始或已结束，不能改派" to "The trip has started or ended and cannot be reassigned",
+        "司机不可用（需本公司、已审核、在职）" to "Driver not available (must be your approved, active driver)",
+        "车辆不可用（需本公司、可用状态）" to "Vehicle not available (must be your active vehicle)",
+        "只有已指派、未出发的订单可以撤回" to "Only assigned bookings not yet started can be unassigned",
+        "收款状态不正确" to "Invalid payment status",
+        "未指派或已取消的订单不能填写行程记录" to "Trip records need an assigned, not-cancelled booking",
+        "duplicate key value violates unique constraint \"vehicles_company_plate_key\"" to "This plate number already exists in your fleet",
+        "new row for relation \"orders\" violates check constraint \"orders_odometer_order\"" to "End odometer cannot be less than start odometer",
         "无权修改账号角色或所属公司" to "You cannot change account roles or operator",
         "所属公司未开通或已暂停服务" to "Your operator's service is paused",
         "该公司在此城市未开通此车型" to "This operator does not offer this vehicle class in this city",

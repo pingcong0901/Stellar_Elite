@@ -1,12 +1,13 @@
 # 途脉 Transit Pulse
 
-高端专车出行平台，包含三端：
+旅游运输·车队数字化 SaaS 管理工具（A Digital SaaS Management Tool for Fleet & Transport）：
+订单台账、企业自主调度、司机人事、车辆车队、行程台账、营运报表。途脉只提供软件，不提供客运服务、不参与派单履约、不代收车费。
 
-| 端 | 模块 | 平台 |
-|---|---|---|
-| 客户端（乘客） | `apps/passenger` | iOS、Android、Windows、macOS |
-| 司机端 | `apps/driver` | iOS、Android、Windows、macOS |
-| 后台端（运营管理） | `apps/admin` | iOS、Android、Windows、macOS |
+| 端 | 模块 | 平台 | 第一阶段 |
+|---|---|---|---|
+| 后台端（运输公司 / 平台） | `apps/admin` | iOS、Android、Windows、macOS | 发布：公司自助入驻、台账、派车、车队、人事、报表 |
+| 司机端 | `apps/driver` | iOS、Android、Windows、macOS | 发布：查看指派任务、推进行程、填写行程记录 |
+| 客户端（乘客） | `apps/passenger` | iOS、Android、Windows、macOS | 暂不发布（代码保留） |
 
 三端都是原生 App，不做网页版。
 
@@ -81,9 +82,11 @@ psql -v ON_ERROR_STOP=1 \
   -f supabase/migrations/20261201000000_init_schema.sql \
   -f supabase/migrations/20261203000000_cities_currency_i18n.sql \
   -f supabase/migrations/20261205000000_multi_company.sql \
-  -f supabase/tests/order_flow_test.sql
+  -f supabase/tests/order_flow_test.sql \
+  -f supabase/migrations/20261206000000_fleet_saas.sql \
+  -f supabase/tests/fleet_saas_test.sql
 
-# 连真实 Supabase 的端到端联调（会注册临时的 qa.*@stellarelite.test 测试账号，需要一个管理员账号）
+# 连真实 Supabase 的端到端联调（会注册临时的 qa.*@stellarelite.test 公司与司机，需要一个平台管理员账号；跑完自动删除测试公司）
 STELLAR_LIVE_TEST=1 STELLAR_ADMIN_EMAIL=你的管理员邮箱 STELLAR_ADMIN_PASSWORD=密码 \
   ./gradlew :shared:core:jvmTest --tests '*LiveFlowTest*'
 ```
@@ -91,7 +94,7 @@ STELLAR_LIVE_TEST=1 STELLAR_ADMIN_EMAIL=你的管理员邮箱 STELLAR_ADMIN_PASS
 联调测试跑完后可在 SQL Editor 中清理测试数据：
 
 ```sql
-delete from public.orders where passenger_id in (select id from auth.users where email like 'qa.%@stellarelite.test');
+delete from public.companies where applicant_id in (select id from auth.users where email like 'qa.%@stellarelite.test');
 delete from auth.users where email like 'qa.%@stellarelite.test';
 ```
 
@@ -99,10 +102,10 @@ CI（`.github/workflows/ci.yml`）会在每次推送时跑数据库测试、三�
 
 ## 下载站与发布
 
-`www.app.stellarelite-xingyuzhenlv.com`：根路径跳转到 `/client/`，另有 `/driver/`、`/admin/` 三个下载页（源文件在 `distribution/download-site/`），
+`www.app.stellarelite-xingyuzhenlv.com`：根路径跳转到后台端 `/admin/`，另有 `/driver/` 下载页（`/client/` 第一阶段显示“即将提供”；源文件在 `distribution/download-site/`），
 每页提供 iPhone / Android / Windows / macOS 四个平台，访问者当前设备的平台排第一。
 
-推送到开发分支后，GitHub Actions（`.github/workflows/release.yml`）自动打包三端的 APK、.msi、.dmg，
+推送到开发分支后，GitHub Actions（`.github/workflows/release.yml`）自动打包司机端与后台端的 APK、.msi、.dmg（需要客户端时在 release.yml / ios.yml 加回 passenger，并设 `RELEASE_APPS`），
 生成下载站并强制推送到 `downloads` 分支（只保留最新一版）；服务器每分钟同步一次，App 启动时弹窗提示更新。
 需要先在仓库 Settings → Secrets and variables → Actions → Variables 设置 `SUPABASE_URL`、`SUPABASE_ANONKEY`。
 服务器配置见 [distribution/README-DEPLOY.md](distribution/README-DEPLOY.md)。

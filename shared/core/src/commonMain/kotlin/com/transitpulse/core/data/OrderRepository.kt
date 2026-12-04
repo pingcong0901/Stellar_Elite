@@ -22,7 +22,7 @@ import kotlinx.serialization.SerialName
 import io.github.jan.supabase.postgrest.query.Order as SortOrder
 
 /**
- * 订单读写。所有会改变订单状态的操作都走数据库 RPC（security definer 函数），
+ * 订单读写。所有会改变订单状态的操作都走数据库 RPC（台账录入与派车见 FleetRepository）（security definer 函数），
  * 由服务端统一校验身份与状态机，客户端不直接 UPDATE orders 表。
  */
 class OrderRepository(private val supabase: SupabaseClient) {
@@ -58,15 +58,13 @@ class OrderRepository(private val supabase: SupabaseClient) {
 
     // ---------- 司机 ----------
 
-    /** 抢单池：待接单订单。RLS 只对“已审核 + 在线”的司机开放，并按车型匹配。 */
-    suspend fun pendingOrders(): List<Order> =
+    /** 司机：公司指派给我的任务（RLS 只返回 driver_id = 我的订单）。 */
+    suspend fun myJobs(driverId: String, limit: Long = 100): List<Order> =
         supabase.from(Db.ORDERS).select {
-            filter { eq("status", OrderStatus.PENDING.dbValue()) }
-            order("created_at", SortOrder.ASCENDING)
+            filter { eq("driver_id", driverId) }
+            order("scheduled_at", SortOrder.ASCENDING, nullsFirst = false)
+            limit(limit)
         }.decodeList()
-
-    suspend fun acceptOrder(orderId: String, vehicleId: String): Order =
-        supabase.postgrest.rpc(Db.RPC_ACCEPT_ORDER, AcceptParams(orderId, vehicleId)).decodeAs()
 
     suspend fun advanceStatus(orderId: String, next: OrderStatus): Order =
         supabase.postgrest.rpc(Db.RPC_ADVANCE_ORDER, AdvanceParams(orderId, next)).decodeAs()
@@ -89,12 +87,6 @@ class OrderRepository(private val supabase: SupabaseClient) {
     private data class CancelParams(
         @SerialName("p_order_id") val orderId: String,
         @SerialName("p_reason") val reason: String?,
-    )
-
-    @Serializable
-    private data class AcceptParams(
-        @SerialName("p_order_id") val orderId: String,
-        @SerialName("p_vehicle_id") val vehicleId: String,
     )
 
     @Serializable

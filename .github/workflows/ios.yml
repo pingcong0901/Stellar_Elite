@@ -36,7 +36,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [passenger, driver, admin]
+        # 第一阶段只上传司机端与后台端；客户端（乘客）暂不发布
+        app: [driver, admin]
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4

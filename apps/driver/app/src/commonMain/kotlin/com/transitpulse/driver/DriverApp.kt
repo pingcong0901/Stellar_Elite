@@ -14,7 +14,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,17 +33,20 @@ import com.transitpulse.core.data.AuthRepository
 import com.transitpulse.core.data.CompanyRepository
 import com.transitpulse.core.data.DriverRepository
 import com.transitpulse.core.data.OrderRepository
-import com.transitpulse.core.data.ReferenceRepository
-import com.transitpulse.core.model.DriverOnlineStatus
+import com.transitpulse.core.data.FleetRepository
+import com.transitpulse.core.i18n.fleet
+import com.transitpulse.core.model.Order
+import com.transitpulse.core.model.documents
 import com.transitpulse.core.model.DriverVerificationStatus
 import com.transitpulse.core.model.OrderStatus
 import com.transitpulse.core.model.Profile
 import com.transitpulse.core.model.UserRole
-import com.transitpulse.core.model.VehicleClass
 import com.transitpulse.core.presentation.SessionController
 import com.transitpulse.core.update.AppBuildInfo
 import com.transitpulse.designsystem.ErrorText
-import com.transitpulse.designsystem.OrderCard
+import com.transitpulse.designsystem.BookingCard
+import com.transitpulse.designsystem.ExpiryChips
+import com.transitpulse.designsystem.TripRecordFields
 import com.transitpulse.designsystem.PrimaryButton
 import com.transitpulse.designsystem.SettingsButton
 import com.transitpulse.designsystem.strings
@@ -65,13 +67,14 @@ fun DriverApp(buildInfo: AppBuildInfo? = null) {
 private fun DriverHome(profile: Profile, session: SessionController) {
     val driversRepo: DriverRepository = koinInject()
     val ordersRepo: OrderRepository = koinInject()
-    val reference: ReferenceRepository = koinInject()
+    val fleetRepo: FleetRepository = koinInject()
     val authRepo: AuthRepository = koinInject()
     val companyRepo: CompanyRepository = koinInject()
     val scope = rememberCoroutineScope()
     val t = strings
+    val f = t.fleet
     val currentStrings by rememberUpdatedState(t)
-    val model = remember { DriverHomeModel(driversRepo, ordersRepo, reference, authRepo, companyRepo, scope) { currentStrings } }
+    val model = remember { DriverHomeModel(driversRepo, ordersRepo, fleetRepo, authRepo, companyRepo, scope) { currentStrings } }
     val state by model.state.collectAsState()
     LaunchedEffect(Unit) { model.refresh() }
 
@@ -86,24 +89,14 @@ private fun DriverHome(profile: Profile, session: SessionController) {
                     Text(profile.fullName ?: t.driverDefaultName, style = MaterialTheme.typography.titleLarge)
                     company?.let { Text(t.myCompany(it.name(t.language)), style = MaterialTheme.typography.bodySmall) }
                     if (company != null) driver?.let { VerificationChip(it.verificationStatus) }
-                    driver?.let { d ->
-                        val cityName = state.cities.firstOrNull { it.code == d.cityCode }?.name(t.language)
-                        Text(t.operatingCity(cityName), style = MaterialTheme.typography.bodySmall)
-                    }
                 }
-                if (approved) {
-                    Text(if (state.isOnline) t.onDuty else t.offDuty, modifier = Modifier.padding(end = 8.dp))
-                    Switch(
-                        checked = state.isOnline,
-                        enabled = !state.loading && driver?.onlineStatus != DriverOnlineStatus.BUSY,
-                        onCheckedChange = model::setOnline,
-                    )
-                }
-                SettingsButton(session)
+                TextButton(onClick = model::refresh, enabled = !state.loading) { Text(t.refresh) }
+                SettingsButton(session, showCurrency = false)
                 TextButton(onClick = session::signOut) { Text(t.signOut) }
             }
         }
         item { ErrorText(state.error) }
+        driver?.let { d -> item { ExpiryChips(d.documents().map { (doc, date) -> f.driverDoc(doc) to date }, onlyWarnings = true) } }
 
         if (state.loaded && company == null) {
             item { JoinCompanyCard(state.loading, changing = false, onJoin = model::joinCompany) }
@@ -111,32 +104,38 @@ private fun DriverHome(profile: Profile, session: SessionController) {
             if (!company.serviceActive) item { Text(t.companyPaused, color = MaterialTheme.colorScheme.error) }
             if (driver != null && !approved) item { Text(t.awaitingVerification, color = MaterialTheme.colorScheme.secondary) }
         }
-        if (state.vehicles.isEmpty()) {
-            item { AddVehicleForm(state.loading, model::addVehicle) }
-        } else {
-            item { Text(t.myVehicles(state.vehicles.joinToString { "${it.plateNumber} (${t.vehicleClass(it.vehicleClass)})" }), style = MaterialTheme.typography.bodySmall) }
-        }
 
-        val active = state.activeOrder
-        if (active != null) {
-            item {
-                OrderCard(active) {
-                    active.passengerNote?.let { Text(t.passengerNote(it), style = MaterialTheme.typography.bodySmall) }
-                    val next = OrderStatus.driverNextStep(active.status)
-                    if (next != null) {
-                        PrimaryButton(text = t.driverNextStep(next), loading = state.loading, onClick = model::advance)
-                    }
+        if (approved) {
+            item { Text(f.myJobs, style = MaterialTheme.typography.titleMedium) }
+            if (state.jobs.isEmpty()) item { Text(if (state.loading) t.loading else "${f.noJobs}\n${f.driverWaitHint}", style = MaterialTheme.typography.bodySmall) }
+            items(state.jobs, key = { it.id }) { job ->
+                JobCard(job, state.plate(job.vehicleId), state.loading, model)
+            }
+            if (state.recent.isNotEmpty()) {
+                item { Text(f.recentDone, style = MaterialTheme.typography.titleMedium) }
+                items(state.recent, key = { "done-" + it.id }) { job ->
+                    JobCard(job, state.plate(job.vehicleId), state.loading, model)
                 }
             }
-        } else if (state.isOnline) {
-            item { Text(t.pendingOrders(state.pendingOrders.size), style = MaterialTheme.typography.titleMedium) }
-            if (state.pendingOrders.isEmpty()) item { Text(t.noPendingOrders, style = MaterialTheme.typography.bodySmall) }
-            items(state.pendingOrders, key = { it.id }) { order ->
-                OrderCard(order) { PrimaryButton(text = t.acceptNow, loading = state.loading, onClick = { model.accept(order) }) }
-            }
         }
-        if (company != null && state.activeOrder == null && driver?.onlineStatus != DriverOnlineStatus.BUSY) {
+        if (company != null && state.jobs.isEmpty()) {
             item { ChangeCompany(state.loading, model::joinCompany) }
+        }
+    }
+}
+
+/** 一条任务：客户、航班、地点、车辆；下一步按钮；行程记录（里程、费用）。 */
+@Composable
+private fun JobCard(job: Order, plate: String?, loading: Boolean, model: DriverHomeModel) {
+    val t = strings
+    val f = t.fleet
+    var showTrip by remember(job.id) { mutableStateOf(false) }
+    BookingCard(job, showMoney = false, showInternal = false, vehiclePlate = plate, driverName = null) {
+        val next = OrderStatus.driverNextStep(job.status)
+        if (next != null) PrimaryButton(text = t.driverNextStep(next), loading = loading, onClick = { model.advance(job) })
+        if (job.status != OrderStatus.ASSIGNED) {
+            TextButton(onClick = { showTrip = !showTrip }) { Text(f.tripRecord) }
+            if (showTrip) TripRecordFields(job, onSave = { model.saveTrip(job, it); showTrip = false }, saveLabel = t.save)
         }
     }
 }
@@ -172,31 +171,3 @@ private fun VerificationChip(status: DriverVerificationStatus) = StatusChip(
         DriverVerificationStatus.REJECTED, DriverVerificationStatus.SUSPENDED -> BrandColors.Danger
     },
 )
-
-@Composable
-private fun AddVehicleForm(loading: Boolean, onSubmit: (String, String, String, String?, VehicleClass) -> Unit) {
-    var plate by remember { mutableStateOf("") }
-    var brand by remember { mutableStateOf("") }
-    var modelName by remember { mutableStateOf("") }
-    var color by remember { mutableStateOf("") }
-    var cls by remember { mutableStateOf(VehicleClass.PREMIUM) }
-    val t = strings
-    Card {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(t.registerVehicle, fontWeight = FontWeight.SemiBold)
-            OutlinedTextField(plate, { plate = it }, label = { Text(t.plateNumber) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(brand, { brand = it }, label = { Text(t.brandHint) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(modelName, { modelName = it }, label = { Text(t.modelHint) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(color, { color = it }, label = { Text(t.colorOptional) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                VehicleClass.entries.forEach { c -> FilterChip(selected = cls == c, onClick = { cls = c }, label = { Text(t.vehicleClass(c)) }) }
-            }
-            PrimaryButton(
-                text = t.submit,
-                loading = loading,
-                enabled = plate.isNotBlank() && brand.isNotBlank() && modelName.isNotBlank(),
-                onClick = { onSubmit(plate, brand, modelName, color.ifBlank { null }, cls) },
-            )
-        }
-    }
-}

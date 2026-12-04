@@ -32,7 +32,8 @@ BUILD=$(git rev-list --count HEAD)
 BETA=$([ "$MODE" = release ] && echo false || echo true)
 TODAY=$(date +%Y-%m-%d)
 
-APPS=(passenger driver admin)
+# 第一阶段只发布司机端与后台端；需要客户端时设 RELEASE_APPS="passenger driver admin"
+read -r -a APPS <<< "${RELEASE_APPS:-driver admin}"
 if [ -z "${APK_IN:-}" ]; then
   ./gradlew -Pstellar.build="$BUILD" $(for a in "${APPS[@]}"; do echo ":apps:$a:androidApp:assemble$TASK_SUFFIX"; done)
 fi

@@ -2,6 +2,7 @@ package com.transitpulse.core.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
 /** public.profiles：所有账号的基础资料，id 与 auth.users.id 一致。 */
@@ -31,30 +32,59 @@ data class Driver(
     val rating: Double? = null,
     /** 运营城市（由后台设置）；为空表示可接所有城市的单。 */
     @SerialName("city_code") val cityCode: String? = null,
+    // ---- 人事档案（只有公司管理员能改）----
+    @SerialName("employee_no") val employeeNo: String? = null,
+    @SerialName("employment_status") val employmentStatus: EmploymentStatus = EmploymentStatus.ACTIVE,
+    @SerialName("license_class") val licenseClass: String? = null,
+    @SerialName("license_expiry") val licenseExpiry: LocalDate? = null,
+    @SerialName("psv_expiry") val psvExpiry: LocalDate? = null,
+    @SerialName("id_number") val idNumber: String? = null,
+    @SerialName("joined_on") val joinedOn: LocalDate? = null,
+    @SerialName("emergency_contact") val emergencyContact: String? = null,
+    @SerialName("hr_note") val hrNote: String? = null,
 )
 
-/** public.vehicles：司机名下车辆。 */
+/** public.vehicles：公司车队里的车辆；[driverId] 为常用司机（可为空）。 */
 @Serializable
 data class Vehicle(
     val id: String,
-    @SerialName("driver_id") val driverId: String,
+    @SerialName("company_id") val companyId: String? = null,
+    @SerialName("driver_id") val driverId: String? = null,
     @SerialName("plate_number") val plateNumber: String,
     val brand: String,
     val model: String,
     val color: String? = null,
     @SerialName("vehicle_class") val vehicleClass: VehicleClass,
     @SerialName("is_active") val isActive: Boolean = true,
-)
+    @SerialName("fleet_status") val fleetStatus: FleetStatus = FleetStatus.ACTIVE,
+    val seats: Int? = null,
+    val year: Int? = null,
+    @SerialName("road_tax_expiry") val roadTaxExpiry: LocalDate? = null,
+    @SerialName("insurance_expiry") val insuranceExpiry: LocalDate? = null,
+    @SerialName("permit_no") val permitNo: String? = null,
+    @SerialName("permit_expiry") val permitExpiry: LocalDate? = null,
+    @SerialName("inspection_expiry") val inspectionExpiry: LocalDate? = null,
+    @SerialName("odometer_km") val odometerKm: Int? = null,
+    val note: String? = null,
+) {
+    /** 各项证件到期日（用于到期提醒）。 */
+    fun documents(): List<Pair<VehicleDocument, LocalDate?>> = listOf(
+        VehicleDocument.ROAD_TAX to roadTaxExpiry,
+        VehicleDocument.INSURANCE to insuranceExpiry,
+        VehicleDocument.PERMIT to permitExpiry,
+        VehicleDocument.INSPECTION to inspectionExpiry,
+    )
+}
 
 @Serializable
 data class GeoPoint(val lat: Double, val lng: Double)
 
-/** public.orders：一次用车订单。 */
+/** public.orders：一次用车订单（台账）。乘客 App 下的单有 [passengerId]；公司录入的单只有客户姓名电话。 */
 @Serializable
 data class Order(
     val id: String,
     @SerialName("order_no") val orderNo: String,
-    @SerialName("passenger_id") val passengerId: String,
+    @SerialName("passenger_id") val passengerId: String? = null,
     @SerialName("driver_id") val driverId: String? = null,
     @SerialName("vehicle_id") val vehicleId: String? = null,
     @SerialName("vehicle_class") val vehicleClass: VehicleClass,
@@ -66,11 +96,11 @@ data class Order(
     val currency: Currency,
     @SerialName("estimated_distance_km") val estimatedDistanceKm: Double? = null,
     @SerialName("pickup_address") val pickupAddress: String,
-    @SerialName("pickup_lat") val pickupLat: Double,
-    @SerialName("pickup_lng") val pickupLng: Double,
-    @SerialName("dropoff_address") val dropoffAddress: String,
-    @SerialName("dropoff_lat") val dropoffLat: Double,
-    @SerialName("dropoff_lng") val dropoffLng: Double,
+    @SerialName("pickup_lat") val pickupLat: Double? = null,
+    @SerialName("pickup_lng") val pickupLng: Double? = null,
+    @SerialName("dropoff_address") val dropoffAddress: String = "",
+    @SerialName("dropoff_lat") val dropoffLat: Double? = null,
+    @SerialName("dropoff_lng") val dropoffLng: Double? = null,
     @SerialName("scheduled_at") val scheduledAt: Instant? = null,
     @SerialName("estimated_fare") val estimatedFare: Double? = null,
     @SerialName("final_fare") val finalFare: Double? = null,
@@ -78,9 +108,47 @@ data class Order(
     @SerialName("cancel_reason") val cancelReason: String? = null,
     @SerialName("created_at") val createdAt: Instant? = null,
     @SerialName("updated_at") val updatedAt: Instant? = null,
+    // ---- 台账 ----
+    val source: BookingSource = BookingSource.APP,
+    @SerialName("service_type") val serviceType: ServiceType = ServiceType.TRANSFER,
+    @SerialName("customer_name") val customerName: String? = null,
+    @SerialName("customer_phone") val customerPhone: String? = null,
+    val pax: Int? = null,
+    val luggage: Int? = null,
+    @SerialName("flight_no") val flightNo: String? = null,
+    @SerialName("charter_hours") val charterHours: Double? = null,
+    @SerialName("cross_border") val crossBorder: Boolean = false,
+    @SerialName("agreed_price") val agreedPrice: Double? = null,
+    @SerialName("payment_status") val paymentStatus: PaymentStatus = PaymentStatus.UNPAID,
+    @SerialName("paid_amount") val paidAmount: Double? = null,
+    @SerialName("payment_method") val paymentMethod: String? = null,
+    @SerialName("payment_note") val paymentNote: String? = null,
+    @SerialName("internal_note") val internalNote: String? = null,
+    // ---- 行程台账 ----
+    @SerialName("actual_start_at") val actualStartAt: Instant? = null,
+    @SerialName("actual_end_at") val actualEndAt: Instant? = null,
+    @SerialName("odometer_start") val odometerStart: Int? = null,
+    @SerialName("odometer_end") val odometerEnd: Int? = null,
+    @SerialName("toll_fee") val tollFee: Double? = null,
+    @SerialName("fuel_fee") val fuelFee: Double? = null,
+    @SerialName("parking_fee") val parkingFee: Double? = null,
+    @SerialName("other_fee") val otherFee: Double? = null,
+    @SerialName("trip_note") val tripNote: String? = null,
 ) {
-    val pickup: GeoPoint get() = GeoPoint(pickupLat, pickupLng)
-    val dropoff: GeoPoint get() = GeoPoint(dropoffLat, dropoffLng)
+    /** 订单金额：完单价 > 约定价 > 预估价。 */
+    val amount: Double? get() = finalFare ?: agreedPrice ?: estimatedFare
+
+    /** 行程费用合计。 */
+    val expenses: Double get() = (tollFee ?: 0.0) + (fuelFee ?: 0.0) + (parkingFee ?: 0.0) + (otherFee ?: 0.0)
+
+    /** 按里程表计算的行驶公里数。 */
+    val drivenKm: Int? get() = if (odometerStart != null && odometerEnd != null) odometerEnd - odometerStart else null
+
+    /** 用车时间：预约时间，没有则为下单时间。 */
+    val serviceTime: Instant? get() = scheduledAt ?: createdAt
+
+    /** 显示用的客户名称。 */
+    val customerLabel: String? get() = customerName
 }
 
 /** 乘客下单请求，对应 RPC public.create_order 的参数。 */

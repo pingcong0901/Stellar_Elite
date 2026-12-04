@@ -4,7 +4,8 @@ import com.transitpulse.core.model.Driver
 import com.transitpulse.core.model.DriverOnlineStatus
 import com.transitpulse.core.model.DriverVerificationStatus
 import com.transitpulse.core.model.Vehicle
-import com.transitpulse.core.model.VehicleClass
+import com.transitpulse.core.model.EmploymentStatus
+import kotlinx.datetime.LocalDate
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
@@ -25,13 +26,9 @@ class DriverRepository(private val supabase: SupabaseClient) {
     suspend fun myDriverProfile(): Driver? =
         supabase.from(Db.DRIVERS).select { filter { eq("id", requireUid()) } }.decodeSingleOrNull()
 
+    /** 以我为常用司机的公司车辆（车辆由公司在后台登记）。 */
     suspend fun myVehicles(): List<Vehicle> =
         supabase.from(Db.VEHICLES).select { filter { eq("driver_id", requireUid()) } }.decodeList()
-
-    suspend fun addVehicle(plateNumber: String, brand: String, model: String, color: String?, vehicleClass: VehicleClass): Vehicle =
-        supabase.from(Db.VEHICLES).insert(
-            NewVehicle(requireUid(), plateNumber.trim().uppercase(), brand.trim(), model.trim(), color?.trim(), vehicleClass),
-        ) { select() }.decodeSingle()
 
     suspend fun setOnlineStatus(status: DriverOnlineStatus) {
         supabase.from(Db.DRIVERS).update({ set("online_status", status.dbValue()) }) {
@@ -67,16 +64,6 @@ class DriverRepository(private val supabase: SupabaseClient) {
     }
 
     @Serializable
-    private data class NewVehicle(
-        @SerialName("driver_id") val driverId: String,
-        @SerialName("plate_number") val plateNumber: String,
-        val brand: String,
-        val model: String,
-        val color: String?,
-        @SerialName("vehicle_class") val vehicleClass: VehicleClass,
-    )
-
-    @Serializable
     private data class LocationUpdate(
         @SerialName("current_lat") val lat: Double,
         @SerialName("current_lng") val lng: Double,
@@ -99,7 +86,22 @@ data class AdminDriverRow(
     val rating: Double? = null,
     @SerialName("city_code") val cityCode: String? = null,
     val profile: ProfileSummary? = null,
+    // ---- 人事档案 ----
+    @SerialName("employee_no") val employeeNo: String? = null,
+    @SerialName("employment_status") val employmentStatus: EmploymentStatus = EmploymentStatus.ACTIVE,
+    @SerialName("id_number") val idNumber: String? = null,
+    @SerialName("license_class") val licenseClass: String? = null,
+    @SerialName("license_expiry") val licenseExpiry: LocalDate? = null,
+    @SerialName("psv_expiry") val psvExpiry: LocalDate? = null,
+    @SerialName("joined_on") val joinedOn: LocalDate? = null,
+    @SerialName("emergency_contact") val emergencyContact: String? = null,
+    @SerialName("hr_note") val hrNote: String? = null,
 ) {
+    val name: String? get() = profile?.fullName
+
+    /** 可派车：已审核且在职。 */
+    val dispatchable: Boolean get() = verificationStatus == DriverVerificationStatus.APPROVED && employmentStatus == EmploymentStatus.ACTIVE
+
     @Serializable
     data class ProfileSummary(
         @SerialName("full_name") val fullName: String? = null,

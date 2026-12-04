@@ -1,6 +1,7 @@
 package com.transitpulse.core.data
 
 import com.transitpulse.core.model.AppLanguage
+import com.transitpulse.core.model.CompanyApplication
 import com.transitpulse.core.model.Currency
 import com.transitpulse.core.model.Profile
 import com.transitpulse.core.model.UserRole
@@ -30,8 +31,8 @@ class AuthRepository(private val supabase: SupabaseClient) {
     }
 
     /**
-     * 注册。[role] 只能是 PASSENGER 或 DRIVER；数据库触发器会忽略任何 admin 请求，
-     * 后台管理员账号只能由已有管理员在后台授予。
+     * 注册。[role] 只能是 PASSENGER 或 DRIVER；数据库触发器会忽略任何 admin 请求。
+     * 运输公司注册用 [signUpCompany]（成为待审核公司的管理员）。
      */
     suspend fun signUp(
         email: String, password: String, fullName: String, phoneE164: String, role: UserRole, language: AppLanguage,
@@ -48,6 +49,34 @@ class AuthRepository(private val supabase: SupabaseClient) {
                 put("role", role.name.lowercase())
                 put("language", language.code)
                 companyCode?.takeIf { it.isNotBlank() }?.let { put("company_code", it.trim()) }
+            }
+        }
+    }
+
+    /**
+     * 运输公司自助入驻：注册账号的同时提交公司资料。数据库触发器会建一家“待审核”公司，
+     * 并把该账号设为这家公司的管理员；平台审核通过后才能录单、派车。
+     */
+    suspend fun signUpCompany(
+        email: String, password: String, fullName: String, phoneE164: String, language: AppLanguage,
+        application: CompanyApplication,
+    ) {
+        require(application.isValid) { "请填写公司名称" }
+        supabase.auth.signUpWith(Email) {
+            this.email = email
+            this.password = password
+            data = buildJsonObject {
+                put("full_name", fullName)
+                put("phone", phoneE164)
+                put("role", "company")
+                put("language", language.code)
+                put("company_name_zh", application.nameZh.trim())
+                put("company_name_en", application.nameEn.trim())
+                put("company_short", application.shortCode.trim().uppercase())
+                put("company_license_no", application.licenseNo.trim())
+                put("company_reg_no", application.businessRegNo.trim())
+                put("company_address", application.address.trim())
+                put("company_email", email)
             }
         }
     }

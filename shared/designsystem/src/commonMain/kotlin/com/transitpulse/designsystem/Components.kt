@@ -37,7 +37,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.transitpulse.core.i18n.fleet
 import com.transitpulse.core.model.AppLanguage
+import com.transitpulse.core.model.CompanyApplication
 import com.transitpulse.core.model.DialCode
 import com.transitpulse.core.model.PhoneNumbers
 import com.transitpulse.designsystem.resources.Res
@@ -68,7 +70,8 @@ fun ErrorText(message: String?) {
 /**
  * 三端共用的邮箱登录/注册页。只负责 UI，登录逻辑由各端通过回调注入。
  * 注册需填国际手机号（区号 + 本地号码，提交前转成 E.164）。
- * @param allowSignUp 后台端传 false（管理员账号不开放注册）。
+ * @param allowSignUp 是否显示注册入口。
+ * @param onSignUpCompany 后台端传入：注册入口变成“运输公司入驻注册”，需要同时填写公司资料。
  */
 @Composable
 fun AuthScreen(
@@ -81,8 +84,18 @@ fun AuthScreen(
     onLanguageChange: (AppLanguage) -> Unit,
     onSignIn: (email: String, password: String) -> Unit,
     onSignUp: (email: String, password: String, fullName: String, phoneE164: String) -> Unit,
+    onSignUpCompany: ((email: String, password: String, fullName: String, phoneE164: String, application: CompanyApplication) -> Unit)? = null,
 ) {
     val t = strings
+    val f = t.fleet
+    val companyMode = onSignUpCompany != null
+    var companyNameZh by remember { mutableStateOf("") }
+    var companyNameEn by remember { mutableStateOf("") }
+    var shortCode by remember { mutableStateOf("") }
+    var regNo by remember { mutableStateOf("") }
+    var license by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf("") }
+    val application = CompanyApplication(companyNameZh, companyNameEn, shortCode, license, regNo, address)
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var fullName by remember { mutableStateOf("") }
@@ -101,8 +114,21 @@ fun AuthScreen(
             )
             Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium)
+            if (signUpMode && companyMode) {
+                Text(f.companySignUp, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(f.companySignUpHint, style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(companyNameZh, { companyNameZh = it }, label = { Text(t.nameZh) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(companyNameEn, { companyNameEn = it }, label = { Text(t.nameEn) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    shortCode, { shortCode = it.uppercase().filter { c -> c in 'A'..'Z' || c.isDigit() }.take(8) },
+                    label = { Text(f.companyShortCode) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(regNo, { regNo = it }, label = { Text(f.businessRegNo) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(license, { license = it }, label = { Text(f.transportLicense) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(address, { address = it }, label = { Text(f.address) }, modifier = Modifier.fillMaxWidth())
+            }
             if (signUpMode) {
-                OutlinedTextField(fullName, { fullName = it }, label = { Text(t.fullName) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(fullName, { fullName = it }, label = { Text(if (companyMode) f.applicantName else t.fullName) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     DialCodePicker(dial, language) { dial = it }
                     OutlinedTextField(
@@ -128,17 +154,22 @@ fun AuthScreen(
             PrimaryButton(
                 text = if (signUpMode) t.signUp else t.signIn,
                 loading = loading,
-                enabled = email.isNotBlank() && password.length >= 6 && (!signUpMode || (fullName.isNotBlank() && phoneE164 != null)),
+                enabled = email.isNotBlank() && password.length >= 6 &&
+                    (!signUpMode || (fullName.isNotBlank() && phoneE164 != null && (!companyMode || application.isValid))),
                 onClick = {
                     if (!signUpMode) onSignIn(email, password)
-                    else if (phoneE164 != null) onSignUp(email, password, fullName.trim(), phoneE164)
+                    else if (phoneE164 != null) {
+                        if (onSignUpCompany != null) onSignUpCompany(email, password, fullName.trim(), phoneE164, application)
+                        else onSignUp(email, password, fullName.trim(), phoneE164)
+                    }
                 },
             )
             if (allowSignUp) {
                 TextButton(onClick = { signUpMode = !signUpMode }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Text(if (signUpMode) t.toSignIn else t.toSignUp)
+                    Text(if (signUpMode) t.toSignIn else if (companyMode) f.companySignUp else t.toSignUp)
                 }
             }
+            if (companyMode) Text(f.disclaimer, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

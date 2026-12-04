@@ -5,6 +5,7 @@ import com.transitpulse.core.i18n.Strings
 import com.transitpulse.core.i18n.ZhStrings
 import com.transitpulse.core.i18n.stringsFor
 import com.transitpulse.core.model.AppLanguage
+import com.transitpulse.core.model.CompanyApplication
 import com.transitpulse.core.model.Currency
 import com.transitpulse.core.model.Profile
 import com.transitpulse.core.model.UserRole
@@ -51,6 +52,10 @@ class SessionController(
 
     fun signUp(email: String, password: String, fullName: String, phoneE164: String) =
         run { auth.signUp(email, password, fullName, phoneE164, requiredRole, _state.value.language) }
+
+    /** 后台端：运输公司注册 + 入驻申请。 */
+    fun signUpCompany(email: String, password: String, fullName: String, phoneE164: String, application: CompanyApplication) =
+        run { auth.signUpCompany(email, password, fullName, phoneE164, _state.value.language, application) }
 
     /** 切换语言：立即生效，已登录时同步保存到资料。 */
     fun setLanguage(language: AppLanguage) {

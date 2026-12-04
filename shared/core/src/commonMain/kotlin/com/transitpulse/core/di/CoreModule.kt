@@ -3,6 +3,7 @@ package com.transitpulse.core.di
 import com.transitpulse.core.data.AuthRepository
 import com.transitpulse.core.data.CompanyRepository
 import com.transitpulse.core.data.DriverRepository
+import com.transitpulse.core.data.FleetRepository
 import com.transitpulse.core.data.OrderRepository
 import com.transitpulse.core.data.ReferenceRepository
 import com.transitpulse.core.data.SupabaseConfig
@@ -26,4 +27,5 @@ fun coreModule(config: SupabaseConfig = SupabaseConfig.Default): Module = module
     single { DriverRepository(get()) }
     single { ReferenceRepository(get()) }
     single { CompanyRepository(get()) }
+    single { FleetRepository(get()) }
 }

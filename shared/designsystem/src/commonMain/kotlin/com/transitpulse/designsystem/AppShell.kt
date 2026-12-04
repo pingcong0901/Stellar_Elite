@@ -53,7 +53,8 @@ fun TransitPulseAppShell(
     role: UserRole,
     appTitle: (Strings) -> String,
     appSubtitle: (Strings) -> String,
-    allowSignUp: Boolean = role != UserRole.ADMIN,
+    /** 后台端的注册入口是“运输公司入驻注册”。 */
+    allowSignUp: Boolean = true,
     /** 传入则启动时检查新版本（Android / 后台桌面版）；iOS 与开发预览传 null。 */
     buildInfo: AppBuildInfo? = null,
     content: @Composable (profile: Profile, session: SessionController) -> Unit,
@@ -88,6 +89,7 @@ fun TransitPulseAppShell(
                         onLanguageChange = session::setLanguage,
                         onSignIn = session::signIn,
                         onSignUp = session::signUp,
+                        onSignUpCompany = if (role == UserRole.ADMIN) session::signUpCompany else null,
                     )
                     else -> {
                         val reference: ReferenceRepository = koinInject()

@@ -10,7 +10,9 @@ import kotlinx.serialization.Serializable
  * 服务端是最终裁决者，客户端这里只用于提前判断按钮是否可点。
  *
  * ```
- * PENDING ──派单/抢单──▶ ASSIGNED ──出发──▶ DRIVER_ARRIVING ──到达──▶ DRIVER_ARRIVED ──上车──▶ IN_PROGRESS ──▶ COMPLETED
+ * PENDING ◀─撤回指派─┐
+ *    │                │
+ * PENDING ──公司派车──▶ ASSIGNED ──出发──▶ DRIVER_ARRIVING ──到达──▶ DRIVER_ARRIVED ──上车──▶ IN_PROGRESS ──▶ COMPLETED
  *    │                      │                     │                        │
  *    └──────────────────────┴─────────────────────┴────────────────────────┴──▶ CANCELLED
  * ```
@@ -37,7 +39,7 @@ enum class OrderStatus {
 
         private val TRANSITIONS: Map<OrderStatus, Set<OrderStatus>> = mapOf(
             PENDING to setOf(ASSIGNED, CANCELLED),
-            ASSIGNED to setOf(DRIVER_ARRIVING, CANCELLED),
+            ASSIGNED to setOf(PENDING, DRIVER_ARRIVING, CANCELLED),
             DRIVER_ARRIVING to setOf(DRIVER_ARRIVED, CANCELLED),
             DRIVER_ARRIVED to setOf(IN_PROGRESS, CANCELLED),
             IN_PROGRESS to setOf(COMPLETED),

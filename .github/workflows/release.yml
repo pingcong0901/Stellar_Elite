@@ -64,12 +64,12 @@ jobs:
       - name: Build APKs
         run: |
           BUILD=$(git rev-list --count HEAD)
+          # 第一阶段只发布司机端与后台端；客户端（乘客）暂不发布
           ./gradlew -Pstellar.build=$BUILD \
-            :apps:passenger:androidApp:assembleBeta \
             :apps:driver:androidApp:assembleBeta \
             :apps:admin:androidApp:assembleBeta
           mkdir -p out
-          for a in passenger driver admin; do cp apps/$a/androidApp/build/outputs/apk/beta/*.apk out/$a.apk; done
+          for a in driver admin; do cp apps/$a/androidApp/build/outputs/apk/beta/*.apk out/$a.apk; done
       - uses: actions/upload-artifact@v4
         with:
           name: android
@@ -111,10 +111,9 @@ jobs:
         shell: bash
         run: |
           ./gradlew -Pstellar.build=$(git rev-list --count HEAD) \
-            :apps:passenger:app:${{ matrix.task }} \
             :apps:driver:app:${{ matrix.task }} \
             :apps:admin:app:${{ matrix.task }}
-          for a in passenger driver admin; do
+          for a in driver admin; do
             mkdir -p out/$a && cp apps/$a/app/build/compose/binaries/main/${{ matrix.dir }}/* out/$a/
           done
       - name: Show jpackage logs

@@ -39,6 +39,10 @@ import androidx.compose.ui.unit.dp
 import com.transitpulse.core.data.AdminDriverRow
 import com.transitpulse.core.data.CompanyRepository
 import com.transitpulse.core.data.DriverRepository
+import com.transitpulse.core.data.FleetRepository
+import com.transitpulse.core.i18n.fleet
+import com.transitpulse.core.model.CompanyStatus
+import com.transitpulse.core.model.SubscriptionPlan
 import com.transitpulse.core.data.OrderRepository
 import com.transitpulse.core.data.ReferenceRepository
 import com.transitpulse.core.model.City
@@ -54,6 +58,9 @@ import com.transitpulse.core.presentation.SessionController
 import com.transitpulse.core.update.AppBuildInfo
 import com.transitpulse.designsystem.BrandColors
 import com.transitpulse.designsystem.ErrorText
+import com.transitpulse.designsystem.FormField
+import com.transitpulse.designsystem.LoadingScreen
+import com.transitpulse.designsystem.MessageScreen
 import com.transitpulse.designsystem.OrderCard
 import com.transitpulse.designsystem.PrimaryButton
 import com.transitpulse.designsystem.SettingsButton
@@ -63,15 +70,15 @@ import com.transitpulse.designsystem.color
 import com.transitpulse.designsystem.strings
 import org.koin.compose.koinInject
 
-/** 后台端根界面，所有平台共用。平台管理员（途脉）与公司管理员看到的标签页不同。 */
+/** 后台端根界面，所有平台共用。平台管理员（途脉）与运输公司管理员看到的标签页不同。 */
 @Composable
 fun AdminApp(buildInfo: AppBuildInfo? = null) {
-    TransitPulseAppShell(buildInfo = buildInfo, role = UserRole.ADMIN, appTitle = { it.adminTitle }, appSubtitle = { it.adminTagline }) { profile, session ->
+    TransitPulseAppShell(buildInfo = buildInfo, role = UserRole.ADMIN, appTitle = { it.adminTitle }, appSubtitle = { it.fleet.positioning }) { profile, session ->
         AdminHome(profile, session)
     }
 }
 
-private enum class AdminTab { ORDERS, DRIVERS, COMPANIES, FARES }
+internal enum class AdminTab { BOOKINGS, DRIVERS, VEHICLES, REPORTS, COMPANIES, FARES }
 
 @Composable
 private fun AdminHome(profile: Profile, session: SessionController) {
@@ -79,70 +86,96 @@ private fun AdminHome(profile: Profile, session: SessionController) {
     val driversRepo: DriverRepository = koinInject()
     val reference: ReferenceRepository = koinInject()
     val companyRepo: CompanyRepository = koinInject()
+    val fleetRepo: FleetRepository = koinInject()
     val scope = rememberCoroutineScope()
     val t = strings
+    val f = t.fleet
     val currentStrings by rememberUpdatedState(t)
-    val model = remember { AdminModel(profile, ordersRepo, driversRepo, reference, companyRepo, scope) { currentStrings } }
+    val model = remember { AdminModel(profile, ordersRepo, driversRepo, reference, companyRepo, fleetRepo, scope) { currentStrings } }
     val state by model.state.collectAsState()
-    val tabs = if (state.isPlatform) AdminTab.entries else listOf(AdminTab.ORDERS, AdminTab.DRIVERS, AdminTab.FARES)
-    var tab by remember { mutableStateOf(AdminTab.ORDERS) }
-
     LaunchedEffect(Unit) { model.loadBasics() }
-    LaunchedEffect(tab) {
-        when (tab) {
-            AdminTab.ORDERS -> model.loadOrders()
-            AdminTab.DRIVERS -> model.loadDrivers()
-            AdminTab.COMPANIES -> model.loadCompanies()
-            AdminTab.FARES -> model.loadFares()
-        }
-    }
 
+    val myCompany = state.myCompany
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(t.adminTitle, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                 Text(
-                    if (state.isPlatform) t.platformAdmin else state.myCompany?.name(t.language).orEmpty(),
+                    if (state.isPlatform) t.platformAdmin else myCompany?.name(t.language).orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
             Text(profile.fullName ?: t.adminDefaultName, modifier = Modifier.padding(end = 8.dp))
-            SettingsButton(session)
+            SettingsButton(session, showCurrency = state.isPlatform)
             TextButton(onClick = session::signOut) { Text(t.signOut) }
         }
-        state.myCompany?.let { CompanyBanner(it) }
-        ScrollableTabRow(selectedTabIndex = tabs.indexOf(tab).coerceAtLeast(0), edgePadding = 16.dp) {
-            tabs.forEach { tb ->
-                Tab(selected = tab == tb, onClick = { tab = tb }, text = {
-                    Text(
-                        when (tb) {
-                            AdminTab.ORDERS -> t.tabOrders
-                            AdminTab.DRIVERS -> t.tabDrivers
-                            AdminTab.COMPANIES -> t.tabCompanies
-                            AdminTab.FARES -> t.tabFares
-                        },
-                    )
-                })
+        when {
+            !state.companiesLoaded -> {
+                ErrorText(state.error)
+                LoadingScreen()
             }
-        }
-        Column(Modifier.padding(16.dp).widthIn(max = 960.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ErrorText(state.error)
-            when (tab) {
-                AdminTab.ORDERS -> OrdersPanel(state, model)
-                AdminTab.DRIVERS -> DriversPanel(state, model)
-                AdminTab.COMPANIES -> CompaniesPanel(state, model)
-                AdminTab.FARES -> FaresPanel(state, model)
-            }
+            !state.isPlatform && myCompany == null -> MessageScreen(f.pendingTitle, state.error ?: t.genericError)
+            !state.isPlatform && myCompany != null && myCompany.status != CompanyStatus.ACTIVE ->
+                ApplicationScreen(myCompany, state, model)
+            else -> AdminTabs(state, model)
         }
     }
 }
 
-private fun Company.endDate(): String = subscriptionEndsAt.toString().take(10)
-
 @Composable
-private fun SubscriptionState.chipColor() = when (this) {
+private fun AdminTabs(state: AdminState, model: AdminModel) {
+    val t = strings
+    val f = t.fleet
+    val tabs = if (state.isPlatform) {
+        listOf(AdminTab.COMPANIES, AdminTab.BOOKINGS, AdminTab.DRIVERS, AdminTab.FARES)
+    } else {
+        listOf(AdminTab.BOOKINGS, AdminTab.DRIVERS, AdminTab.VEHICLES, AdminTab.REPORTS, AdminTab.FARES)
+    }
+    var tab by remember { mutableStateOf(tabs.first()) }
+    LaunchedEffect(tab) {
+        when (tab) {
+            AdminTab.BOOKINGS -> model.loadBookings()
+            AdminTab.DRIVERS, AdminTab.VEHICLES -> model.loadFleet()
+            AdminTab.REPORTS -> model.loadReport()
+            AdminTab.COMPANIES -> model.loadCompanies()
+            AdminTab.FARES -> model.loadFares()
+        }
+    }
+    state.myCompany?.let { CompanyBanner(it) }
+    ScrollableTabRow(selectedTabIndex = tabs.indexOf(tab).coerceAtLeast(0), edgePadding = 16.dp) {
+        tabs.forEach { tb ->
+            Tab(selected = tab == tb, onClick = { tab = tb }, text = {
+                Text(
+                    when (tb) {
+                        AdminTab.BOOKINGS -> f.tabBookings
+                        AdminTab.DRIVERS -> f.tabDrivers
+                        AdminTab.VEHICLES -> f.tabVehicles
+                        AdminTab.REPORTS -> f.tabReports
+                        AdminTab.COMPANIES -> t.tabCompanies
+                        AdminTab.FARES -> t.tabFares
+                    },
+                )
+            })
+        }
+    }
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).widthIn(max = 1100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ErrorText(state.error)
+        when (tab) {
+            AdminTab.BOOKINGS -> BookingsPanel(state, model)
+            AdminTab.DRIVERS -> DriversPanel(state, model)
+            AdminTab.VEHICLES -> VehiclesPanel(state, model)
+            AdminTab.REPORTS -> ReportsPanel(state, model)
+            AdminTab.COMPANIES -> CompaniesPanel(state, model)
+            AdminTab.FARES -> FaresPanel(state, model)
+        }
+    }
+}
+
+internal fun Company.endDate(): String = subscriptionEndsAt.toString().take(10)
+
+internal fun SubscriptionState.chipColor() = when (this) {
     SubscriptionState.ACTIVE -> BrandColors.Success
-    SubscriptionState.EXPIRING_SOON, SubscriptionState.GRACE -> BrandColors.Warning
+    SubscriptionState.EXPIRING_SOON, SubscriptionState.GRACE, SubscriptionState.NOT_APPROVED -> BrandColors.Warning
     SubscriptionState.EXPIRED, SubscriptionState.SUSPENDED -> BrandColors.Danger
 }
 
@@ -155,6 +188,7 @@ private fun CompanyBanner(company: Company) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatusChip(t.subscriptionState(s), s.chipColor())
+                if (company.plan == SubscriptionPlan.TRIAL) StatusChip(t.fleet.trialPlan, BrandColors.Sky)
                 Text(t.companyBanner(s, company.endDate()), style = MaterialTheme.typography.bodySmall)
             }
             Text(t.joinCodeLabel(company.joinCode), fontWeight = FontWeight.SemiBold)
@@ -163,95 +197,56 @@ private fun CompanyBanner(company: Company) {
 }
 
 // ---------------------------------------------------------------------
-// 订单
+// 入驻申请：审核中 / 被退回
 // ---------------------------------------------------------------------
 
 @Composable
-private fun OrdersPanel(state: AdminState, model: AdminModel) {
+private fun ApplicationScreen(company: Company, state: AdminState, model: AdminModel) {
     val t = strings
-    if (state.cities.size > 1) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = state.cityFilter == null, onClick = { model.loadOrders(city = null) }, label = { Text(t.all) })
-            state.cities.forEach { c ->
-                FilterChip(selected = state.cityFilter == c.code, onClick = { model.loadOrders(city = c.code) }, label = { Text("${c.name(t.language)} · ${c.currency.name}") })
-            }
-        }
-    }
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = state.orderFilter == null, onClick = { model.loadOrders(filter = null) }, label = { Text(t.all) })
-        OrderStatus.entries.forEach { s ->
-            FilterChip(selected = state.orderFilter == s, onClick = { model.loadOrders(filter = s) }, label = { Text(t.status(s)) })
-        }
-        OutlinedButton(onClick = { model.loadOrders() }, enabled = !state.loading) { Text(t.refresh) }
-    }
-    if (state.orderFilter == null && state.orders.isNotEmpty()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            state.orderCounts.forEach { (s, n) -> Text("${t.status(s)} $n", color = s.color(), fontWeight = FontWeight.SemiBold) }
-        }
-    }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (state.orders.isEmpty()) item { Text(if (state.loading) t.loading else t.noOrders) }
-        items(state.orders, key = { it.id }) { order ->
-            OrderCard(order, carrierName = if (state.isPlatform) state.companyName(order.companyId, t) else null) {
-                if (order.status.isCancellable) {
-                    OutlinedButton(onClick = { model.cancelOrder(order) }, enabled = !state.loading) { Text(t.adminCancel) }
-                }
-            }
-        }
-    }
-}
-
-// ---------------------------------------------------------------------
-// 司机
-// ---------------------------------------------------------------------
-
-@Composable
-private fun DriversPanel(state: AdminState, model: AdminModel) {
-    val t = strings
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        DriverVerificationStatus.entries.forEach { s ->
-            FilterChip(selected = state.driverFilter == s, onClick = { model.loadDrivers(s) }, label = { Text(t.adminVerification(s)) })
-        }
-        FilterChip(selected = state.driverFilter == null, onClick = { model.loadDrivers(null) }, label = { Text(t.all) })
-    }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (state.drivers.isEmpty()) item { Text(if (state.loading) t.loading else t.noDrivers) }
-        items(state.drivers, key = { it.id }) { driver ->
-            DriverRow(driver, if (state.isPlatform) state.companyName(driver.profile?.companyId, t) else null, state.cities, state.loading, model)
-        }
-    }
-}
-
-@Composable
-private fun DriverRow(driver: AdminDriverRow, companyName: String?, cities: List<City>, loading: Boolean, model: AdminModel) {
-    val t = strings
-    Card(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(driver.profile?.fullName ?: t.unnamed, fontWeight = FontWeight.SemiBold)
-                companyName?.let { Text(t.carrier(it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary) }
-                Text(t.driverContact(driver.profile?.phone, driver.licenseNumber), style = MaterialTheme.typography.bodySmall)
-                Text(t.driverState(driver.verificationStatus, driver.onlineStatus), style = MaterialTheme.typography.bodySmall)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = driver.cityCode == null, enabled = !loading, onClick = { model.setDriverCity(driver.id, null) }, label = { Text(t.unassignedCity) })
-                    cities.forEach { c ->
-                        FilterChip(selected = driver.cityCode == c.code, enabled = !loading, onClick = { model.setDriverCity(driver.id, c.code) }, label = { Text(c.name(t.language)) })
+    val f = t.fleet
+    var nameZh by remember(company) { mutableStateOf(company.nameZh) }
+    var nameEn by remember(company) { mutableStateOf(company.nameEn) }
+    var regNo by remember(company) { mutableStateOf(company.businessRegNo.orEmpty()) }
+    var license by remember(company) { mutableStateOf(company.licenseNo.orEmpty()) }
+    var phone by remember(company) { mutableStateOf(company.contactPhone.orEmpty()) }
+    var email by remember(company) { mutableStateOf(company.contactEmail.orEmpty()) }
+    var address by remember(company) { mutableStateOf(company.address.orEmpty()) }
+    val rejected = company.status == CompanyStatus.REJECTED
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp).widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(if (rejected) f.rejectedTitle else f.pendingTitle, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        StatusChip(f.companyStatus(company.status), if (rejected) BrandColors.Danger else BrandColors.Warning)
                     }
+                    if (rejected) company.rejectReason?.let { Text(f.rejectReason(it), color = MaterialTheme.colorScheme.error) }
+                    else Text(f.pendingBody, style = MaterialTheme.typography.bodySmall)
                 }
-            }
-            when (driver.verificationStatus) {
-                DriverVerificationStatus.PENDING, DriverVerificationStatus.REJECTED -> {
-                    OutlinedButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.APPROVED) }, enabled = !loading) { Text(t.approve) }
-                    if (driver.verificationStatus == DriverVerificationStatus.PENDING) {
-                        TextButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.REJECTED) }, enabled = !loading) { Text(t.reject) }
-                    }
-                }
-                DriverVerificationStatus.APPROVED ->
-                    TextButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.SUSPENDED) }, enabled = !loading) { Text(t.suspend) }
-                DriverVerificationStatus.SUSPENDED ->
-                    OutlinedButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.APPROVED) }, enabled = !loading) { Text(t.restore) }
             }
         }
+        item { ErrorText(state.error) }
+        item { FormField(t.nameZh, nameZh, { nameZh = it }) }
+        item { FormField(t.nameEn, nameEn, { nameEn = it }) }
+        item { FormField(f.businessRegNo, regNo, { regNo = it }) }
+        item { FormField(f.transportLicense, license, { license = it }) }
+        item { FormField(t.contactPhone, phone, { phone = it }, keyboard = KeyboardType.Phone) }
+        item { FormField(t.contactEmail, email, { email = it.trim() }, keyboard = KeyboardType.Email) }
+        item { FormField(f.address, address, { address = it }, singleLine = false) }
+        item {
+            PrimaryButton(
+                text = if (rejected) f.resubmit else f.saveApplication,
+                loading = state.loading,
+                enabled = nameZh.isNotBlank() || nameEn.isNotBlank(),
+                onClick = {
+                    model.resubmit(
+                        CompanyRepository.ApplicationInfo(nameZh, nameEn, license, regNo, phone, email, address),
+                    )
+                },
+            )
+        }
+        item { OutlinedButton(onClick = model::loadCompanies, enabled = !state.loading) { Text(t.refresh) } }
+        item { Text(f.disclaimer, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -262,11 +257,40 @@ private fun DriverRow(driver: AdminDriverRow, companyName: String?, cities: List
 @Composable
 private fun CompaniesPanel(state: AdminState, model: AdminModel) {
     val t = strings
+    val f = t.fleet
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { Text(f.applications, style = MaterialTheme.typography.titleMedium) }
+        if (state.pendingApplications.isEmpty()) item { Text(f.noApplications, style = MaterialTheme.typography.bodySmall) }
+        items(state.pendingApplications, key = { "app-" + it.id }) { company -> ApplicationCard(company, state.loading, model) }
         item { NewCompanyForm(state.loading, model::createCompany) }
-        if (state.companies.isEmpty()) item { Text(if (state.loading) t.loading else t.noCompanies) }
-        items(state.companies, key = { it.id }) { company ->
+        val others = state.companies.filter { it.status != CompanyStatus.PENDING }
+        if (others.isEmpty()) item { Text(if (state.loading) t.loading else t.noCompanies) }
+        items(others, key = { it.id }) { company ->
             CompanyCard(company, state, model)
+        }
+    }
+}
+
+/** 平台审核入驻申请：通过即开始 14 天试用；退回需写原因。 */
+@Composable
+private fun ApplicationCard(company: Company, loading: Boolean, model: AdminModel) {
+    val t = strings
+    val f = t.fleet
+    var reason by remember(company.id) { mutableStateOf("") }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${company.nameZh} / ${company.nameEn} (${company.code})", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                StatusChip(f.companyStatus(company.status), BrandColors.Warning)
+            }
+            Text(f.applicantInfo(company.businessRegNo, company.licenseNo, company.address), style = MaterialTheme.typography.bodySmall)
+            Text(listOfNotNull(company.contactPhone, company.contactEmail).joinToString("　"), style = MaterialTheme.typography.bodySmall)
+            company.createdAt?.let { Text(f.appliedOn(it.toString().take(10)), style = MaterialTheme.typography.labelSmall) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { model.review(company.id, true, null) }, enabled = !loading) { Text(f.approveTrial(14)) }
+                OutlinedTextField(reason, { reason = it }, label = { Text(f.returnReason) }, singleLine = true, modifier = Modifier.weight(1f))
+                TextButton(onClick = { model.review(company.id, false, reason) }, enabled = !loading && reason.isNotBlank()) { Text(f.returnApplication) }
+            }
         }
     }
 }

@@ -66,6 +66,11 @@ class CompanyRepository(private val supabase: SupabaseClient) {
         supabase.from(Db.COMPANIES).update(info) { filter { eq("id", id) } }
     }
 
+    /** 删除公司（其订单、车辆、价格一并删除；公司管理员降为普通账号）。仅平台管理员。 */
+    suspend fun deleteCompany(id: String) {
+        supabase.from(Db.COMPANIES).delete { filter { eq("id", id) } }
+    }
+
     suspend fun setSuspended(id: String, suspended: Boolean) {
         supabase.from(Db.COMPANIES).update({ set("suspended", suspended) }) { filter { eq("id", id) } }
     }
@@ -90,6 +95,35 @@ class CompanyRepository(private val supabase: SupabaseClient) {
     suspend fun removeAdmin(userId: String) {
         supabase.postgrest.rpc(Db.RPC_REMOVE_COMPANY_ADMIN, RemoveParams(userId))
     }
+
+    // ---------- 入驻申请 ----------
+
+    /** 被退回或审核中的公司修改资料后重新提交（申请人）。 */
+    suspend fun resubmitApplication(info: ApplicationInfo): Company =
+        supabase.postgrest.rpc(Db.RPC_RESUBMIT_APPLICATION, info).decodeAs()
+
+    /** 平台审核：通过即开始试用 [trialDays] 天；退回必须写原因。 */
+    suspend fun reviewApplication(companyId: String, approve: Boolean, reason: String?, trialDays: Int = 14): Company =
+        supabase.postgrest.rpc(Db.RPC_REVIEW_APPLICATION, ReviewParams(companyId, approve, reason, trialDays)).decodeAs()
+
+    @Serializable
+    data class ApplicationInfo(
+        @SerialName("p_name_zh") val nameZh: String,
+        @SerialName("p_name_en") val nameEn: String,
+        @SerialName("p_license_no") val licenseNo: String?,
+        @SerialName("p_business_reg_no") val businessRegNo: String?,
+        @SerialName("p_contact_phone") val contactPhone: String?,
+        @SerialName("p_contact_email") val contactEmail: String?,
+        @SerialName("p_address") val address: String?,
+    )
+
+    @Serializable
+    private data class ReviewParams(
+        @SerialName("p_company_id") val companyId: String,
+        @SerialName("p_approve") val approve: Boolean,
+        @SerialName("p_reason") val reason: String?,
+        @SerialName("p_trial_days") val trialDays: Int,
+    )
 
     @Serializable
     data class NewCompany(

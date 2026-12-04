@@ -43,11 +43,18 @@ data class Company(
     @SerialName("grace_days") val graceDays: Int = 7,
     val suspended: Boolean = false,
     val note: String? = null,
+    /** 入驻状态：自助注册的公司先是 PENDING，平台审核通过后 ACTIVE 并开始试用。 */
+    val status: CompanyStatus = CompanyStatus.ACTIVE,
+    @SerialName("business_reg_no") val businessRegNo: String? = null,
+    val address: String? = null,
+    @SerialName("reject_reason") val rejectReason: String? = null,
+    @SerialName("created_at") val createdAt: Instant? = null,
 ) {
     fun name(lang: AppLanguage) = if (lang == AppLanguage.ZH) nameZh else nameEn
 
     /** 订阅状态，规则与数据库 company_service_active() 一致。 */
     fun subscriptionState(now: Instant = Clock.System.now()): SubscriptionState = when {
+        status != CompanyStatus.ACTIVE -> SubscriptionState.NOT_APPROVED
         suspended -> SubscriptionState.SUSPENDED
         now < subscriptionEndsAt -> if (subscriptionEndsAt - now <= 7.days) SubscriptionState.EXPIRING_SOON else SubscriptionState.ACTIVE
         now < subscriptionEndsAt + graceDays.days -> SubscriptionState.GRACE
@@ -57,6 +64,7 @@ data class Company(
 
 @Serializable
 enum class SubscriptionPlan {
+    @SerialName("trial") TRIAL,
     @SerialName("monthly") MONTHLY,
     @SerialName("yearly") YEARLY,
 }
@@ -71,7 +79,9 @@ enum class SubscriptionState {
     /** 超过宽限期，停止接新单。 */
     EXPIRED,
     /** 平台手动暂停。 */
-    SUSPENDED;
+    SUSPENDED,
+    /** 入驻申请尚未通过审核。 */
+    NOT_APPROVED;
 
     val canServe: Boolean get() = this == ACTIVE || this == EXPIRING_SOON || this == GRACE
 }

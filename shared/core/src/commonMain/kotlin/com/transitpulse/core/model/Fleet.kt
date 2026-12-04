@@ -1,0 +1,232 @@
+package com.transitpulse.core.model
+
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.todayIn
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+// =====================================================================
+// 车队数字化 SaaS：订单台账、车队、司机人事、行程台账、营运报表、公司入驻
+// 枚举取值与 supabase/migrations/20261206000000_fleet_saas.sql 中的 check 约束一致。
+// =====================================================================
+
+/** 公司入驻状态。 */
+@Serializable
+enum class CompanyStatus {
+    @SerialName("pending") PENDING,
+    @SerialName("active") ACTIVE,
+    @SerialName("rejected") REJECTED,
+}
+
+/** 订单来源：乘客 App 下单 / 公司自己录入。 */
+@Serializable
+enum class BookingSource {
+    @SerialName("app") APP,
+    @SerialName("manual") MANUAL,
+}
+
+/** 服务类型。 */
+@Serializable
+enum class ServiceType {
+    @SerialName("airport_pickup") AIRPORT_PICKUP,
+    @SerialName("airport_dropoff") AIRPORT_DROPOFF,
+    @SerialName("transfer") TRANSFER,
+    @SerialName("charter") CHARTER,
+    @SerialName("tour") TOUR,
+    @SerialName("cross_border") CROSS_BORDER,
+}
+
+/** 收款状态（只是公司自己的记录，平台不经手资金）。 */
+@Serializable
+enum class PaymentStatus {
+    @SerialName("unpaid") UNPAID,
+    @SerialName("partial") PARTIAL,
+    @SerialName("paid") PAID,
+}
+
+/** 司机在职状态。 */
+@Serializable
+enum class EmploymentStatus {
+    @SerialName("active") ACTIVE,
+    @SerialName("on_leave") ON_LEAVE,
+    @SerialName("resigned") RESIGNED,
+}
+
+/** 车辆状态。 */
+@Serializable
+enum class FleetStatus {
+    @SerialName("active") ACTIVE,
+    @SerialName("maintenance") MAINTENANCE,
+    @SerialName("retired") RETIRED,
+}
+
+enum class VehicleDocument { ROAD_TAX, INSURANCE, PERMIT, INSPECTION }
+
+enum class DriverDocument { LICENSE, PSV }
+
+/** 证件到期提醒等级。 */
+enum class ExpiryLevel { OK, SOON, EXPIRED }
+
+/** 30 天内到期算“即将到期”。 */
+const val EXPIRY_WARNING_DAYS = 30
+
+fun today(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
+
+fun expiryLevel(date: LocalDate?, today: LocalDate = today()): ExpiryLevel? {
+    date ?: return null
+    val days = today.daysUntil(date)
+    return when {
+        days < 0 -> ExpiryLevel.EXPIRED
+        days <= EXPIRY_WARNING_DAYS -> ExpiryLevel.SOON
+        else -> ExpiryLevel.OK
+    }
+}
+
+/** 司机人事档案中的证件到期日。 */
+fun Driver.documents(): List<Pair<DriverDocument, LocalDate?>> =
+    listOf(DriverDocument.LICENSE to licenseExpiry, DriverDocument.PSV to psvExpiry)
+
+/** 车辆保养 / 维修记录。 */
+@Serializable
+data class VehicleMaintenance(
+    val id: String? = null,
+    @SerialName("company_id") val companyId: String,
+    @SerialName("vehicle_id") val vehicleId: String,
+    @SerialName("service_date") val serviceDate: LocalDate,
+    val kind: String,
+    @SerialName("odometer_km") val odometerKm: Int? = null,
+    val cost: Double? = null,
+    val vendor: String? = null,
+    val note: String? = null,
+    @SerialName("next_due_date") val nextDueDate: LocalDate? = null,
+)
+
+/**
+ * 录入 / 修改订单的内容，对应 RPC save_booking 的 p_data（整单覆盖）。
+ * 价格是公司与客户约定的金额，以城市币种计。
+ */
+@Serializable
+data class BookingInput(
+    @SerialName("service_type") val serviceType: ServiceType = ServiceType.TRANSFER,
+    @SerialName("customer_name") val customerName: String,
+    @SerialName("customer_phone") val customerPhone: String? = null,
+    val pax: Int? = null,
+    val luggage: Int? = null,
+    @SerialName("flight_no") val flightNo: String? = null,
+    @SerialName("pickup_address") val pickupAddress: String,
+    @SerialName("dropoff_address") val dropoffAddress: String? = null,
+    @SerialName("scheduled_at") val scheduledAt: Instant? = null,
+    @SerialName("vehicle_class") val vehicleClass: VehicleClass,
+    @SerialName("city_code") val cityCode: String,
+    @SerialName("charter_hours") val charterHours: Double? = null,
+    @SerialName("cross_border") val crossBorder: Boolean = false,
+    @SerialName("agreed_price") val agreedPrice: Double? = null,
+    @SerialName("passenger_note") val passengerNote: String? = null,
+    @SerialName("internal_note") val internalNote: String? = null,
+) {
+    companion object {
+        fun from(order: Order) = BookingInput(
+            serviceType = order.serviceType,
+            customerName = order.customerName ?: "",
+            customerPhone = order.customerPhone,
+            pax = order.pax,
+            luggage = order.luggage,
+            flightNo = order.flightNo,
+            pickupAddress = order.pickupAddress,
+            dropoffAddress = order.dropoffAddress,
+            scheduledAt = order.scheduledAt,
+            vehicleClass = order.vehicleClass,
+            cityCode = order.cityCode,
+            charterHours = order.charterHours,
+            crossBorder = order.crossBorder,
+            agreedPrice = order.agreedPrice,
+            passengerNote = order.passengerNote,
+            internalNote = order.internalNote,
+        )
+    }
+}
+
+/** 行程台账（里程与费用），对应 RPC save_trip_record 的 p_data。 */
+@Serializable
+data class TripRecordInput(
+    @SerialName("odometer_start") val odometerStart: Int? = null,
+    @SerialName("odometer_end") val odometerEnd: Int? = null,
+    @SerialName("toll_fee") val tollFee: Double? = null,
+    @SerialName("fuel_fee") val fuelFee: Double? = null,
+    @SerialName("parking_fee") val parkingFee: Double? = null,
+    @SerialName("other_fee") val otherFee: Double? = null,
+    @SerialName("trip_note") val tripNote: String? = null,
+) {
+    /** 与数据库约束一致：结束里程不能小于开始里程，费用不能为负。 */
+    val isValid: Boolean
+        get() = (odometerStart == null || odometerEnd == null || odometerEnd >= odometerStart) &&
+            listOfNotNull(odometerStart, odometerEnd).all { it >= 0 } &&
+            listOfNotNull(tollFee, fuelFee, parkingFee, otherFee).all { it >= 0 }
+
+    companion object {
+        fun from(order: Order) = TripRecordInput(
+            order.odometerStart, order.odometerEnd, order.tollFee, order.fuelFee, order.parkingFee, order.otherFee, order.tripNote,
+        )
+    }
+}
+
+/** 营运报表的一行（RPC company_report）。金额按币种分开。 */
+@Serializable
+data class ReportRow(
+    /** total / driver / vehicle / service */
+    val dimension: String,
+    val key: String,
+    val label: String,
+    val currency: String,
+    val bookings: Long,
+    val completed: Long,
+    val cancelled: Long,
+    val revenue: Double,
+    val collected: Double,
+    val expenses: Double,
+    @SerialName("distance_km") val distanceKm: Long,
+) {
+    /** 未收金额（营收 − 已收，不小于 0）。 */
+    val outstanding: Double get() = maxOf(0.0, revenue - collected)
+
+    companion object {
+        const val TOTAL = "total"
+        const val DRIVER = "driver"
+        const val VEHICLE = "vehicle"
+        const val SERVICE = "service"
+    }
+}
+
+/** 公司入驻申请资料（后台 App 注册时填写）。 */
+data class CompanyApplication(
+    val nameZh: String,
+    val nameEn: String,
+    val shortCode: String,
+    val licenseNo: String,
+    val businessRegNo: String,
+    val address: String,
+) {
+    val isValid: Boolean get() = nameZh.isNotBlank() || nameEn.isNotBlank()
+}
+
+/** 司机人事档案修改（公司管理员）。 */
+@Serializable
+data class DriverHrUpdate(
+    @SerialName("employee_no") val employeeNo: String?,
+    @SerialName("employment_status") val employmentStatus: EmploymentStatus,
+    @SerialName("id_number") val idNumber: String?,
+    @SerialName("license_number") val licenseNumber: String?,
+    @SerialName("license_class") val licenseClass: String?,
+    @SerialName("license_expiry") val licenseExpiry: LocalDate?,
+    @SerialName("psv_expiry") val psvExpiry: LocalDate?,
+    @SerialName("joined_on") val joinedOn: LocalDate?,
+    @SerialName("emergency_contact") val emergencyContact: String?,
+    @SerialName("hr_note") val hrNote: String?,
+)
+
+/** 解析 YYYY-MM-DD；空字符串返回 null，格式错误抛异常由调用方提示。 */
+fun parseDateOrNull(text: String): LocalDate? = text.trim().takeIf { it.isNotEmpty() }?.let { LocalDate.parse(it) }

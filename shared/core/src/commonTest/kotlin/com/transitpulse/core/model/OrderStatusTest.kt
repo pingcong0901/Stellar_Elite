@@ -30,6 +30,14 @@ class OrderStatusTest {
     }
 
     @Test
+    fun dispatcherCanUnassignOnlyBeforeDeparture() {
+        // 与数据库 order_transition_allowed() 一致：撤回指派只允许 assigned → pending
+        assertTrue(OrderStatus.ASSIGNED.canTransitionTo(OrderStatus.PENDING))
+        assertFalse(OrderStatus.DRIVER_ARRIVING.canTransitionTo(OrderStatus.PENDING))
+        assertFalse(OrderStatus.IN_PROGRESS.canTransitionTo(OrderStatus.PENDING))
+    }
+
+    @Test
     fun cancelOnlyBeforePickup() {
         assertTrue(OrderStatus.DRIVER_ARRIVED.isCancellable)
         assertFalse(OrderStatus.IN_PROGRESS.isCancellable)
