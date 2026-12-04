@@ -1,0 +1,13 @@
+[Unit]
+Description=星域臻旅下载站同步（git 拉取 site/ 并发布到网站根目录）
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# 改成能读仓库（持有部署密钥）且能写网站根目录的用户
+User=deploy
+Environment=REPO_DIR=/srv/stellar-elite-repo
+Environment=BRANCH=claude/gifted-johnson-vxaodn
+Environment=WEB_ROOT=/var/www/app.stellarelite-xingyuzhenlv.com
+ExecStart=/usr/local/bin/stellar-sync-site
