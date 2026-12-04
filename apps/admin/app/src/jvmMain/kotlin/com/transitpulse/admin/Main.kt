@@ -13,7 +13,7 @@ fun main() {
     initStellarKoin()
     val buildInfo = installedDesktopBuildInfo("admin")
     application {
-        Window(onCloseRequest = ::exitApplication, icon = transitPulseWindowIcon(), title = "途脉 · 运营后台", state = rememberWindowState(width = 1200.dp, height = 800.dp)) {
+        Window(onCloseRequest = ::exitApplication, icon = transitPulseWindowIcon(), title = "途脉 · 车队管理 Transit Pulse Fleet", state = rememberWindowState(width = 1200.dp, height = 800.dp)) {
             AdminApp(buildInfo)
         }
     }
