@@ -54,6 +54,8 @@ def main():
     save(logo, BRAND / "logo.png", 1024)
     save(icon, BRAND / "icon.png", 1024)
     save(full, BRAND / "icon-ios-1024.png", 1024)  # App Store / Xcode AppIcon（不透明、无圆角）
+    for a in APPS:  # 三端 iOS 工程的 AppIcon
+        save(full, ROOT / f"apps/{a}/iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png", 1024)
 
     # ---------- Android 自适应图标（minSdk 26，全部走 adaptive） ----------
     # 108dp 图层，中心 72dp 可见（圆形遮罩直径 72dp）。主体缩到 66dp 安全区，图钉、车头在圆形遮罩下也不被裁；

@@ -12,8 +12,8 @@
 4. 服务器每分钟检查 `downloads` 分支，有新版本就同步到网站根目录。
 5. 用户打开 App 时读取 `version.json`，发现新构建号就弹窗提示更新，覆盖安装即可。
 
-iOS 不在下载站放安装包，走 App Store / TestFlight；上线后在 `version.json` 写入
-`"<端>_ios": { "url": "App Store 链接", "version": "…" }`，下载页 iPhone 按钮自动启用。
+iOS 不在下载站放安装包，走 App Store / TestFlight（见 `distribution/ios/README.md`）。在仓库 Variables 设置
+`IOS_URL_PASSENGER` / `IOS_URL_DRIVER` / `IOS_URL_ADMIN`（TestFlight 公开链接或 App Store 链接）后，下载页 iPhone 按钮自动启用。
 
 ## 服务器一次性配置
 

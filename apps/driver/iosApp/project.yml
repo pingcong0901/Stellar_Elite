@@ -1,0 +1,60 @@
+# iOS 工程定义（XcodeGen）。.xcodeproj 不入库，由它生成：
+#   brew install xcodegen && xcodegen generate --spec apps/driver/iosApp/project.yml
+# 然后用 Xcode 打开 apps/driver/iosApp/iosApp.xcodeproj。
+# 编译时会先调用 Gradle 生成 Kotlin 框架 DriverApp（Compose 界面全部在 Kotlin 里），Swift 只负责启动。
+# 发布到 TestFlight 由 .github/workflows/ios.yml 完成，详见 distribution/ios/README.md。
+name: iosApp
+options:
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"      # CI 打包时覆盖为 1.0.<构建号>
+    CURRENT_PROJECT_VERSION: "1"    # CI 打包时覆盖为 <构建号>
+targets:
+  iosApp:
+    type: application
+    platform: iOS
+    sources: [iosApp]
+    scheme: {}
+    info:
+      path: iosApp/Info.plist
+      properties:
+        CFBundleDisplayName: 途脉司机
+        CFBundleName: TransitPulseDriver
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: zh-Hans
+        CFBundleLocalizations: [zh-Hans, en]
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        # Compose Multiplatform 要求：允许 120Hz 刷新，缺少时运行即报错
+        CADisableMinimumFrameDurationOnPhone: true
+        # 只用 HTTPS（系统加密），上传 TestFlight 时免填出口合规
+        ITSAppUsesNonExemptEncryption: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.transitpulse.driver
+        PRODUCT_NAME: TransitPulseDriver
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.0"
+        ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+        # Kotlin 只编译了 arm64 模拟器（Apple 芯片 Mac），不做 x86_64
+        EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
+        FRAMEWORK_SEARCH_PATHS: $(inherited) $(SRCROOT)/../app/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+        OTHER_LDFLAGS: $(inherited) -framework DriverApp
+    preBuildScripts:
+      - name: 编译 Kotlin 框架
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "YES" = "$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED" ]; then exit 0; fi
+          cd "$SRCROOT/../../.."
+          ./gradlew :apps:driver:app:embedAndSignAppleFrameworkForXcode

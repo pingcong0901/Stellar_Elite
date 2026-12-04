@@ -94,5 +94,4 @@ Kotlin 2.4.21 · Compose Multiplatform 1.13.0 · AGP 9.5.3 · Gradle 9.9.3 · su
 - **支付**：微信 / 支付宝，回调放在 Edge Functions
 - **派单**：目前是司机抢单池（10 秒轮询），后续可做系统按距离自动派单
 - **评价、发票、预约单调度、客服工单、后台数据报表**
-- **iOS Xcode 工程**：需在 macOS 上创建（见 README）
 - **推送通知**：FCM / APNs

@@ -19,6 +19,8 @@ on:
       - "**.md"
       - "docs/**"
       - "supabase/**"
+      - "apps/*/iosApp/**"
+      - ".github/workflows/ios.yml"
   workflow_dispatch:
 
 # 连续推送时只发布最后一次
@@ -29,6 +31,10 @@ concurrency:
 env:
   SUPABASE_URL: ${{ vars.SUPABASE_URL }}
   SUPABASE_ANONKEY: ${{ vars.SUPABASE_ANONKEY }}
+  # 可选：下载页 iPhone / iPad 按钮跳转的 TestFlight 公开链接或 App Store 链接
+  IOS_URL_PASSENGER: ${{ vars.IOS_URL_PASSENGER }}
+  IOS_URL_DRIVER: ${{ vars.IOS_URL_DRIVER }}
+  IOS_URL_ADMIN: ${{ vars.IOS_URL_ADMIN }}
 
 jobs:
   android:

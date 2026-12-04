@@ -10,6 +10,7 @@
 - 修改订单状态机时同时改 `OrderStatus.kt` 与迁移中的 `order_transition_allowed()`，并更新两边的测试。
 - 数据库变更一律新增迁移文件（`supabase/migrations/<时间戳>_<描述>.sql`），不要修改已发布的迁移。
 - 依赖版本统一在 `gradle/libs.versions.toml` 中管理。
+- iOS 工程在 `apps/*/iosApp`（XcodeGen 的 `project.yml`，`.xcodeproj` 不入库）；推送后 `.github/workflows/ios.yml` 上传 TestFlight。
 - 安装包不提交到开发分支：推送后由 `.github/workflows/release.yml` 打包三端四平台并强制推送到 `downloads` 分支（只保留最新一版），服务器自动同步上线。
 
 ## 常用命令

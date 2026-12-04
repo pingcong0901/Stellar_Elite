@@ -17,7 +17,8 @@
 #
 # 桌面安装包需在 Windows / macOS 上打包（由 GitHub Actions 完成）。
 # 把 .msi / .dmg 按端放进 build/desktop-installers/<passenger|driver|admin>/ 后再运行本脚本，即会一并收录。
-# iOS 走 App Store / TestFlight，不在下载站放安装包。
+# iOS 走 App Store / TestFlight，不在下载站放安装包；设置环境变量 IOS_URL_PASSENGER / IOS_URL_DRIVER / IOS_URL_ADMIN
+# （TestFlight 公开链接或 App Store 链接）后，下载页的 iPhone / iPad 按钮会跳到该链接。
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -58,6 +59,10 @@ for a in "${APPS[@]}"; do
   MSI=$(ls "$DESKTOP_IN/$a"/*.msi 2>/dev/null | head -n 1 || true)
   DMG=$(ls "$DESKTOP_IN/$a"/*.dmg 2>/dev/null | head -n 1 || true)
   if [ -n "$MSI" ]; then cp "$MSI" "$OUT/files/transit-pulse-$a.msi"; entries+=("$(entry "${a}_windows" "transit-pulse-$a.msi" "$(desktop_version "$MSI")")"); DESKTOP_FOUND=1; fi
+  IOS_VAR="IOS_URL_$(printf %s "$a" | tr "[:lower:]" "[:upper:]")"; IOS_URL="${!IOS_VAR:-}"
+  if [ -n "$IOS_URL" ]; then
+    entries+=("$(printf '  "%s": { "url": "%s", "version": "1.0.%s", "build": %s, "beta": %s, "updated": "%s" }' "${a}_ios" "$IOS_URL" "$BUILD" "$BUILD" "$BETA" "$TODAY")")
+  fi
   if [ -n "$DMG" ]; then cp "$DMG" "$OUT/files/transit-pulse-$a.dmg"; entries+=("$(entry "${a}_mac" "transit-pulse-$a.dmg" "$(desktop_version "$DMG")")"); DESKTOP_FOUND=1; fi
 done
 

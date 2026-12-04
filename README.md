@@ -66,8 +66,8 @@ where id = (select id from auth.users where email = '你的邮箱');
 ./gradlew :apps:passenger:app:packageMsi   # 或 packageDmg
 ```
 
-iOS：在 Xcode 中新建 iOS App 工程（放在 `apps/<端>/iosApp`），添加 Run Script 构建阶段调用
-`./gradlew :apps:passenger:app:embedAndSignAppleFrameworkForXcode`，然后在 SwiftUI 中通过 `UIViewControllerRepresentable` 调用 `MainViewControllerKt.MainViewController()`。
+iOS：工程在 `apps/<端>/iosApp`（XcodeGen 定义，`xcodegen generate --spec apps/<端>/iosApp/project.yml` 生成后用 Xcode 打开）。
+推送后由 `.github/workflows/ios.yml` 自动上传 TestFlight，一次性配置见 `distribution/ios/README.md`。
 
 ## 测试
 
