@@ -53,3 +53,4 @@ footer { color: var(--muted); font-size: 12px; padding: 28px 0 40px; text-align:
   .hero { padding-top: 16px; }
   .brand small { display: none; }
 }
+#platforms .btn:first-child { margin-top: 0; }

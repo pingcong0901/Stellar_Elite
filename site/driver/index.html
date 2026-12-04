@@ -20,57 +20,67 @@
   </header>
 
   <section class="hero">
-    <span class="tag" data-i18n="tag">司机端</span>
-    <h1 data-i18n="heroTitle">星域臻旅 <em>司机</em></h1>
-    <p data-i18n="heroSub">专业 · 守时 · 臻心服务</p>
+    <span class="tag" data-i18n="tag"></span>
+    <h1 data-i18n="heroTitle"></h1>
+    <p data-i18n="heroSub"></p>
   </section>
 
+  <!-- 四个平台的下载按钮由 /assets/site.js 生成，当前设备的平台排第一 -->
   <section class="card">
-    <a class="btn primary" id="android" href="#" download>
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.6 9.48l1.84-3.18a.4.4 0 00-.69-.4l-1.87 3.23A11.5 11.5 0 0012 8.1c-1.74 0-3.38.38-4.88 1.03L5.25 5.9a.4.4 0 00-.69.4L6.4 9.48A10.8 10.8 0 001 18h22a10.8 10.8 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z"/></svg>
-      <span data-i18n="dlAndroid">Android 下载</span>
-    </a>
-    <div class="meta" id="android-meta"></div>
+    <div id="platforms"></div>
     <div class="qr">
       <img src="qr.svg" alt="QR">
-      <span data-i18n="qr">用手机扫码，打开本页下载</span>
+      <span data-i18n="qr"></span>
     </div>
   </section>
 
   <section class="steps">
-    <h3 data-i18n="howTitle">加入流程</h3>
-    <ol>
-      <li data-i18n="how1">下载并安装司机 App，用邮箱注册司机账号。</li>
-      <li data-i18n="how2">登录后登记您的车辆信息。</li>
-      <li data-i18n="how3">等待平台审核，审核通过后即可上线接单。</li>
-    </ol>
-    <p data-i18n="note">本 App 仅限马来西亚、新加坡平台签约司机使用。</p>
+    <h3 data-i18n="howTitle"></h3>
+    <ol><li data-i18n="how1"></li><li data-i18n="how2"></li><li data-i18n="how3"></li></ol>
+    <p data-i18n="note"></p>
   </section>
+
+  <section class="steps" id="install"></section>
 
   <footer>© <span id="year"></span> Stellar Elite 星域臻旅</footer>
 </div>
 
 <script>
 window.SE_PAGE = {
-  downloads: [{ key: 'driver', btn: 'android', meta: 'android-meta' }],
-  i18n: {
-    zh: {
-      title: '星域臻旅 · 司机端下载', tag: '司机端', heroTitle: '星域臻旅 <em>司机</em>', heroSub: '专业 · 守时 · 臻心服务',
-      dlAndroid: 'Android 下载', qr: '用手机扫码，打开本页下载', howTitle: '加入流程',
-      how1: '下载并安装司机 App，用邮箱注册司机账号。', how2: '登录后登记您的车辆信息。', how3: '等待平台审核，审核通过后即可上线接单。',
-      note: '本 App 仅限马来西亚、新加坡平台签约司机使用。'
+  "app": "driver",
+  "i18n": {
+    "zh": {
+      "title": "星域臻旅 · 司机端下载",
+      "tag": "司机端",
+      "heroTitle": "星域臻旅 <em>司机</em>",
+      "heroSub": "专业 · 守时 · 臻心服务",
+      "howTitle": "加入流程",
+      "how1": "下载并安装司机 App，用邮箱和手机号注册司机账号。",
+      "how2": "登录后登记您的车辆信息。",
+      "how3": "等待平台审核，审核通过后即可上线接单。",
+      "note": "本 App 仅限马来西亚、新加坡平台签约司机使用。"
     },
-    en: {
-      title: 'Stellar Elite · Driver App', tag: 'Driver App', heroTitle: 'Stellar Elite <em>Driver</em>', heroSub: 'Professional · Punctual · Premium service',
-      dlAndroid: 'Download for Android', qr: 'Scan with your phone to download', howTitle: 'How to join',
-      how1: 'Download the driver app and sign up with your email.', how2: 'Sign in and register your vehicle.', how3: 'Wait for approval, then go online and start taking rides.',
-      note: 'For contracted drivers in Malaysia and Singapore only.'
+    "en": {
+      "title": "Stellar Elite · Driver App",
+      "tag": "Driver App",
+      "heroTitle": "Stellar Elite <em>Driver</em>",
+      "heroSub": "Professional · Punctual · Premium service",
+      "howTitle": "How to join",
+      "how1": "Download the driver app and sign up with your email and mobile number.",
+      "how2": "Sign in and register your vehicle.",
+      "how3": "Wait for approval, then go online and start taking rides.",
+      "note": "For contracted drivers in Malaysia and Singapore only."
     },
-    ms: {
-      title: 'Stellar Elite · Aplikasi Pemandu', tag: 'Aplikasi Pemandu', heroTitle: 'Stellar Elite <em>Pemandu</em>', heroSub: 'Profesional · Tepat masa · Perkhidmatan premium',
-      dlAndroid: 'Muat turun untuk Android', qr: 'Imbas dengan telefon untuk memuat turun', howTitle: 'Cara menyertai',
-      how1: 'Muat turun aplikasi pemandu dan daftar dengan e-mel anda.', how2: 'Log masuk dan daftarkan kenderaan anda.', how3: 'Tunggu kelulusan, kemudian dalam talian untuk menerima tempahan.',
-      note: 'Untuk pemandu berkontrak di Malaysia dan Singapura sahaja.'
+    "ms": {
+      "title": "Stellar Elite · Aplikasi Pemandu",
+      "tag": "Aplikasi Pemandu",
+      "heroTitle": "Stellar Elite <em>Pemandu</em>",
+      "heroSub": "Profesional · Tepat masa · Perkhidmatan premium",
+      "howTitle": "Cara menyertai",
+      "how1": "Muat turun aplikasi pemandu dan daftar dengan e-mel dan nombor telefon anda.",
+      "how2": "Log masuk dan daftarkan kenderaan anda.",
+      "how3": "Tunggu kelulusan, kemudian dalam talian untuk menerima tempahan.",
+      "note": "Untuk pemandu berkontrak di Malaysia dan Singapura sahaja."
     }
   }
 };

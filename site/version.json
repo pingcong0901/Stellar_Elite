@@ -1,4 +1,5 @@
 {
-  "passenger": { "file": "stellar-elite-passenger.apk", "version": "0.1.8", "build": 8, "beta": true, "size": "13.1 MB", "updated": "2026-12-03" },
-  "driver": { "file": "stellar-elite-driver.apk", "version": "0.1.8", "build": 8, "beta": true, "size": "13.1 MB", "updated": "2026-12-03" }
+  "passenger": { "file": "stellar-elite-passenger.apk", "version": "0.1.11", "build": 11, "beta": true, "size": "13.1 MB", "updated": "2026-12-04" },
+  "driver": { "file": "stellar-elite-driver.apk", "version": "0.1.11", "build": 11, "beta": true, "size": "13.1 MB", "updated": "2026-12-04" },
+  "admin": { "file": "stellar-elite-admin.apk", "version": "0.1.11", "build": 11, "beta": true, "size": "13.1 MB", "updated": "2026-12-04" }
 }

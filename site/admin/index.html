@@ -20,63 +20,42 @@
   </header>
 
   <section class="hero">
-    <span class="tag" data-i18n="tag">后台端</span>
-    <h1 data-i18n="heroTitle">运营<em>后台</em></h1>
-    <p data-i18n="heroSub">订单监控 · 司机审核 · 仅限平台员工使用</p>
+    <span class="tag" data-i18n="tag"></span>
+    <h1 data-i18n="heroTitle"></h1>
+    <p data-i18n="heroSub"></p>
   </section>
 
+  <!-- 四个平台的下载按钮由 /assets/site.js 生成，当前设备的平台排第一 -->
   <section class="card">
-    <a class="btn primary" id="win" href="#" download>
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.1l7.4-1v7.1H3V5.1zm8.3-1.1L21 2.6v8.6h-9.7V4zM3 12.8h7.4v7.1L3 18.9v-6.1zm8.3 0H21v8.6l-9.7-1.4v-7.2z"/></svg>
-      <span data-i18n="dlWin">Windows 下载</span>
-    </a>
-    <div class="meta" id="win-meta"></div>
-    <a class="btn ghost" id="mac" href="#" download>
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.37 12.67c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.78-3.32-1.8-1.41-.14-2.76.83-3.47.83-.72 0-1.82-.81-2.99-.79-1.54.02-2.96.9-3.75 2.27-1.6 2.78-.41 6.89 1.15 9.14.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.39-.92-2.4-3.66zM14.1 5.92c.63-.77 1.06-1.83.94-2.9-.91.04-2.02.61-2.67 1.37-.59.68-1.1 1.77-.96 2.81 1.01.08 2.05-.51 2.69-1.28z"/></svg>
-      <span data-i18n="dlMac">macOS 下载</span>
-    </a>
-    <div class="meta" id="mac-meta"></div>
+    <div id="platforms"></div>
   </section>
 
   <section class="steps">
-    <h3 data-i18n="winTitle">Windows 安装</h3>
-    <ol>
-      <li data-i18n="win1">下载 .msi 安装包并双击运行，按提示完成安装。</li>
-      <li data-i18n="win2">如出现“Windows 已保护你的电脑”，点击「更多信息」→「仍要运行」。</li>
-    </ol>
-    <h3 data-i18n="macTitle">macOS 安装</h3>
-    <ol>
-      <li data-i18n="mac1">下载 .dmg 文件，打开后将应用拖入「应用程序」文件夹。</li>
-      <li data-i18n="mac2">首次打开如提示“无法验证开发者”，请在「应用程序」中右键点击该应用 →「打开」→ 再次点击「打开」。</li>
-    </ol>
-    <p data-i18n="note">仅限平台管理员账号登录。如需开通账号，请联系平台负责人。</p>
+    <p data-i18n="note"></p>
   </section>
+
+  <section class="steps" id="install"></section>
 
   <footer>© <span id="year"></span> Stellar Elite 星域臻旅</footer>
 </div>
 
 <script>
 window.SE_PAGE = {
-  downloads: [
-    { key: 'admin_windows', btn: 'win', meta: 'win-meta' },
-    { key: 'admin_mac', btn: 'mac', meta: 'mac-meta' }
-  ],
-  i18n: {
-    zh: {
-      title: '星域臻旅 · 运营后台下载', tag: '后台端', heroTitle: '运营<em>后台</em>', heroSub: '订单监控 · 司机审核 · 仅限平台员工使用',
-      dlWin: 'Windows 下载', dlMac: 'macOS 下载',
-      winTitle: 'Windows 安装', win1: '下载 .msi 安装包并双击运行，按提示完成安装。', win2: '如出现“Windows 已保护你的电脑”，点击「更多信息」→「仍要运行」。',
-      macTitle: 'macOS 安装', mac1: '下载 .dmg 文件，打开后将应用拖入「应用程序」文件夹。',
-      mac2: '首次打开如提示“无法验证开发者”，请在「应用程序」中右键点击该应用 →「打开」→ 再次点击「打开」。',
-      note: '仅限平台管理员账号登录。如需开通账号，请联系平台负责人。'
+  "app": "admin",
+  "i18n": {
+    "zh": {
+      "title": "星域臻旅 · 运营后台下载",
+      "tag": "后台端",
+      "heroTitle": "运营<em>后台</em>",
+      "heroSub": "订单监控 · 司机审核 · 仅限平台员工使用",
+      "note": "仅限平台管理员账号登录。如需开通账号，请联系平台负责人。"
     },
-    en: {
-      title: 'Stellar Elite · Admin Console', tag: 'Admin', heroTitle: 'Operations <em>Console</em>', heroSub: 'Order monitoring · Driver approval · Staff only',
-      dlWin: 'Download for Windows', dlMac: 'Download for macOS',
-      winTitle: 'Windows', win1: 'Download the .msi installer, double-click it and follow the steps.', win2: 'If “Windows protected your PC” appears, click “More info” → “Run anyway”.',
-      macTitle: 'macOS', mac1: 'Download the .dmg, open it and drag the app into Applications.',
-      mac2: 'If macOS cannot verify the developer the first time, right-click the app in Applications → Open → Open.',
-      note: 'Only platform admin accounts can sign in. Contact the platform owner to get an account.'
+    "en": {
+      "title": "Stellar Elite · Admin Console",
+      "tag": "Admin",
+      "heroTitle": "Operations <em>Console</em>",
+      "heroSub": "Order monitoring · Driver approval · Staff only",
+      "note": "Only platform admin accounts can sign in. Contact the platform owner to get an account."
     }
   }
 };
