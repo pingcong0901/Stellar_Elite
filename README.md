@@ -79,6 +79,8 @@ iOS：工程在 `apps/<端>/iosApp`（XcodeGen 定义，`xcodegen generate --spe
 psql -v ON_ERROR_STOP=1 \
   -f supabase/tests/supabase_stub.sql \
   -f supabase/migrations/20261201000000_init_schema.sql \
+  -f supabase/migrations/20261203000000_cities_currency_i18n.sql \
+  -f supabase/migrations/20261205000000_multi_company.sql \
   -f supabase/tests/order_flow_test.sql
 
 # 连真实 Supabase 的端到端联调（会注册临时的 qa.*@stellarelite.test 测试账号，需要一个管理员账号）

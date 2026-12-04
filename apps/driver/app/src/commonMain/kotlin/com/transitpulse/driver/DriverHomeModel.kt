@@ -1,5 +1,7 @@
 package com.transitpulse.driver
 
+import com.transitpulse.core.data.AuthRepository
+import com.transitpulse.core.data.CompanyRepository
 import com.transitpulse.core.data.DriverRepository
 import com.transitpulse.core.data.OrderRepository
 import com.transitpulse.core.data.ReferenceRepository
@@ -9,6 +11,7 @@ import com.transitpulse.core.model.Driver
 import com.transitpulse.core.model.DriverOnlineStatus
 import com.transitpulse.core.model.Order
 import com.transitpulse.core.model.OrderStatus
+import com.transitpulse.core.model.PublicCompany
 import com.transitpulse.core.model.Vehicle
 import com.transitpulse.core.model.VehicleClass
 import com.transitpulse.core.presentation.toUserMessage
@@ -29,6 +32,10 @@ data class DriverHomeState(
     val activeOrder: Order? = null,
     val pendingOrders: List<Order> = emptyList(),
     val cities: List<City> = emptyList(),
+    /** 所属运营公司；为空表示还没加入任何公司。 */
+    val company: PublicCompany? = null,
+    /** 资料已加载（区分“未加入公司”和“还在加载”）。 */
+    val loaded: Boolean = false,
     val error: String? = null,
 ) {
     val isOnline: Boolean get() = driver?.onlineStatus != null && driver.onlineStatus != DriverOnlineStatus.OFFLINE
@@ -39,6 +46,8 @@ class DriverHomeModel(
     private val drivers: DriverRepository,
     private val orders: OrderRepository,
     private val reference: ReferenceRepository,
+    private val auth: AuthRepository,
+    private val companies: CompanyRepository,
     private val scope: CoroutineScope,
     private val strings: () -> Strings,
 ) {
@@ -52,12 +61,20 @@ class DriverHomeModel(
             val cities = reference.activeCities()
             _state.update { it.copy(cities = cities) }
         }
+        val companyId = auth.currentProfile()?.companyId
+        val company = companyId?.let { id -> companies.publicCompanies().firstOrNull { it.id == id } }
         val driver = drivers.myDriverProfile()
         val vehicles = drivers.myVehicles()
         val active = orders.myOrders(limit = 20).firstOrNull { it.driverId == driver?.id && !it.status.isTerminal }
-        _state.update { it.copy(driver = driver, vehicles = vehicles, activeOrder = active) }
+        _state.update { it.copy(driver = driver, vehicles = vehicles, activeOrder = active, company = company, loaded = true) }
         watch(active)
         syncPolling()
+    }
+
+    /** 用邀请码加入 / 更换运营公司；之后由该公司审核。 */
+    fun joinCompany(code: String) = launchCatching {
+        companies.joinCompany(code)
+        refresh()
     }
 
     fun setOnline(online: Boolean) = launchCatching {

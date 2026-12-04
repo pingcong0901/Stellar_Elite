@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.transitpulse.core.data.AuthRepository
+import com.transitpulse.core.data.CompanyRepository
 import com.transitpulse.core.data.DriverRepository
 import com.transitpulse.core.data.OrderRepository
 import com.transitpulse.core.data.ReferenceRepository
@@ -64,22 +66,26 @@ private fun DriverHome(profile: Profile, session: SessionController) {
     val driversRepo: DriverRepository = koinInject()
     val ordersRepo: OrderRepository = koinInject()
     val reference: ReferenceRepository = koinInject()
+    val authRepo: AuthRepository = koinInject()
+    val companyRepo: CompanyRepository = koinInject()
     val scope = rememberCoroutineScope()
     val t = strings
     val currentStrings by rememberUpdatedState(t)
-    val model = remember { DriverHomeModel(driversRepo, ordersRepo, reference, scope) { currentStrings } }
+    val model = remember { DriverHomeModel(driversRepo, ordersRepo, reference, authRepo, companyRepo, scope) { currentStrings } }
     val state by model.state.collectAsState()
     LaunchedEffect(Unit) { model.refresh() }
 
     val driver = state.driver
-    val approved = driver?.verificationStatus == DriverVerificationStatus.APPROVED
+    val company = state.company
+    val approved = company != null && driver?.verificationStatus == DriverVerificationStatus.APPROVED
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(profile.fullName ?: t.driverDefaultName, style = MaterialTheme.typography.titleLarge)
-                    driver?.let { VerificationChip(it.verificationStatus) }
+                    company?.let { Text(t.myCompany(it.name(t.language)), style = MaterialTheme.typography.bodySmall) }
+                    if (company != null) driver?.let { VerificationChip(it.verificationStatus) }
                     driver?.let { d ->
                         val cityName = state.cities.firstOrNull { it.code == d.cityCode }?.name(t.language)
                         Text(t.operatingCity(cityName), style = MaterialTheme.typography.bodySmall)
@@ -99,8 +105,11 @@ private fun DriverHome(profile: Profile, session: SessionController) {
         }
         item { ErrorText(state.error) }
 
-        if (driver != null && !approved) {
-            item { Text(t.awaitingVerification, color = MaterialTheme.colorScheme.secondary) }
+        if (state.loaded && company == null) {
+            item { JoinCompanyCard(state.loading, changing = false, onJoin = model::joinCompany) }
+        } else if (company != null) {
+            if (!company.serviceActive) item { Text(t.companyPaused, color = MaterialTheme.colorScheme.error) }
+            if (driver != null && !approved) item { Text(t.awaitingVerification, color = MaterialTheme.colorScheme.secondary) }
         }
         if (state.vehicles.isEmpty()) {
             item { AddVehicleForm(state.loading, model::addVehicle) }
@@ -126,7 +135,32 @@ private fun DriverHome(profile: Profile, session: SessionController) {
                 OrderCard(order) { PrimaryButton(text = t.acceptNow, loading = state.loading, onClick = { model.accept(order) }) }
             }
         }
+        if (company != null && state.activeOrder == null && driver?.onlineStatus != DriverOnlineStatus.BUSY) {
+            item { ChangeCompany(state.loading, model::joinCompany) }
+        }
     }
+}
+
+/** 输入运营公司给的邀请码加入公司。 */
+@Composable
+private fun JoinCompanyCard(loading: Boolean, changing: Boolean, onJoin: (String) -> Unit) {
+    val t = strings
+    var code by remember { mutableStateOf("") }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(if (changing) t.changeCompany else t.joinCompanyTitle, fontWeight = FontWeight.SemiBold)
+            Text(if (changing) t.changeCompanyHint else t.joinCompanyHint, style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(code, { code = it.uppercase() }, label = { Text(t.joinCode) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            PrimaryButton(text = t.join, loading = loading, enabled = code.isNotBlank(), onClick = { onJoin(code) })
+        }
+    }
+}
+
+@Composable
+private fun ChangeCompany(loading: Boolean, onJoin: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    if (open) JoinCompanyCard(loading, changing = true, onJoin = { onJoin(it); open = false })
+    else TextButton(onClick = { open = true }) { Text(strings.changeCompany) }
 }
 
 @Composable

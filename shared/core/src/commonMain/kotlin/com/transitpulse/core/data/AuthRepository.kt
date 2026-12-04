@@ -33,7 +33,11 @@ class AuthRepository(private val supabase: SupabaseClient) {
      * 注册。[role] 只能是 PASSENGER 或 DRIVER；数据库触发器会忽略任何 admin 请求，
      * 后台管理员账号只能由已有管理员在后台授予。
      */
-    suspend fun signUp(email: String, password: String, fullName: String, phoneE164: String, role: UserRole, language: AppLanguage) {
+    suspend fun signUp(
+        email: String, password: String, fullName: String, phoneE164: String, role: UserRole, language: AppLanguage,
+        /** 司机注册时可填公司邀请码，直接加入该公司（无效则忽略，之后可在司机端再填）。 */
+        companyCode: String? = null,
+    ) {
         require(role != UserRole.ADMIN) { "不能自助注册管理员" }
         supabase.auth.signUpWith(Email) {
             this.email = email
@@ -43,6 +47,7 @@ class AuthRepository(private val supabase: SupabaseClient) {
                 put("phone", phoneE164)
                 put("role", role.name.lowercase())
                 put("language", language.code)
+                companyCode?.takeIf { it.isNotBlank() }?.let { put("company_code", it.trim()) }
             }
         }
     }

@@ -14,6 +14,8 @@ data class Profile(
     @SerialName("avatar_url") val avatarUrl: String? = null,
     @SerialName("preferred_language") val preferredLanguage: AppLanguage? = null,
     @SerialName("preferred_currency") val preferredCurrency: Currency? = null,
+    /** 所属运营公司：司机、公司管理员有值；乘客、平台管理员为空。 */
+    @SerialName("company_id") val companyId: String? = null,
     @SerialName("created_at") val createdAt: Instant? = null,
 )
 
@@ -57,6 +59,8 @@ data class Order(
     @SerialName("vehicle_id") val vehicleId: String? = null,
     @SerialName("vehicle_class") val vehicleClass: VehicleClass,
     val status: OrderStatus,
+    /** 承运公司（运营方）。 */
+    @SerialName("company_id") val companyId: String,
     @SerialName("city_code") val cityCode: String,
     /** 计价币种 = 城市币种（吉隆坡 MYR、新加坡 SGD）。 */
     val currency: Currency,
@@ -82,6 +86,7 @@ data class Order(
 /** 乘客下单请求，对应 RPC public.create_order 的参数。 */
 @Serializable
 data class CreateOrderRequest(
+    @SerialName("p_company_id") val companyId: String,
     @SerialName("p_city_code") val cityCode: String,
     @SerialName("p_vehicle_class") val vehicleClass: VehicleClass,
     @SerialName("p_pickup_address") val pickupAddress: String,

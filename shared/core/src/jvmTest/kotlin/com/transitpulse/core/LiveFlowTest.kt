@@ -6,6 +6,7 @@ import com.transitpulse.core.data.OrderRepository
 import com.transitpulse.core.data.SupabaseConfig
 import com.transitpulse.core.i18n.ZhStrings
 import com.transitpulse.core.model.AppLanguage
+import com.transitpulse.core.data.CompanyRepository
 import com.transitpulse.core.model.CreateOrderRequest
 import com.transitpulse.core.model.Currency
 import com.transitpulse.core.model.formatMoney
@@ -74,11 +75,15 @@ class LiveFlowTest {
         val adminClient = client()
 
         // ---- 注册与登录 ----
+        AuthRepository(adminClient).signIn(adminEmail, adminPassword)
+        // 演示公司（迁移自动创建）；司机注册时用它的邀请码加入
+        val demo = CompanyRepository(adminClient).visibleCompanies().first { it.code == "DEMO" }
         val passengerAuth = AuthRepository(passengerClient)
         passengerAuth.signUp("qa.passenger.$tag@stellarelite.test", password, "测试乘客$tag", "+60123450000", UserRole.PASSENGER, AppLanguage.ZH)
         val driverAuth = AuthRepository(driverClient)
-        driverAuth.signUp("qa.driver.$tag@stellarelite.test", password, "测试司机$tag", "+6591230000", UserRole.DRIVER, AppLanguage.EN)
-        AuthRepository(adminClient).signIn(adminEmail, adminPassword)
+        driverAuth.signUp("qa.driver.$tag@stellarelite.test", password, "测试司机$tag", "+6591230000", UserRole.DRIVER, AppLanguage.EN, companyCode = demo.joinCode)
+        assertEquals(demo.id, driverAuth.currentProfile()?.companyId, "司机注册时用邀请码加入公司")
+        assertTrue(CompanyRepository(passengerClient).publicCompanies().any { it.id == demo.id && it.serviceActive }, "乘客能看到演示公司")
 
         assertEquals(UserRole.PASSENGER, passengerAuth.currentProfile()?.role)
         assertEquals(UserRole.DRIVER, driverAuth.currentProfile()?.role)
@@ -93,6 +98,7 @@ class LiveFlowTest {
         // ---- 乘客下单 ----
         val order = passengerOrders.createOrder(
             CreateOrderRequest(
+                companyId = demo.id,
                 cityCode = "KUL",
                 vehicleClass = VehicleClass.PREMIUM,
                 pickupAddress = "KLIA", pickupLat = 2.7456, pickupLng = 101.7099,
@@ -103,6 +109,7 @@ class LiveFlowTest {
         assertEquals(OrderStatus.PENDING, order.status)
         assertTrue((order.estimatedFare ?: 0.0) > 0, "应有预估价")
         assertEquals(Currency.MYR, order.currency)
+        assertEquals(demo.id, order.companyId)
         println("下单成功：${order.orderNo} 预估 ${formatMoney(order.estimatedFare ?: 0.0, order.currency)}")
 
         // ---- 司机：未审核不能上线 ----
@@ -142,7 +149,7 @@ class LiveFlowTest {
 
         // ---- 取消流程 + 后台可见 ----
         val order2 = passengerOrders.createOrder(
-            CreateOrderRequest("KUL", VehicleClass.PREMIUM, "KL Sentral", 3.1340, 101.6865, "Pavilion KL", 3.1490, 101.7133),
+            CreateOrderRequest(demo.id, "KUL", VehicleClass.PREMIUM, "KL Sentral", 3.1340, 101.6865, "Pavilion KL", 3.1490, 101.7133),
         )
         driverOrders.acceptOrder(order2.id, vehicle.id)
         assertEquals(OrderStatus.CANCELLED, passengerOrders.cancelOrder(order2.id, "行程有变").status)

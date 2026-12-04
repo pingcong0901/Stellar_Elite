@@ -49,7 +49,7 @@ class DriverRepository(private val supabase: SupabaseClient) {
 
     /** 后台司机列表，带上 profiles 中的姓名与电话（PostgREST 外键嵌入查询）。 */
     suspend fun listDriversForAdmin(status: DriverVerificationStatus? = null): List<AdminDriverRow> =
-        supabase.from(Db.DRIVERS).select(Columns.raw("*, profile:profiles(full_name, phone)")) {
+        supabase.from(Db.DRIVERS).select(Columns.raw("*, profile:profiles(full_name, phone, company_id)")) {
             if (status != null) filter { eq("verification_status", status.dbValue()) }
             order("created_at", SortOrder.ASCENDING)
         }.decodeList()
@@ -104,5 +104,6 @@ data class AdminDriverRow(
     data class ProfileSummary(
         @SerialName("full_name") val fullName: String? = null,
         val phone: String? = null,
+        @SerialName("company_id") val companyId: String? = null,
     )
 }

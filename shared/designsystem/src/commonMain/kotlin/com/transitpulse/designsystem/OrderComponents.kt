@@ -28,15 +28,16 @@ fun OrderStatus.color(): Color = when (this) {
 @Composable
 fun OrderStatusChip(status: OrderStatus) = StatusChip(strings.status(status), status.color())
 
-/** 订单摘要卡片，三端列表通用；[actions] 放各端自己的按钮。 */
+/** 订单摘要卡片，三端列表通用；[carrierName] 为承运公司名称，[actions] 放各端自己的按钮。 */
 @Composable
-fun OrderCard(order: Order, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) {
+fun OrderCard(order: Order, modifier: Modifier = Modifier, carrierName: String? = null, actions: @Composable () -> Unit = {}) {
     Card(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(strings.vehicleClass(order.vehicleClass), fontWeight = FontWeight.SemiBold)
                 OrderStatusChip(order.status)
             }
+            carrierName?.let { Text(strings.carrier(it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary) }
             Text(strings.pickupLine(order.pickupAddress), style = MaterialTheme.typography.bodyMedium)
             Text(strings.dropoffLine(order.dropoffAddress), style = MaterialTheme.typography.bodyMedium)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

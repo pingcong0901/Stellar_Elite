@@ -38,12 +38,19 @@ internal object Db {
     const val ORDERS = "orders"
     const val CITIES = "cities"
     const val EXCHANGE_RATES = "exchange_rates"
+    const val COMPANIES = "companies"
+    const val FARE_RULES = "fare_rules"
 
     const val RPC_CREATE_ORDER = "create_order"
     const val RPC_ACCEPT_ORDER = "accept_order"
     const val RPC_ADVANCE_ORDER = "advance_order_status"
     const val RPC_CANCEL_ORDER = "cancel_order"
     const val RPC_SET_DRIVER_VERIFICATION = "set_driver_verification"
+    const val RPC_PUBLIC_COMPANIES = "public_companies"
+    const val RPC_JOIN_COMPANY = "join_company"
+    const val RPC_EXTEND_SUBSCRIPTION = "extend_company_subscription"
+    const val RPC_ASSIGN_COMPANY_ADMIN = "assign_company_admin"
+    const val RPC_REMOVE_COMPANY_ADMIN = "remove_company_admin"
 }
 
 /**

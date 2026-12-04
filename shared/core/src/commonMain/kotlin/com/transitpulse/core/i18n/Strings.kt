@@ -4,6 +4,7 @@ import com.transitpulse.core.model.AppLanguage
 import com.transitpulse.core.model.DriverOnlineStatus
 import com.transitpulse.core.model.DriverVerificationStatus
 import com.transitpulse.core.model.OrderStatus
+import com.transitpulse.core.model.SubscriptionState
 import com.transitpulse.core.model.UserRole
 import com.transitpulse.core.model.VehicleClass
 
@@ -109,6 +110,60 @@ interface Strings {
     val suspend: String
     val restore: String
     val unassignedCity: String
+
+    // ---------- 多公司（承运方） ----------
+    fun carrier(name: String): String
+    val operator: String
+    val noOperatorInCity: String
+    fun operatorInfo(license: String?, phone: String?): String
+    val platformDisclaimer: String
+    fun estimate(amount: String): String
+    val joinCompanyTitle: String
+    val joinCompanyHint: String
+    val joinCode: String
+    val join: String
+    fun myCompany(name: String): String
+    val changeCompany: String
+    val changeCompanyHint: String
+    val companyPaused: String
+    val tabCompanies: String
+    val tabFares: String
+    val platformAdmin: String
+    fun subscriptionState(s: SubscriptionState): String
+    fun subscriptionUntil(date: String): String
+    fun companyBanner(s: SubscriptionState, date: String): String
+    fun joinCodeLabel(code: String): String
+    val newCompany: String
+    val companyCode: String
+    val nameZh: String
+    val nameEn: String
+    val licenseNo: String
+    val contactPhone: String
+    val contactEmail: String
+    val initialTerm: String
+    val oneMonth: String
+    val oneYear: String
+    val create: String
+    val extendMonth: String
+    val extendYear: String
+    val suspendCompany: String
+    val resumeCompany: String
+    val companyAdmins: String
+    val noAdmins: String
+    val adminEmailHint: String
+    val makeAdmin: String
+    val remove: String
+    val noCompanies: String
+    val notOffered: String
+    val baseFare: String
+    val perKm: String
+    val perMinute: String
+    val minimumFare: String
+    val save: String
+    val edit: String
+    val disable: String
+    val enable: String
+    val faresHint: String
 
     // ---------- 错误 ----------
     fun wrongRole(role: UserRole): String
@@ -257,6 +312,72 @@ object ZhStrings : Strings {
     override val restore = "恢复"
     override val unassignedCity = "未分配城市"
 
+    override fun carrier(name: String) = "承运：$name"
+    override val operator = "承运公司"
+    override val noOperatorInCity = "该城市暂无可用的运营公司"
+    override fun operatorInfo(license: String?, phone: String?) =
+        listOfNotNull(license?.let { "执照号 $it" }, phone?.let { "客服 $it" }).joinToString("　").ifEmpty { "未提供执照号与客服电话" }
+    override val platformDisclaimer = "途脉是技术服务平台，运输服务由所选承运公司提供并承担相应责任。"
+    override fun estimate(amount: String) = "预估 $amount"
+    override val joinCompanyTitle = "加入运营公司"
+    override val joinCompanyHint = "向所属运营公司索取司机邀请码，加入后由该公司审核你的资质。"
+    override val joinCode = "邀请码"
+    override val join = "加入"
+    override fun myCompany(name: String) = "所属公司：$name"
+    override val changeCompany = "更换公司"
+    override val changeCompanyHint = "更换后需由新公司重新审核。"
+    override val companyPaused = "所属公司暂停服务，暂时无法上线接单。"
+    override val tabCompanies = "公司"
+    override val tabFares = "价格"
+    override val platformAdmin = "平台管理员"
+    override fun subscriptionState(s: SubscriptionState) = when (s) {
+        SubscriptionState.ACTIVE -> "正常"
+        SubscriptionState.EXPIRING_SOON -> "即将到期"
+        SubscriptionState.GRACE -> "宽限期"
+        SubscriptionState.EXPIRED -> "已停服"
+        SubscriptionState.SUSPENDED -> "已暂停"
+    }
+    override fun subscriptionUntil(date: String) = "服务期至 $date"
+    override fun companyBanner(s: SubscriptionState, date: String) = when (s) {
+        SubscriptionState.ACTIVE -> "服务期至 $date"
+        SubscriptionState.EXPIRING_SOON -> "服务将于 $date 到期，请联系平台续费"
+        SubscriptionState.GRACE -> "服务已于 $date 到期，宽限期内仍可接单，请尽快续费"
+        SubscriptionState.EXPIRED -> "服务已停止（$date 到期），乘客暂时无法向本公司下单，请联系平台续费"
+        SubscriptionState.SUSPENDED -> "服务已被平台暂停，请联系平台"
+    }
+    override fun joinCodeLabel(code: String) = "司机邀请码：$code"
+    override val newCompany = "新建公司"
+    override val companyCode = "简称（2～8 位大写字母或数字，用于订单号）"
+    override val nameZh = "中文名称"
+    override val nameEn = "英文名称"
+    override val licenseNo = "运营执照号（选填，由公司提供）"
+    override val contactPhone = "客服电话（选填，乘客可见）"
+    override val contactEmail = "联系邮箱（选填）"
+    override val initialTerm = "首期"
+    override val oneMonth = "1 个月"
+    override val oneYear = "1 年"
+    override val create = "创建"
+    override val extendMonth = "续 1 个月"
+    override val extendYear = "续 1 年"
+    override val suspendCompany = "暂停服务"
+    override val resumeCompany = "恢复服务"
+    override val companyAdmins = "公司管理员"
+    override val noAdmins = "暂无管理员"
+    override val adminEmailHint = "已在 App 注册的账号邮箱"
+    override val makeAdmin = "设为管理员"
+    override val remove = "移除"
+    override val noCompanies = "还没有公司"
+    override val notOffered = "未开通"
+    override val baseFare = "起步价"
+    override val perKm = "每公里"
+    override val perMinute = "每分钟"
+    override val minimumFare = "最低消费"
+    override val save = "保存"
+    override val edit = "修改"
+    override val disable = "停用"
+    override val enable = "开通"
+    override val faresHint = "金额以城市币种计，乘客下单时按此估价。"
+
     override fun wrongRole(role: UserRole) = "该账号不能登录本端（角色：${role.name.lowercase()}）"
     override val invalidCredentials = "邮箱或密码错误"
     override val alreadyRegistered = "该邮箱已注册"
@@ -400,6 +521,72 @@ object EnStrings : Strings {
     override val restore = "Restore"
     override val unassignedCity = "No city"
 
+    override fun carrier(name: String) = "Operator: $name"
+    override val operator = "Operator"
+    override val noOperatorInCity = "No operators available in this city yet"
+    override fun operatorInfo(license: String?, phone: String?) =
+        listOfNotNull(license?.let { "Licence $it" }, phone?.let { "Hotline $it" }).joinToString("   ").ifEmpty { "No licence number or hotline provided" }
+    override val platformDisclaimer = "Transit Pulse is a technology platform. Rides are provided by, and are the responsibility of, the selected operator."
+    override fun estimate(amount: String) = "Est. $amount"
+    override val joinCompanyTitle = "Join an operator"
+    override val joinCompanyHint = "Ask your operator for a driver invite code. After joining, the operator will verify your documents."
+    override val joinCode = "Invite code"
+    override val join = "Join"
+    override fun myCompany(name: String) = "Operator: $name"
+    override val changeCompany = "Change operator"
+    override val changeCompanyHint = "The new operator will need to verify you again."
+    override val companyPaused = "Your operator's service is paused. You cannot go online for now."
+    override val tabCompanies = "Operators"
+    override val tabFares = "Fares"
+    override val platformAdmin = "Platform admin"
+    override fun subscriptionState(s: SubscriptionState) = when (s) {
+        SubscriptionState.ACTIVE -> "Active"
+        SubscriptionState.EXPIRING_SOON -> "Expiring soon"
+        SubscriptionState.GRACE -> "Grace period"
+        SubscriptionState.EXPIRED -> "Expired"
+        SubscriptionState.SUSPENDED -> "Suspended"
+    }
+    override fun subscriptionUntil(date: String) = "Subscription until $date"
+    override fun companyBanner(s: SubscriptionState, date: String) = when (s) {
+        SubscriptionState.ACTIVE -> "Subscription until $date"
+        SubscriptionState.EXPIRING_SOON -> "Your subscription ends on $date. Please contact the platform to renew."
+        SubscriptionState.GRACE -> "Your subscription ended on $date. You can still take rides during the grace period. Please renew soon."
+        SubscriptionState.EXPIRED -> "Service stopped (ended $date). Passengers cannot book with you until you renew."
+        SubscriptionState.SUSPENDED -> "Your service has been suspended by the platform. Please contact the platform."
+    }
+    override fun joinCodeLabel(code: String) = "Driver invite code: $code"
+    override val newCompany = "New operator"
+    override val companyCode = "Code (2–8 capital letters or digits, used in order numbers)"
+    override val nameZh = "Chinese name"
+    override val nameEn = "English name"
+    override val licenseNo = "Operating licence no. (optional, provided by the operator)"
+    override val contactPhone = "Hotline (optional, shown to passengers)"
+    override val contactEmail = "Contact email (optional)"
+    override val initialTerm = "Initial term"
+    override val oneMonth = "1 month"
+    override val oneYear = "1 year"
+    override val create = "Create"
+    override val extendMonth = "+1 month"
+    override val extendYear = "+1 year"
+    override val suspendCompany = "Suspend"
+    override val resumeCompany = "Resume"
+    override val companyAdmins = "Operator admins"
+    override val noAdmins = "No admins yet"
+    override val adminEmailHint = "Email of an account registered in the app"
+    override val makeAdmin = "Make admin"
+    override val remove = "Remove"
+    override val noCompanies = "No operators yet"
+    override val notOffered = "Not offered"
+    override val baseFare = "Base fare"
+    override val perKm = "Per km"
+    override val perMinute = "Per minute"
+    override val minimumFare = "Minimum fare"
+    override val save = "Save"
+    override val edit = "Edit"
+    override val disable = "Disable"
+    override val enable = "Enable"
+    override val faresHint = "Amounts are in the city's currency. Passengers see estimates based on these fares."
+
     override fun wrongRole(role: UserRole) = "This account cannot sign in here (role: ${role.name.lowercase()})"
     override val invalidCredentials = "Incorrect email or password"
     override val alreadyRegistered = "This email is already registered"
@@ -407,6 +594,20 @@ object EnStrings : Strings {
     override val genericError = "Something went wrong. Please try again."
 
     private val server = mapOf(
+        "无权修改账号角色或所属公司" to "You cannot change account roles or operator",
+        "所属公司未开通或已暂停服务" to "Your operator's service is paused",
+        "该公司在此城市未开通此车型" to "This operator does not offer this vehicle class in this city",
+        "该公司暂停服务" to "This operator's service is paused",
+        "只有司机账号可以加入公司" to "Only driver accounts can join an operator",
+        "行程进行中不能更换公司" to "You cannot change operator during a trip",
+        "邀请码无效" to "Invalid invite code",
+        "仅平台管理员可操作" to "Platform administrators only",
+        "续费月数不正确" to "Invalid renewal period",
+        "公司不存在" to "Operator not found",
+        "找不到该邮箱的账号" to "No account with this email. Ask them to sign up in the app first.",
+        "司机账号不能设为管理员" to "Driver accounts cannot be made admins",
+        "该账号是平台管理员" to "This account is a platform administrator",
+        "该账号不是公司管理员" to "This account is not an operator admin",
         "只有乘客账号可以下单" to "Only passenger accounts can book rides",
         "该城市暂未开通服务" to "Service is not available in this city yet",
         "该城市暂未开通此车型" to "This vehicle class is not available in this city",

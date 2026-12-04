@@ -27,6 +27,7 @@ jobs:
             -f supabase/tests/supabase_stub.sql \
             -f supabase/migrations/20261201000000_init_schema.sql \
             -f supabase/migrations/20261203000000_cities_currency_i18n.sql \
+            -f supabase/migrations/20261205000000_multi_company.sql \
             -f supabase/tests/order_flow_test.sql
 
   build:
