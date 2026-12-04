@@ -1,0 +1,362 @@
+package com.transitpulse.admin
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.transitpulse.core.data.ComplianceRepository
+import com.transitpulse.core.i18n.Strings
+import com.transitpulse.core.i18n.compliance
+import com.transitpulse.core.i18n.fleet
+import com.transitpulse.core.model.AuditEntry
+import com.transitpulse.core.model.Company
+import com.transitpulse.core.model.CompanyDocument
+import com.transitpulse.core.model.CompanyDocumentKind
+import com.transitpulse.core.model.CsvExport
+import com.transitpulse.core.model.CustomerChannel
+import com.transitpulse.core.model.ReportRow
+import com.transitpulse.core.model.ServiceType
+import com.transitpulse.core.model.SubscriptionPlan
+import com.transitpulse.core.presentation.toUserMessage
+import com.transitpulse.designsystem.BrandColors
+import com.transitpulse.designsystem.CompanyDocumentDialog
+import com.transitpulse.designsystem.ErrorText
+import com.transitpulse.designsystem.FormField
+import com.transitpulse.designsystem.PrimaryButton
+import com.transitpulse.designsystem.StatusChip
+import com.transitpulse.designsystem.strings
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+
+private fun Strings.planName(plan: SubscriptionPlan) = when (plan) {
+    SubscriptionPlan.TRIAL -> fleet.trialPlan
+    SubscriptionPlan.MONTHLY -> if (language == com.transitpulse.core.model.AppLanguage.ZH) "月付" else "Monthly"
+    SubscriptionPlan.YEARLY -> if (language == com.transitpulse.core.model.AppLanguage.ZH) "年付" else "Yearly"
+}
+
+// ---------------------------------------------------------------------
+// 企业：订阅、联系方式、企业文件、客户端（预留）
+// ---------------------------------------------------------------------
+
+@Composable
+internal fun CompanyPanel(company: Company, model: AdminModel) {
+    val repo: ComplianceRepository = koinInject()
+    val scope = rememberCoroutineScope()
+    val t = strings
+    val c = t.compliance
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    var docs by remember(company.id) { mutableStateOf<List<CompanyDocument>>(emptyList()) }
+    var editing by remember { mutableStateOf<CompanyDocumentKind?>(null) }
+    var confirmCancel by remember { mutableStateOf(false) }
+    LaunchedEffect(company.id) { runCatching { repo.companyDocuments(company.id) }.onSuccess { docs = it } }
+
+    fun act(block: suspend () -> Unit) = scope.launch {
+        busy = true; error = null; notice = null
+        runCatching { block() }.onFailure { error = it.toUserMessage(t) }
+        busy = false
+    }
+
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { ErrorText(error) }
+        notice?.let { item { Text(it, color = BrandColors.Success, style = MaterialTheme.typography.bodySmall) } }
+
+        // 订阅
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(c.subscription, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        if (company.cancelAtPeriodEnd) StatusChip(c.cancelledChip, BrandColors.Warning)
+                    }
+                    Text(c.subscriptionLine(t.planName(company.plan), company.endDate()), style = MaterialTheme.typography.bodyMedium)
+                    if (company.cancelAtPeriodEnd) {
+                        Text(c.cancelledLine(company.endDate()), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = { act { repo.setSubscriptionCancellation(false); model.loadCompanies() } }, enabled = !busy) { Text(c.resumeSubscription) }
+                    } else {
+                        TextButton(onClick = { confirmCancel = true }, enabled = !busy) { Text(c.cancelSubscription, color = MaterialTheme.colorScheme.error) }
+                    }
+                    Text(c.renewHint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+
+        // 联系方式
+        item {
+            var phone by remember(company) { mutableStateOf(company.contactPhone.orEmpty()) }
+            var email by remember(company) { mutableStateOf(company.contactEmail.orEmpty()) }
+            var address by remember(company) { mutableStateOf(company.address.orEmpty()) }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(c.contactTitle, style = MaterialTheme.typography.titleMedium)
+                    Text(c.contactHint, style = MaterialTheme.typography.bodySmall)
+                    FormField(t.contactPhone, phone, { phone = it }, keyboard = KeyboardType.Phone)
+                    FormField(t.contactEmail, email, { email = it.trim() }, keyboard = KeyboardType.Email)
+                    FormField(t.fleet.address, address, { address = it }, singleLine = false)
+                    OutlinedButton(onClick = {
+                        act { repo.updateCompanyContact(phone, email, address); model.loadCompanies(); notice = c.contactSaved }
+                    }, enabled = !busy) { Text(t.save) }
+                }
+            }
+        }
+
+        // 企业文件
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(c.companyDocsTitle, style = MaterialTheme.typography.titleMedium)
+                    Text(c.companyDocsHint, style = MaterialTheme.typography.bodySmall)
+                    CompanyDocumentKind.entries.forEach { kind ->
+                        val doc = docs.firstOrNull { it.kind == kind }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(c.companyDocKind(kind), fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    if (doc == null || doc.body.isBlank()) c.companyDocEmpty
+                                    else c.docUpdated(doc.updatedAt?.toString()?.take(10).orEmpty()),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TextButton(onClick = { editing = kind }, enabled = !busy) { Text(t.edit) }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 客户端（预留）
+        item {
+            val passengerKinds = listOf(CompanyDocumentKind.PASSENGER_TERMS, CompanyDocumentKind.PASSENGER_PRIVACY, CompanyDocumentKind.RIDE_RULES)
+            val ready = passengerKinds.count { k -> docs.any { it.kind == k && it.body.isNotBlank() } }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(c.customerChannelTitle, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        StatusChip(
+                            c.customerChannel(company.customerChannel),
+                            if (company.customerChannel == CustomerChannel.OFF) BrandColors.Sky else BrandColors.Success,
+                        )
+                    }
+                    Text(c.customerChannelExplain, style = MaterialTheme.typography.bodySmall)
+                    Text(c.customerReadiness(ready, passengerKinds.size), style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+        item { Text(t.fleet.disclaimer, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+
+    editing?.let { kind ->
+        var body by remember(kind) { mutableStateOf(docs.firstOrNull { it.kind == kind }?.body.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text(c.companyDocKind(kind)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(c.companyDocsHint, style = MaterialTheme.typography.labelSmall)
+                    OutlinedTextField(body, { body = it.take(50_000) }, modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp, max = 420.dp))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    act {
+                        repo.saveCompanyDocument(company.id, kind, body)
+                        docs = repo.companyDocuments(company.id)
+                        editing = null
+                    }
+                }, enabled = !busy) { Text(t.save) }
+            },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(t.close) } },
+        )
+    }
+
+    if (confirmCancel) {
+        AlertDialog(
+            onDismissRequest = { confirmCancel = false },
+            title = { Text(c.cancelSubscription) },
+            text = { Text(c.cancelConfirm(company.endDate())) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmCancel = false
+                    act { repo.setSubscriptionCancellation(true); model.loadCompanies() }
+                }) { Text(c.confirmCancel, color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text(c.keepSubscription) } },
+        )
+    }
+}
+
+// ---------------------------------------------------------------------
+// 操作日志（企业管理员看本公司；平台管理员从公司卡片打开）
+// ---------------------------------------------------------------------
+
+@Composable
+internal fun AuditList(companyId: String, modifier: Modifier = Modifier) {
+    val repo: ComplianceRepository = koinInject()
+    val scope = rememberCoroutineScope()
+    val t = strings
+    val c = t.compliance
+    var entries by remember(companyId) { mutableStateOf<List<AuditEntry>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var hasMore by remember(companyId) { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    fun load(more: Boolean) = scope.launch {
+        loading = true; error = null
+        runCatching { repo.auditEntries(companyId, before = if (more) entries.lastOrNull()?.id else null) }
+            .onSuccess { page -> entries = if (more) entries + page else page; hasMore = page.size >= 100 }
+            .onFailure { error = it.toUserMessage(t) }
+        loading = false
+    }
+    LaunchedEffect(companyId) { load(false) }
+    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(c.auditHint, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                TextButton(onClick = { load(false) }, enabled = !loading) { Text(t.refresh) }
+            }
+        }
+        item { ErrorText(error) }
+        if (entries.isEmpty()) item { Text(if (loading) t.loading else c.auditEmpty) }
+        items(entries, key = { it.id }) { e -> AuditRow(e) }
+        if (hasMore) item { OutlinedButton(onClick = { load(true) }, enabled = !loading) { Text(c.loadMore) } }
+    }
+}
+
+@Composable
+private fun AuditRow(e: AuditEntry) {
+    val t = strings
+    val c = t.compliance
+    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(e.at.toString().take(16).replace('T', ' '), style = MaterialTheme.typography.labelMedium)
+            StatusChip(
+                c.action(e.action),
+                when (e.action) { "insert" -> BrandColors.Success; "delete" -> BrandColors.Danger; else -> BrandColors.Sky },
+            )
+            Text("${c.entity(e.entity)} ${e.entityId.orEmpty().take(24)}", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(e.actorName ?: if (e.actorId == null) c.systemActor else e.actorId!!.take(8), style = MaterialTheme.typography.bodySmall)
+        }
+        if (e.action == "update") Text(e.changeSummary(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        HorizontalDivider()
+    }
+}
+
+/** 平台管理员：查看某公司的操作日志。 */
+@Composable
+internal fun AuditDialog(company: Company, onDismiss: () -> Unit) {
+    val t = strings
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${t.compliance.auditTitle} · ${company.name(t.language)}") },
+        text = { AuditList(company.id, Modifier.heightIn(max = 520.dp)) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
+    )
+}
+
+/** 平台管理员：只读查看某公司的企业文件（处理投诉时核查）。 */
+@Composable
+internal fun CompanyDocsDialog(company: Company, onDismiss: () -> Unit) {
+    val repo: ComplianceRepository = koinInject()
+    val t = strings
+    val c = t.compliance
+    var docs by remember(company.id) { mutableStateOf<List<CompanyDocument>?>(null) }
+    var viewing by remember { mutableStateOf<CompanyDocument?>(null) }
+    LaunchedEffect(company.id) { docs = runCatching { repo.companyDocuments(company.id) }.getOrDefault(emptyList()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${c.companyDocsTitle} · ${company.name(t.language)}") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(c.customerChannelTitle + "：" + c.customerChannel(company.customerChannel), style = MaterialTheme.typography.bodySmall)
+                CompanyDocumentKind.entries.forEach { kind ->
+                    val doc = docs?.firstOrNull { it.kind == kind }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(c.companyDocKind(kind), modifier = Modifier.weight(1f))
+                        if (doc != null && doc.body.isNotBlank()) TextButton(onClick = { viewing = doc }) { Text(c.view) }
+                        else Text(if (docs == null) t.loading else c.companyDocEmpty, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
+    )
+    viewing?.let { d -> CompanyDocumentDialog(c.companyDocKind(d.kind), d.body) { viewing = null } }
+}
+
+// ---------------------------------------------------------------------
+// 导出 CSV
+// ---------------------------------------------------------------------
+
+/** 导出按钮：生成 CSV 并保存，结果显示在按钮旁。 */
+@Composable
+internal fun ExportButton(fileName: () -> String, content: () -> String?) {
+    val exporter = rememberFileExporter()
+    val c = strings.compliance
+    var message by remember { mutableStateOf<String?>(null) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = {
+            val csv = content()
+            message = if (csv == null) c.exportNothing else when (val r = exporter.export(fileName(), csv)) {
+                is ExportResult.Saved -> c.exportedTo(r.location)
+                ExportResult.Shared -> c.exportShared
+                is ExportResult.Failed -> c.exportFailed + (r.message?.let { " ($it)" } ?: "")
+            }
+        }) { Text(c.exportCsv) }
+        message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
+internal fun bookingsCsv(state: AdminState, t: Strings): String? {
+    val list = state.visibleBookings
+    if (list.isEmpty()) return null
+    val f = t.fleet
+    return CsvExport.bookings(
+        list, t.compliance.bookingHeader,
+        driverName = { state.driverName(it) }, plate = { state.plate(it) },
+        status = { t.status(it) }, service = { f.serviceType(it) }, payment = { f.payment(it) },
+    )
+}
+
+internal fun reportCsv(rows: List<ReportRow>, t: Strings): String? {
+    if (rows.isEmpty()) return null
+    val c = t.compliance
+    return CsvExport.report(rows, c.reportHeader, dimension = { c.dimension(it) }) { r ->
+        when (r.dimension) {
+            ReportRow.TOTAL -> c.dimension(ReportRow.TOTAL)
+            ReportRow.SERVICE -> runCatching { t.fleet.serviceType(ServiceType.entries.first { it.name.lowercase() == r.key }) }.getOrDefault(r.label)
+            else -> r.label
+        }
+    }
+}
+
+/** 导出文件名：公司简称-类型-期间-日期.csv */
+internal fun exportName(state: AdminState, kind: String, period: Period): String =
+    listOfNotNull(state.myCompany?.code ?: "ALL", kind, period.name.lowercase(), com.transitpulse.core.model.today().toString())
+        .joinToString("-") + ".csv"

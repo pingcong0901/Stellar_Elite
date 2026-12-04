@@ -51,11 +51,11 @@ class SessionController(
     fun signIn(email: String, password: String) = run { auth.signIn(email, password) }
 
     fun signUp(email: String, password: String, fullName: String, phoneE164: String) =
-        run { auth.signUp(email, password, fullName, phoneE164, requiredRole, _state.value.language) }
+        run { auth.signUp(email, password, fullName, phoneE164, requiredRole, _state.value.language, legalAccepted = true) }
 
     /** 后台端：运输公司注册 + 入驻申请。 */
     fun signUpCompany(email: String, password: String, fullName: String, phoneE164: String, application: CompanyApplication) =
-        run { auth.signUpCompany(email, password, fullName, phoneE164, _state.value.language, application) }
+        run { auth.signUpCompany(email, password, fullName, phoneE164, _state.value.language, application, legalAccepted = true) }
 
     /** 切换语言：立即生效，已登录时同步保存到资料。 */
     fun setLanguage(language: AppLanguage) {

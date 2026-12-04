@@ -41,6 +41,8 @@ internal object Db {
     const val COMPANIES = "companies"
     const val FARE_RULES = "fare_rules"
     const val VEHICLE_MAINTENANCE = "vehicle_maintenance"
+    const val LEGAL_DOCUMENTS = "legal_documents"
+    const val COMPANY_DOCUMENTS = "company_documents"
 
     const val RPC_CREATE_ORDER = "create_order"
     const val RPC_ADVANCE_ORDER = "advance_order_status"
@@ -59,6 +61,12 @@ internal object Db {
     const val RPC_SET_BOOKING_PAYMENT = "set_booking_payment"
     const val RPC_SAVE_TRIP_RECORD = "save_trip_record"
     const val RPC_COMPANY_REPORT = "company_report"
+    const val RPC_PENDING_LEGAL = "pending_legal_documents"
+    const val RPC_ACCEPT_LEGAL = "accept_legal_documents"
+    const val RPC_SET_SUBSCRIPTION_CANCEL = "set_subscription_cancellation"
+    const val RPC_UPDATE_COMPANY_CONTACT = "update_company_contact"
+    const val RPC_MY_COMPANY_CONTACT = "my_company_contact"
+    const val RPC_AUDIT_ENTRIES = "audit_entries"
 }
 
 /**

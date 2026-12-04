@@ -1,0 +1,169 @@
+package com.transitpulse.core.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlin.time.Instant
+
+/** 平台的对外联系方式（与政策文件第 1、3、8 号一致）。 */
+object PlatformContact {
+    const val ENTITY = "Stellar Elite Enterprise"
+    const val SSM_NO = "202603215560"
+    const val GENERAL_EMAIL = "info@stellartechstudio.com"
+    const val SUPPORT_EMAIL = "support@stellartechstudio.com"
+    const val WHATSAPP = "+601167936058"
+    const val WEBSITE = "https://www.app.stellarelite-xingyuzhenlv.com"
+
+    fun mailto(email: String, subject: String) = "mailto:$email?subject=${UrlText.encode(subject)}"
+    fun whatsappUrl(number: String = WHATSAPP) = "https://wa.me/" + number.filter { it.isDigit() }
+}
+
+/** 拨号、导航等外部链接。 */
+object ExternalLinks {
+    /** tel: 链接；号码中只保留数字和开头的 +。 */
+    fun tel(phone: String): String? {
+        val cleaned = phone.trim().let { p -> (if (p.startsWith("+")) "+" else "") + p.filter { it.isDigit() } }
+        return if (cleaned.count { it.isDigit() } >= 3) "tel:$cleaned" else null
+    }
+
+    /** 用手机上的地图应用导航（Google Maps 通用链接：已安装则打开 App，否则打开网页）。 */
+    fun navigate(address: String?, lat: Double? = null, lng: Double? = null): String? {
+        val destination = when {
+            lat != null && lng != null -> "$lat,$lng"
+            !address.isNullOrBlank() -> address.trim()
+            else -> return null
+        }
+        return "https://www.google.com/maps/dir/?api=1&destination=${UrlText.encode(destination)}"
+    }
+
+    /** 马来西亚 / 新加坡紧急电话。 */
+    const val EMERGENCY_MY = "999"
+}
+
+object UrlText {
+    /** 与 JavaScript encodeURIComponent 相同（UTF-8 百分号编码）。 */
+    fun encode(text: String): String = buildString {
+        text.encodeToByteArray().forEach { b ->
+            val c = (b.toInt() and 0xFF)
+            val ch = c.toChar()
+            if (ch in 'A'..'Z' || ch in 'a'..'z' || ch in '0'..'9' || ch in "-_.!~*'()") append(ch)
+            else append('%').append(HEX[c shr 4]).append(HEX[c and 0x0F])
+        }
+    }
+
+    private const val HEX = "0123456789ABCDEF"
+}
+
+/** public.legal_documents：平台政策全文（Markdown 子集）。 */
+@Serializable
+data class LegalDocument(
+    val code: String,
+    @SerialName("doc_no") val docNo: Int,
+    val version: String,
+    @SerialName("effective_on") val effectiveOn: String,
+    @SerialName("title_zh") val titleZh: String,
+    @SerialName("title_en") val titleEn: String,
+    val audience: String,
+    @SerialName("required_for") val requiredFor: List<String> = emptyList(),
+    @SerialName("body_zh") val bodyZh: String = "",
+    @SerialName("body_en") val bodyEn: String? = null,
+) {
+    fun title(lang: AppLanguage) = if (lang == AppLanguage.ZH) titleZh else titleEn
+
+    /** 英文版未提供时返回中文正文。 */
+    fun body(lang: AppLanguage) = if (lang == AppLanguage.EN && !bodyEn.isNullOrBlank()) bodyEn else bodyZh
+
+    fun hasTranslation(lang: AppLanguage) = lang == AppLanguage.ZH || !bodyEn.isNullOrBlank()
+}
+
+/** RPC pending_legal_documents：当前账号还需要同意的文件。 */
+@Serializable
+data class PendingLegalDocument(
+    val code: String,
+    @SerialName("doc_no") val docNo: Int,
+    val version: String,
+    @SerialName("title_zh") val titleZh: String,
+    @SerialName("title_en") val titleEn: String,
+) {
+    fun title(lang: AppLanguage) = if (lang == AppLanguage.ZH) titleZh else titleEn
+}
+
+/** 注册时需要同意的文件（与数据库 required_for 一致，仅用于注册页显示链接；以数据库记录为准）。 */
+object SignupConsent {
+    val company = listOf("subscription_agreement", "dpa", "acceptable_use", "admin_privacy", "eula")
+    val endUser = listOf("end_user_privacy", "eula")
+    fun codesFor(companySignUp: Boolean) = if (companySignUp) company else endUser
+}
+
+/** 企业自有文件的类型（政策第 1 号 2.3 条）。 */
+@Serializable
+enum class CompanyDocumentKind {
+    @SerialName("passenger_terms") PASSENGER_TERMS,
+    @SerialName("passenger_privacy") PASSENGER_PRIVACY,
+    @SerialName("ride_rules") RIDE_RULES,
+    @SerialName("driver_agreement") DRIVER_AGREEMENT,
+    @SerialName("insurance_note") INSURANCE_NOTE;
+
+    /** 司机端显示的文件。 */
+    val forDrivers: Boolean get() = this == DRIVER_AGREEMENT || this == RIDE_RULES || this == INSURANCE_NOTE
+}
+
+@Serializable
+data class CompanyDocument(
+    @SerialName("company_id") val companyId: String,
+    val kind: CompanyDocumentKind,
+    val body: String = "",
+    @SerialName("updated_at") val updatedAt: Instant? = null,
+)
+
+/** 客户端（乘客端）入口：OFF = 未开放；INVITE_ONLY = 企业专属入口（以后开放，需平台开通）。 */
+@Serializable
+enum class CustomerChannel {
+    @SerialName("off") OFF,
+    @SerialName("invite_only") INVITE_ONLY,
+}
+
+/** RPC my_company_contact：所属公司的联系方式。 */
+@Serializable
+data class CompanyContact(
+    val id: String,
+    val code: String,
+    @SerialName("name_zh") val nameZh: String,
+    @SerialName("name_en") val nameEn: String,
+    @SerialName("contact_phone") val contactPhone: String? = null,
+    @SerialName("contact_email") val contactEmail: String? = null,
+    val address: String? = null,
+) {
+    fun name(lang: AppLanguage) = if (lang == AppLanguage.ZH) nameZh else nameEn
+}
+
+/** RPC audit_entries：一条操作日志。 */
+@Serializable
+data class AuditEntry(
+    val id: Long,
+    val at: Instant,
+    @SerialName("actor_id") val actorId: String? = null,
+    @SerialName("actor_name") val actorName: String? = null,
+    val entity: String,
+    @SerialName("entity_id") val entityId: String? = null,
+    val action: String,
+    val changes: JsonObject = JsonObject(emptyMap()),
+) {
+    /** 修改记录里变化的字段名；新增 / 删除时为空。 */
+    val changedFields: List<String> get() = if (action == "update") changes.keys.sorted() else emptyList()
+
+    /** 修改记录的“旧值 → 新值”文本，最多 [max] 项。 */
+    fun changeSummary(max: Int = 6): String =
+        changes.entries.sortedBy { it.key }.take(max).joinToString("；") { (k, v) ->
+            if (action == "update" && v is kotlinx.serialization.json.JsonArray && v.size == 2) "$k: ${v[0].plain()} → ${v[1].plain()}"
+            else "$k: ${v.plain()}"
+        }
+
+    private fun JsonElement.plain(): String = when {
+        this is JsonPrimitive && isString -> content.take(40)
+        this is JsonPrimitive -> content
+        else -> toString().take(40)
+    }
+}

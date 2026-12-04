@@ -407,6 +407,7 @@ internal fun ReportsPanel(state: AdminState, model: AdminModel) {
             FilterChip(selected = state.reportPeriod == p, onClick = { model.loadReport(p) }, label = { Text(f.period(p)) })
         }
         TextButton(onClick = { model.loadReport() }, enabled = !state.loading) { Text(t.refresh) }
+        ExportButton({ exportName(state, "report", state.reportPeriod) }) { reportCsv(state.report, t) }
     }
     Text(f.reportHint, style = MaterialTheme.typography.bodySmall)
     val rows = state.report

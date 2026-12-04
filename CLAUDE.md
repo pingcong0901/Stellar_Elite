@@ -11,6 +11,8 @@
 - 派车只能由公司在后台通过 `assign_booking()` 完成，司机端没有抢单池；平台管理员对订单只读。
 - 修改订单状态机时同时改 `OrderStatus.kt` 与迁移中的 `order_transition_allowed()`，并更新两边的测试。
 - 数据库变更一律新增迁移文件（`supabase/migrations/<时间戳>_<描述>.sql`），不要修改已发布的迁移。
+- 平台政策与协议全文在 `legal_documents` 表（App 内显示）；改文字时新增迁移更新 `body_zh` 并升级 `version`，需同意的文件改版后用户会被要求重新同意。
+- 客户端（乘客端）只能以“企业专属入口”（`companies.customer_channel = 'invite_only'`，平台开通）方式开放：不得做公开的企业列表、推荐或撮合，以免被认定为需要牌照的中介平台。
 - 依赖版本统一在 `gradle/libs.versions.toml` 中管理。
 - iOS 工程在 `apps/*/iosApp`（XcodeGen 的 `project.yml`，`.xcodeproj` 不入库）；推送后 `.github/workflows/ios.yml` 上传 TestFlight。
 - 安装包不提交到开发分支：推送后由 `.github/workflows/release.yml` 打包三端四平台并强制推送到 `downloads` 分支（只保留最新一版），服务器自动同步上线。
@@ -29,5 +31,8 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/supabase_stub.sql \
   -f supabase/migrations/20261205000000_multi_company.sql \
   -f supabase/tests/order_flow_test.sql \
   -f supabase/migrations/20261206000000_fleet_saas.sql \
-  -f supabase/tests/fleet_saas_test.sql                 # 数据库测试（空 Postgres 16）
+  -f supabase/tests/fleet_saas_test.sql \
+  -f supabase/migrations/20261207000000_compliance.sql \
+  -f supabase/migrations/20261207000100_legal_documents_v1.sql \
+  -f supabase/tests/compliance_test.sql                 # 数据库测试（空 Postgres 16）
 ```

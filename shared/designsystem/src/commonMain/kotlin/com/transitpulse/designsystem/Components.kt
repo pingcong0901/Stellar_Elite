@@ -42,6 +42,7 @@ import com.transitpulse.core.model.AppLanguage
 import com.transitpulse.core.model.CompanyApplication
 import com.transitpulse.core.model.DialCode
 import com.transitpulse.core.model.PhoneNumbers
+import com.transitpulse.core.model.SignupConsent
 import com.transitpulse.designsystem.resources.Res
 import com.transitpulse.designsystem.resources.brand_logo
 import org.jetbrains.compose.resources.painterResource
@@ -102,6 +103,7 @@ fun AuthScreen(
     var dial by remember { mutableStateOf(PhoneNumbers.dialCodes.first()) }
     var localPhone by remember { mutableStateOf("") }
     var signUpMode by remember { mutableStateOf(false) }
+    var agreed by remember { mutableStateOf(false) }
     val phoneE164 = PhoneNumbers.toE164(dial.dial, localPhone)
 
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -150,12 +152,13 @@ fun AuthScreen(
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth(),
             )
+            if (signUpMode) ConsentCheckbox(SignupConsent.codesFor(companyMode), agreed) { agreed = it }
             ErrorText(error)
             PrimaryButton(
                 text = if (signUpMode) t.signUp else t.signIn,
                 loading = loading,
                 enabled = email.isNotBlank() && password.length >= 6 &&
-                    (!signUpMode || (fullName.isNotBlank() && phoneE164 != null && (!companyMode || application.isValid))),
+                    (!signUpMode || (agreed && fullName.isNotBlank() && phoneE164 != null && (!companyMode || application.isValid))),
                 onClick = {
                     if (!signUpMode) onSignIn(email, password)
                     else if (phoneE164 != null) {

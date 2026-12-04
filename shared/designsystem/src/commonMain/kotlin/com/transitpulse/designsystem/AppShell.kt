@@ -13,6 +13,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedButton
+import com.transitpulse.core.i18n.compliance
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -96,7 +98,7 @@ fun TransitPulseAppShell(
                         var rates by remember { mutableStateOf(ExchangeRates.Empty) }
                         LaunchedEffect(profile.id) { runCatching { reference.exchangeRates() }.onSuccess { rates = it } }
                         CompositionLocalProvider(LocalMoneyDisplay provides MoneyDisplay(profile.preferredCurrency, rates)) {
-                            content(profile, session)
+                            LegalGate(profile, onSignOut = session::signOut) { content(profile, session) }
                         }
                     }
                 }
@@ -117,6 +119,11 @@ fun SettingsButton(session: SessionController, showCurrency: Boolean = true) {
 fun SettingsDialog(session: SessionController, showCurrency: Boolean, onDismiss: () -> Unit) {
     val state by session.state.collectAsState()
     val t = strings
+    var legalOpen by remember { mutableStateOf(false) }
+    if (legalOpen) {
+        LegalCenterDialog(state.profile) { legalOpen = false }
+        return
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(t.settings) },
@@ -135,6 +142,7 @@ fun SettingsDialog(session: SessionController, showCurrency: Boolean, onDismiss:
                     }
                     Text(t.displayCurrencyHint, style = MaterialTheme.typography.bodySmall)
                 }
+                OutlinedButton(onClick = { legalOpen = true }) { Text(t.compliance.legalCenter) }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(t.close) } },

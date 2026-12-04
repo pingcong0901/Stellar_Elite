@@ -41,6 +41,7 @@ import com.transitpulse.core.data.CompanyRepository
 import com.transitpulse.core.data.DriverRepository
 import com.transitpulse.core.data.FleetRepository
 import com.transitpulse.core.i18n.fleet
+import com.transitpulse.core.i18n.compliance
 import com.transitpulse.core.model.CompanyStatus
 import com.transitpulse.core.model.SubscriptionPlan
 import com.transitpulse.core.data.OrderRepository
@@ -78,7 +79,7 @@ fun AdminApp(buildInfo: AppBuildInfo? = null) {
     }
 }
 
-internal enum class AdminTab { BOOKINGS, DRIVERS, VEHICLES, REPORTS, COMPANIES, FARES }
+internal enum class AdminTab { BOOKINGS, DRIVERS, VEHICLES, REPORTS, COMPANY, AUDIT, COMPANIES, FARES }
 
 @Composable
 private fun AdminHome(profile: Profile, session: SessionController) {
@@ -129,7 +130,7 @@ private fun AdminTabs(state: AdminState, model: AdminModel) {
     val tabs = if (state.isPlatform) {
         listOf(AdminTab.COMPANIES, AdminTab.BOOKINGS, AdminTab.DRIVERS, AdminTab.FARES)
     } else {
-        listOf(AdminTab.BOOKINGS, AdminTab.DRIVERS, AdminTab.VEHICLES, AdminTab.REPORTS, AdminTab.FARES)
+        listOf(AdminTab.BOOKINGS, AdminTab.DRIVERS, AdminTab.VEHICLES, AdminTab.REPORTS, AdminTab.FARES, AdminTab.COMPANY, AdminTab.AUDIT)
     }
     var tab by remember { mutableStateOf(tabs.first()) }
     LaunchedEffect(tab) {
@@ -139,6 +140,7 @@ private fun AdminTabs(state: AdminState, model: AdminModel) {
             AdminTab.REPORTS -> model.loadReport()
             AdminTab.COMPANIES -> model.loadCompanies()
             AdminTab.FARES -> model.loadFares()
+            AdminTab.COMPANY, AdminTab.AUDIT -> {}
         }
     }
     state.myCompany?.let { CompanyBanner(it) }
@@ -153,6 +155,8 @@ private fun AdminTabs(state: AdminState, model: AdminModel) {
                         AdminTab.REPORTS -> f.tabReports
                         AdminTab.COMPANIES -> t.tabCompanies
                         AdminTab.FARES -> t.tabFares
+                        AdminTab.COMPANY -> t.compliance.tabCompany
+                        AdminTab.AUDIT -> t.compliance.tabAudit
                     },
                 )
             })
@@ -167,6 +171,8 @@ private fun AdminTabs(state: AdminState, model: AdminModel) {
             AdminTab.REPORTS -> ReportsPanel(state, model)
             AdminTab.COMPANIES -> CompaniesPanel(state, model)
             AdminTab.FARES -> FaresPanel(state, model)
+            AdminTab.COMPANY -> state.myCompany?.let { CompanyPanel(it, model) }
+            AdminTab.AUDIT -> state.myCompany?.let { AuditList(it.id) }
         }
     }
 }
@@ -189,6 +195,7 @@ private fun CompanyBanner(company: Company) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatusChip(t.subscriptionState(s), s.chipColor())
                 if (company.plan == SubscriptionPlan.TRIAL) StatusChip(t.fleet.trialPlan, BrandColors.Sky)
+                if (company.cancelAtPeriodEnd) StatusChip(t.compliance.cancelledChip, BrandColors.Warning)
                 Text(t.companyBanner(s, company.endDate()), style = MaterialTheme.typography.bodySmall)
             }
             Text(t.joinCodeLabel(company.joinCode), fontWeight = FontWeight.SemiBold)
@@ -343,13 +350,17 @@ private fun CompanyCard(company: Company, state: AdminState, model: AdminModel) 
     val t = strings
     val s = company.subscriptionState()
     val loading = state.loading
+    var showAudit by remember(company.id) { mutableStateOf(false) }
+    var showDocs by remember(company.id) { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${company.name(t.language)} (${company.code})", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 StatusChip(t.subscriptionState(s), s.chipColor())
+                if (company.cancelAtPeriodEnd) StatusChip(t.compliance.cancelledChip, BrandColors.Warning)
             }
             Text(t.subscriptionUntil(company.endDate()), style = MaterialTheme.typography.bodySmall)
+            Text(t.compliance.customerChannelTitle + "：" + t.compliance.customerChannel(company.customerChannel), style = MaterialTheme.typography.bodySmall)
             Text(t.operatorInfo(company.licenseNo, company.contactPhone), style = MaterialTheme.typography.bodySmall)
             Text(t.joinCodeLabel(company.joinCode), style = MaterialTheme.typography.bodySmall)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -360,7 +371,11 @@ private fun CompanyCard(company: Company, state: AdminState, model: AdminModel) 
                 } else {
                     TextButton(onClick = { model.setSuspended(company.id, true) }, enabled = !loading) { Text(t.suspendCompany) }
                 }
+                TextButton(onClick = { showAudit = true }) { Text(t.compliance.viewAudit) }
+                TextButton(onClick = { showDocs = true }) { Text(t.compliance.viewCompanyDocs) }
             }
+            if (showAudit) AuditDialog(company) { showAudit = false }
+            if (showDocs) CompanyDocsDialog(company) { showDocs = false }
             Text(t.companyAdmins, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
             val admins = state.companyAdmins[company.id].orEmpty()
             if (admins.isEmpty()) Text(t.noAdmins, style = MaterialTheme.typography.bodySmall)

@@ -32,6 +32,9 @@ targets:
         CADisableMinimumFrameDurationOnPhone: true
         # 只用 HTTPS（系统加密），上传 TestFlight 时免填出口合规
         ITSAppUsesNonExemptEncryption: false
+        # 导出的 CSV 存在 App 文稿目录，在“文件”App 中可见
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UISupportedInterfaceOrientations~ipad:
           - UIInterfaceOrientationPortrait

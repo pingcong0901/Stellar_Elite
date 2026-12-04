@@ -38,6 +38,8 @@ class AuthRepository(private val supabase: SupabaseClient) {
         email: String, password: String, fullName: String, phoneE164: String, role: UserRole, language: AppLanguage,
         /** 司机注册时可填公司邀请码，直接加入该公司（无效则忽略，之后可在司机端再填）。 */
         companyCode: String? = null,
+        /** 注册页已勾选“我已阅读并同意”：数据库按身份记录同意的文件与版本。 */
+        legalAccepted: Boolean = false,
     ) {
         require(role != UserRole.ADMIN) { "不能自助注册管理员" }
         supabase.auth.signUpWith(Email) {
@@ -49,6 +51,7 @@ class AuthRepository(private val supabase: SupabaseClient) {
                 put("role", role.name.lowercase())
                 put("language", language.code)
                 companyCode?.takeIf { it.isNotBlank() }?.let { put("company_code", it.trim()) }
+                if (legalAccepted) put("legal_accepted", true)
             }
         }
     }
@@ -60,6 +63,7 @@ class AuthRepository(private val supabase: SupabaseClient) {
     suspend fun signUpCompany(
         email: String, password: String, fullName: String, phoneE164: String, language: AppLanguage,
         application: CompanyApplication,
+        legalAccepted: Boolean = false,
     ) {
         require(application.isValid) { "请填写公司名称" }
         supabase.auth.signUpWith(Email) {
@@ -77,6 +81,7 @@ class AuthRepository(private val supabase: SupabaseClient) {
                 put("company_reg_no", application.businessRegNo.trim())
                 put("company_address", application.address.trim())
                 put("company_email", email)
+                if (legalAccepted) put("legal_accepted", true)
             }
         }
     }

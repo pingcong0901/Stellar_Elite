@@ -49,6 +49,11 @@ data class Company(
     val address: String? = null,
     @SerialName("reject_reason") val rejectReason: String? = null,
     @SerialName("created_at") val createdAt: Instant? = null,
+    /** 企业已取消订阅：服务持续到 [subscriptionEndsAt]，到期不再续费。 */
+    @SerialName("cancel_at_period_end") val cancelAtPeriodEnd: Boolean = false,
+    @SerialName("cancel_requested_at") val cancelRequestedAt: Instant? = null,
+    /** 客户端入口（预留，默认未开放；只有平台能改）。 */
+    @SerialName("customer_channel") val customerChannel: CustomerChannel = CustomerChannel.OFF,
 ) {
     fun name(lang: AppLanguage) = if (lang == AppLanguage.ZH) nameZh else nameEn
 

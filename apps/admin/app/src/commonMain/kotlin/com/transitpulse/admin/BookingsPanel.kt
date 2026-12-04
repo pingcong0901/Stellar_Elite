@@ -82,6 +82,7 @@ internal fun BookingsPanel(state: AdminState, model: AdminModel) {
             FilterChip(selected = state.bookingPeriod == p, onClick = { model.loadBookings(p) }, label = { Text(f.period(p)) })
         }
         TextButton(onClick = { model.loadBookings() }, enabled = !state.loading) { Text(t.refresh) }
+        ExportButton({ exportName(state, "bookings", state.bookingPeriod) }) { bookingsCsv(state, t) }
     }
     val counts = state.bookings.groupingBy { it.status }.eachCount()
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

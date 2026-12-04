@@ -10,7 +10,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
+import com.transitpulse.core.data.ComplianceRepository
+import com.transitpulse.core.i18n.compliance
+import com.transitpulse.core.model.CompanyContact
+import com.transitpulse.core.model.ExternalLinks
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -95,6 +105,7 @@ private fun DriverHome(profile: Profile, session: SessionController) {
                 TextButton(onClick = session::signOut) { Text(t.signOut) }
             }
         }
+        if (company != null) item { EmergencyButton() }
         item { ErrorText(state.error) }
         driver?.let { d -> item { ExpiryChips(d.documents().map { (doc, date) -> f.driverDoc(doc) to date }, onlyWarnings = true) } }
 
@@ -130,7 +141,22 @@ private fun JobCard(job: Order, plate: String?, loading: Boolean, model: DriverH
     val t = strings
     val f = t.fleet
     var showTrip by remember(job.id) { mutableStateOf(false) }
+    val c = t.compliance
+    val uri = LocalUriHandler.current
     BookingCard(job, showMoney = false, showInternal = false, vehiclePlate = plate, driverName = null) {
+        if (!job.status.isTerminal) {
+            // 去上车点之前导航到上车点，乘客上车后导航到目的地
+            val toPickup = job.status in setOf(OrderStatus.ASSIGNED, OrderStatus.DRIVER_ARRIVING, OrderStatus.DRIVER_ARRIVED)
+            val navLink = if (toPickup) ExternalLinks.navigate(job.pickupAddress, job.pickupLat, job.pickupLng)
+                          else ExternalLinks.navigate(job.dropoffAddress, job.dropoffLat, job.dropoffLng)
+            val telLink = job.customerPhone?.let { ExternalLinks.tel(it) }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (navLink != null) OutlinedButton(onClick = { runCatching { uri.openUri(navLink) } }) {
+                    Text(if (toPickup) c.navigatePickup else c.navigateDropoff)
+                }
+                if (telLink != null) OutlinedButton(onClick = { runCatching { uri.openUri(telLink) } }) { Text(c.callCustomer) }
+            }
+        }
         val next = OrderStatus.driverNextStep(job.status)
         if (next != null) PrimaryButton(text = t.driverNextStep(next), loading = loading, onClick = { model.advance(job) })
         if (job.status != OrderStatus.ASSIGNED) {
@@ -160,6 +186,54 @@ private fun ChangeCompany(loading: Boolean, onJoin: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     if (open) JoinCompanyCard(loading, changing = true, onJoin = { onJoin(it); open = false })
     else TextButton(onClick = { open = true }) { Text(strings.changeCompany) }
+}
+
+/** 紧急求助：一键拨打所属公司电话或 999（手册第 35 号第 6 条）。 */
+@Composable
+private fun EmergencyButton() {
+    val repo: ComplianceRepository = koinInject()
+    val uri = LocalUriHandler.current
+    val t = strings
+    val c = t.compliance
+    var open by remember { mutableStateOf(false) }
+    var contact by remember { mutableStateOf<CompanyContact?>(null) }
+    var loaded by remember { mutableStateOf(false) }
+    LaunchedEffect(open) {
+        if (open && !loaded) {
+            contact = runCatching { repo.myCompanyContact() }.getOrNull()
+            loaded = true
+        }
+    }
+    Button(
+        onClick = { open = true },
+        colors = ButtonDefaults.buttonColors(containerColor = BrandColors.Danger, contentColor = Color.White),
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text("SOS · ${c.emergency}", fontWeight = FontWeight.SemiBold) }
+    if (!open) return
+    AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(c.emergency) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(c.emergencyHint, style = MaterialTheme.typography.bodySmall)
+                val phoneLink = contact?.contactPhone?.let { ExternalLinks.tel(it) }
+                when {
+                    !loaded -> Text(t.loading)
+                    phoneLink != null -> PrimaryButton(
+                        text = c.callCompany(contact?.name(t.language).orEmpty()) + "  " + contact?.contactPhone.orEmpty(),
+                        onClick = { runCatching { uri.openUri(phoneLink) } },
+                    )
+                    else -> Text(c.noCompanyPhone, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Button(
+                    onClick = { ExternalLinks.tel(ExternalLinks.EMERGENCY_MY)?.let { runCatching { uri.openUri(it) } } },
+                    colors = ButtonDefaults.buttonColors(containerColor = BrandColors.Danger, contentColor = Color.White),
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(c.call999) }
+            }
+        },
+        confirmButton = { TextButton(onClick = { open = false }) { Text(t.close) } },
+    )
 }
 
 @Composable
