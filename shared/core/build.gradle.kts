@@ -59,8 +59,6 @@ kotlin {
     }
     iosArm64()
     iosSimulatorArm64()
-    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-    wasmJs { browser() }
 
     sourceSets {
         commonMain {
@@ -84,6 +82,5 @@ kotlin {
         androidMain.dependencies { implementation(libs.ktor.client.okhttp) }
         jvmMain.dependencies { implementation(libs.ktor.client.okhttp) }
         iosMain.dependencies { implementation(libs.ktor.client.darwin) }
-        wasmJsMain.dependencies { implementation(libs.ktor.client.js) }
     }
 }

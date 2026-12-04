@@ -9,12 +9,14 @@ StellarElite/
 │   └── designsystem/    品牌主题、通用组件、三端统一的应用外壳（配置检查 → 登录 → 角色校验）
 ├── apps/
 │   ├── passenger/
-│   │   ├── app/         乘客端 Compose 界面（Android / iOS / 桌面预览共用）
+│   │   ├── app/         乘客端 Compose 界面（Android / iOS / Windows / macOS 共用）
 │   │   └── androidApp/  Android 应用外壳（AGP 9 要求 application 与 KMP 模块分离）
 │   ├── driver/
 │   │   ├── app/
 │   │   └── androidApp/
-│   └── admin/           运营后台（Web Wasm + 桌面 JVM）
+│   └── admin/
+│       ├── app/         运营后台界面
+│       └── androidApp/
 └── supabase/
     ├── migrations/      数据库结构、RLS、业务函数
     └── tests/           在纯 Postgres 上跑的端到端测试
@@ -22,12 +24,14 @@ StellarElite/
 
 依赖方向：`apps/* → shared/designsystem → shared/core → supabase-kt`。业务规则写在 `core`，界面写在各 `app`，不要反向依赖。
 
-| 目标平台 | core | designsystem | passenger/driver app | admin |
-|---|---|---|---|---|
-| Android | ✓ | ✓ | ✓ | |
-| iOS（arm64 + 模拟器 arm64） | ✓ | ✓ | ✓ | |
-| JVM 桌面 | ✓ | ✓ | 预览用 | ✓ |
-| Web（Wasm） | ✓ | ✓ | | ✓ |
+三端（passenger / driver / admin）结构相同，每端都发布四个平台的原生 App，不做网页版：
+
+| 目标平台 | 产物 | 构建位置 |
+|---|---|---|
+| Android | APK（测试版 `.beta`，固定测试签名） | 任意机器 |
+| iOS（arm64 + 模拟器 arm64） | framework → Xcode 工程 → TestFlight / App Store | macOS |
+| Windows | `.msi`（固定 upgradeUuid，可覆盖安装） | Windows |
+| macOS | `.dmg` | macOS |
 
 ## 2. 后端：Supabase
 

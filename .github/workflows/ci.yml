@@ -47,8 +47,10 @@ jobs:
           :shared:core:jvmTest
           :apps:passenger:androidApp:assembleDebug
           :apps:driver:androidApp:assembleDebug
-          :apps:admin:compileKotlinJvm
-          :apps:admin:compileKotlinWasmJs
+          :apps:admin:androidApp:assembleDebug
+          :apps:passenger:app:compileKotlinJvm
+          :apps:driver:app:compileKotlinJvm
+          :apps:admin:app:compileKotlinJvm
 
   ios:
     name: iOS 框架编译
@@ -65,3 +67,4 @@ jobs:
           ./gradlew
           :apps:passenger:app:linkDebugFrameworkIosSimulatorArm64
           :apps:driver:app:linkDebugFrameworkIosSimulatorArm64
+          :apps:admin:app:linkDebugFrameworkIosSimulatorArm64

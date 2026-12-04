@@ -1,6 +1,6 @@
 # 星域臻旅 开发约定
 
-三端（乘客 / 司机 / 后台）出行平台，Kotlin Multiplatform + Compose Multiplatform，后端 Supabase。架构详见 `docs/ARCHITECTURE.md`。
+三端（乘客 / 司机 / 后台）出行平台，每端都发布 iOS / Android / Windows / macOS 原生 App（不做网页版），Kotlin Multiplatform + Compose Multiplatform，后端 Supabase。架构详见 `docs/ARCHITECTURE.md`。
 
 ## 规则
 
@@ -17,7 +17,8 @@
 ./gradlew :shared:core:jvmTest                         # 单元测试
 ./gradlew :apps:passenger:androidApp:assembleDebug     # 乘客端 APK
 ./gradlew :apps:driver:androidApp:assembleDebug        # 司机端 APK
-./gradlew :apps:admin:compileKotlinWasmJs              # 后台 Web 编译
+./gradlew :apps:admin:androidApp:assembleDebug         # 后台端 APK
+./gradlew :apps:admin:app:run                          # 桌面版调试（任一端：:apps:<端>:app:run）
 psql -v ON_ERROR_STOP=1 -f supabase/tests/supabase_stub.sql \
   -f supabase/migrations/20261201000000_init_schema.sql \
   -f supabase/tests/order_flow_test.sql                 # 数据库测试（空 Postgres 16）

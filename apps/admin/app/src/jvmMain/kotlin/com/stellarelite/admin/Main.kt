@@ -1,0 +1,19 @@
+package com.stellarelite.admin
+
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import com.stellarelite.core.di.initStellarKoin
+import com.stellarelite.designsystem.installedDesktopBuildInfo
+
+/** Windows / macOS 桌面版入口。安装版会检查下载站的 "admin_windows" / "admin_mac" 更新。 */
+fun main() {
+    initStellarKoin()
+    val buildInfo = installedDesktopBuildInfo("admin")
+    application {
+        Window(onCloseRequest = ::exitApplication, title = "星域臻旅 · 运营后台", state = rememberWindowState(width = 1200.dp, height = 800.dp)) {
+            AdminApp(buildInfo)
+        }
+    }
+}

@@ -1,3 +1,4 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -7,6 +8,7 @@ plugins {
     alias(libs.plugins.android.kmp.library)
 }
 
+// 发布平台：Android（../androidApp）、iOS（framework，由 Xcode 工程引用）、Windows / macOS（桌面安装包）
 kotlin {
     android {
         namespace = "com.stellarelite.passenger.app"
@@ -18,7 +20,7 @@ kotlin {
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }
-    // 桌面目标仅用于开发时快速预览界面：./gradlew :apps:passenger:app:run
+    // 桌面：./gradlew :apps:passenger:app:run 调试；packageMsi / packageDmg 打安装包
     jvm {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }
@@ -43,5 +45,25 @@ kotlin {
 compose.desktop {
     application {
         mainClass = "com.stellarelite.passenger.MainKt"
+        // .msi 只能在 Windows 上打、.dmg 只能在 macOS 上打（由 GitHub Actions 完成）；.deb 仅供 Linux 上自测
+        nativeDistributions {
+            targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
+            packageName = "StellarElite"
+            packageVersion = "1.0.${rootProject.extra["stellarBuild"]}"
+            description = "星域臻旅 · 高端出行"
+            vendor = "Stellar Elite"
+            modules("java.net.http", "java.sql", "jdk.unsupported")
+            windows {
+                menuGroup = "Stellar Elite"
+                shortcut = true
+                dirChooser = true
+                // 固定的升级码，保证新版本安装时覆盖旧版本（不可更改）
+                upgradeUuid = "9d1c6e2a-4b7f-4e3a-8c51-6a0f2e9b7d14"
+            }
+            macOS {
+                bundleID = "com.stellarelite.passenger.desktop"
+                dockName = "星域臻旅"
+            }
+        }
     }
 }

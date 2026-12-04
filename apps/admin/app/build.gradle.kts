@@ -5,25 +5,35 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.android.kmp.library)
 }
 
+// 发布平台：Android（../androidApp）、iOS（framework，由 Xcode 工程引用）、Windows / macOS（桌面安装包）
 kotlin {
-    // 桌面版：./gradlew :apps:admin:run
+    android {
+        namespace = "com.stellarelite.admin.app"
+        compileSdk {
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
+        }
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+    }
+    // 桌面：./gradlew :apps:admin:app:run 调试；packageMsi / packageDmg 打安装包
     jvm {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }
-    // Web 版：./gradlew :apps:admin:wasmJsBrowserDevelopmentRun
-    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-    wasmJs {
-        browser {
-            commonWebpackConfig { outputFileName = "admin.js" }
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "AdminApp"
+            isStatic = true
         }
-        binaries.executable()
     }
 
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":shared:designsystem"))
+            api(project(":shared:designsystem"))
         }
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)
@@ -35,7 +45,7 @@ kotlin {
 compose.desktop {
     application {
         mainClass = "com.stellarelite.admin.MainKt"
-        // 安装包：Windows (.msi) 在 Windows 上打，macOS (.dmg) 在 Mac 上打；由 CI 的 admin-desktop 工作流完成
+        // .msi 只能在 Windows 上打、.dmg 只能在 macOS 上打（由 GitHub Actions 完成）；.deb 仅供 Linux 上自测
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
             packageName = "StellarEliteAdmin"
@@ -47,11 +57,11 @@ compose.desktop {
                 menuGroup = "Stellar Elite"
                 shortcut = true
                 dirChooser = true
-                // 固定的升级码，保证新版本安装时覆盖旧版本
+                // 固定的升级码，保证新版本安装时覆盖旧版本（不可更改）
                 upgradeUuid = "5b3f2c1e-8a47-4d1b-9c6e-2f7a1d0e4b83"
             }
             macOS {
-                bundleID = "com.stellarelite.admin"
+                bundleID = "com.stellarelite.admin.desktop"
                 dockName = "星域臻旅后台"
             }
         }

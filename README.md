@@ -4,9 +4,11 @@
 
 | 端 | 模块 | 平台 |
 |---|---|---|
-| 客户端（乘客） | `apps/passenger` | Android、iOS |
-| 司机端 | `apps/driver` | Android、iOS |
-| 后台端（运营管理） | `apps/admin` | Web（Kotlin/Wasm）、桌面（JVM） |
+| 客户端（乘客） | `apps/passenger` | iOS、Android、Windows、macOS |
+| 司机端 | `apps/driver` | iOS、Android、Windows、macOS |
+| 后台端（运营管理） | `apps/admin` | iOS、Android、Windows、macOS |
+
+三端都是原生 App，不做网页版。
 
 技术栈：**Kotlin Multiplatform + Compose Multiplatform**，后端为 **Supabase**（Postgres + Auth + Realtime + Storage），通过 [supabase-kt](https://github.com/supabase-community/supabase-kt) 直连。
 
@@ -53,16 +55,18 @@ where id = (select id from auth.users where email = '你的邮箱');
 ./gradlew :apps:passenger:androidApp:installDebug
 ./gradlew :apps:driver:androidApp:installDebug
 
-# 乘客端 / 司机端：桌面预览（开发调试界面用）
+./gradlew :apps:admin:androidApp:installDebug
+
+# 桌面版（Windows / macOS / Linux 上直接运行调试）
 ./gradlew :apps:passenger:app:run
 ./gradlew :apps:driver:app:run
+./gradlew :apps:admin:app:run
 
-# 后台端
-./gradlew :apps:admin:wasmJsBrowserDevelopmentRun   # 浏览器
-./gradlew :apps:admin:run                           # 桌面
+# 桌面安装包：.msi 需在 Windows 上、.dmg 需在 macOS 上执行（GitHub Actions 自动完成）
+./gradlew :apps:passenger:app:packageMsi   # 或 packageDmg
 ```
 
-iOS：在 Xcode 中新建 iOS App 工程（放在 `apps/passenger/iosApp`、`apps/driver/iosApp`），添加 Run Script 构建阶段调用
+iOS：在 Xcode 中新建 iOS App 工程（放在 `apps/<端>/iosApp`），添加 Run Script 构建阶段调用
 `./gradlew :apps:passenger:app:embedAndSignAppleFrameworkForXcode`，然后在 SwiftUI 中通过 `UIViewControllerRepresentable` 调用 `MainViewControllerKt.MainViewController()`。
 
 ## 测试

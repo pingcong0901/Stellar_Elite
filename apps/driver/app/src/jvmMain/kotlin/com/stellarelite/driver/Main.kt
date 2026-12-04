@@ -5,13 +5,15 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.stellarelite.core.di.initStellarKoin
+import com.stellarelite.designsystem.installedDesktopBuildInfo
 
-/** 桌面预览入口，仅用于开发调试界面，不对外发布。 */
+/** Windows / macOS 桌面版入口。安装版会检查下载站的 "driver_windows" / "driver_mac" 更新。 */
 fun main() {
     initStellarKoin()
+    val buildInfo = installedDesktopBuildInfo("driver")
     application {
-        Window(onCloseRequest = ::exitApplication, title = "星域臻旅 · 司机端（预览）", state = rememberWindowState(width = 420.dp, height = 860.dp)) {
-            DriverApp()
+        Window(onCloseRequest = ::exitApplication, title = "星域臻旅 · 司机", state = rememberWindowState(width = 420.dp, height = 860.dp)) {
+            DriverApp(buildInfo)
         }
     }
 }
