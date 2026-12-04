@@ -53,12 +53,12 @@ entry() { # key file version
 entries=()
 DESKTOP_FOUND=""
 for a in "${APPS[@]}"; do
-  cp "$(apk_path "$a")" "$OUT/files/stellar-elite-$a.apk"
-  entries+=("$(entry "$a" "stellar-elite-$a.apk" "$(android_version "$a")")")
+  cp "$(apk_path "$a")" "$OUT/files/transit-pulse-$a.apk"
+  entries+=("$(entry "$a" "transit-pulse-$a.apk" "$(android_version "$a")")")
   MSI=$(ls "$DESKTOP_IN/$a"/*.msi 2>/dev/null | head -n 1 || true)
   DMG=$(ls "$DESKTOP_IN/$a"/*.dmg 2>/dev/null | head -n 1 || true)
-  if [ -n "$MSI" ]; then cp "$MSI" "$OUT/files/stellar-elite-$a.msi"; entries+=("$(entry "${a}_windows" "stellar-elite-$a.msi" "$(desktop_version "$MSI")")"); DESKTOP_FOUND=1; fi
-  if [ -n "$DMG" ]; then cp "$DMG" "$OUT/files/stellar-elite-$a.dmg"; entries+=("$(entry "${a}_mac" "stellar-elite-$a.dmg" "$(desktop_version "$DMG")")"); DESKTOP_FOUND=1; fi
+  if [ -n "$MSI" ]; then cp "$MSI" "$OUT/files/transit-pulse-$a.msi"; entries+=("$(entry "${a}_windows" "transit-pulse-$a.msi" "$(desktop_version "$MSI")")"); DESKTOP_FOUND=1; fi
+  if [ -n "$DMG" ]; then cp "$DMG" "$OUT/files/transit-pulse-$a.dmg"; entries+=("$(entry "${a}_mac" "transit-pulse-$a.dmg" "$(desktop_version "$DMG")")"); DESKTOP_FOUND=1; fi
 done
 
 { echo "{"; (IFS=$'\n'; echo "${entries[*]}" | sed '$!s/$/,/'); echo "}"; } > "$OUT/version.json"

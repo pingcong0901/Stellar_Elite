@@ -3,7 +3,7 @@
 ## 1. 模块划分
 
 ```
-StellarElite/
+TransitPulse/
 ├── shared/
 │   ├── core/            领域模型、订单状态机、Supabase 仓库层、登录态控制（无 UI，三端共用）
 │   └── designsystem/    品牌主题、通用组件、三端统一的应用外壳（配置检查 → 登录 → 角色校验）

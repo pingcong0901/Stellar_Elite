@@ -1,5 +1,5 @@
 [Unit]
-Description=星域臻旅下载站同步（拉取 downloads 分支并发布到网站根目录）
+Description=途脉下载站同步（拉取 downloads 分支并发布到网站根目录）
 Wants=network-online.target
 After=network-online.target
 

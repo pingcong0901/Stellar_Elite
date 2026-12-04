@@ -12,7 +12,7 @@ fun main() {
     initStellarKoin()
     val buildInfo = installedDesktopBuildInfo("admin")
     application {
-        Window(onCloseRequest = ::exitApplication, title = "星域臻旅 · 运营后台", state = rememberWindowState(width = 1200.dp, height = 800.dp)) {
+        Window(onCloseRequest = ::exitApplication, title = "途脉 · 运营后台", state = rememberWindowState(width = 1200.dp, height = 800.dp)) {
             AdminApp(buildInfo)
         }
     }

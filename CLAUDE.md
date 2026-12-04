@@ -1,4 +1,4 @@
-# 星域臻旅 开发约定
+# 途脉 Transit Pulse 开发约定
 
 三端（乘客 / 司机 / 后台）出行平台，每端都发布 iOS / Android / Windows / macOS 原生 App（不做网页版），Kotlin Multiplatform + Compose Multiplatform，后端 Supabase。架构详见 `docs/ARCHITECTURE.md`。
 

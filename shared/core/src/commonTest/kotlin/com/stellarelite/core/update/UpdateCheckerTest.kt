@@ -7,8 +7,8 @@ import kotlin.test.assertNull
 class UpdateCheckerTest {
     private val manifest = """
         {
-          "passenger": { "file": "stellar-elite-passenger.apk", "version": "0.1.12", "build": 12, "beta": true, "size": "18.0 MB", "updated": "2026-12-03" },
-          "driver": { "file": "stellar-elite-driver.apk", "version": "0.1.12", "build": 12 },
+          "passenger": { "file": "transit-pulse-passenger.apk", "version": "0.1.12", "build": 12, "beta": true, "size": "18.0 MB", "updated": "2026-12-03" },
+          "driver": { "file": "transit-pulse-driver.apk", "version": "0.1.12", "build": 12 },
           "future_field": { "file": "x", "version": "1", "build": 1, "unknown": 1 }
         }
     """.trimIndent()
@@ -18,7 +18,7 @@ class UpdateCheckerTest {
     fun newerBuildIsOffered() {
         val r = checker.newerRelease(manifest, AppBuildInfo("passenger", 10))
         assertEquals("0.1.12", r?.version)
-        assertEquals("https://www.app.stellarelite-xingyuzhenlv.com/files/stellar-elite-passenger.apk?v=0.1.12", r?.downloadUrl)
+        assertEquals("https://www.app.stellarelite-xingyuzhenlv.com/files/transit-pulse-passenger.apk?v=0.1.12", r?.downloadUrl)
     }
 
     @Test

@@ -1,4 +1,4 @@
-rootProject.name = "StellarElite"
+rootProject.name = "TransitPulse"
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 

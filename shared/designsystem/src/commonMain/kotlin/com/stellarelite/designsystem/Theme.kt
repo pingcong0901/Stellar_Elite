@@ -10,7 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-/** 品牌色：深空蓝 + 香槟金，体现“星域臻旅”的高端定位。正式视觉稿出来后在这里统一替换。 */
+/** 品牌色：深空蓝 + 香槟金，体现“途脉”的高端定位。正式视觉稿出来后在这里统一替换。 */
 object StellarColors {
     val DeepSpace = Color(0xFF0B1426)
     val Nebula = Color(0xFF1B2A4A)

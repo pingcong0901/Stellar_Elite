@@ -16,7 +16,7 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = stellarBuild
         versionName = "0.1.$stellarBuild"
-        manifestPlaceholders["appLabel"] = "星域臻旅"
+        manifestPlaceholders["appLabel"] = "途脉"
         // App 内更新检查用：在下载站 version.json 中对应的键
         buildConfigField("String", "UPDATE_KEY", "\"passenger\"")
     }
@@ -37,7 +37,7 @@ android {
             initWith(getByName("release"))
             applicationIdSuffix = ".beta"
             versionNameSuffix = "-beta"
-            manifestPlaceholders["appLabel"] = "星域臻旅 Beta"
+            manifestPlaceholders["appLabel"] = "途脉 Beta"
             signingConfig = signingConfigs.getByName("beta")
             isMinifyEnabled = false
             matchingFallbacks += "release"

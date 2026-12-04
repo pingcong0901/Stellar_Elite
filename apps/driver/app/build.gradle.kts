@@ -48,13 +48,14 @@ compose.desktop {
         // .msi 只能在 Windows 上打、.dmg 只能在 macOS 上打（由 GitHub Actions 完成）；.deb 仅供 Linux 上自测
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
-            packageName = "StellarEliteDriver"
+            packageName = "TransitPulseDriver"
             packageVersion = "1.0.${rootProject.extra["stellarBuild"]}"
-            description = "星域臻旅司机端"
-            vendor = "Stellar Elite"
+            // 安装包元数据只能用 ASCII：MSI 默认代码页 1252，含中文会导致 WiX light.exe 报错 LGHT0311
+            description = "Transit Pulse Driver"
+            vendor = "Transit Pulse"
             modules("java.net.http", "java.sql", "jdk.unsupported")
             windows {
-                menuGroup = "Stellar Elite"
+                menuGroup = "Transit Pulse"
                 shortcut = true
                 dirChooser = true
                 // 固定的升级码，保证新版本安装时覆盖旧版本（不可更改）
@@ -62,7 +63,7 @@ compose.desktop {
             }
             macOS {
                 bundleID = "com.stellarelite.driver.desktop"
-                dockName = "星域臻旅司机"
+                dockName = "途脉司机"
             }
         }
     }

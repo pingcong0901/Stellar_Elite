@@ -1,5 +1,5 @@
 [Unit]
-Description=每分钟检查一次星域臻旅下载站更新
+Description=每分钟检查一次途脉下载站更新
 
 [Timer]
 OnBootSec=1min

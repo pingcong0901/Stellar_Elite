@@ -124,7 +124,7 @@ fun stringsFor(lang: AppLanguage): Strings = if (lang == AppLanguage.ZH) ZhStrin
 
 object ZhStrings : Strings {
     override val language = AppLanguage.ZH
-    override val appName = "星域臻旅"
+    override val appName = "途脉"
     override val signOut = "退出"
     override val settings = "设置"
     override val close = "关闭"
@@ -169,16 +169,16 @@ object ZhStrings : Strings {
         OrderStatus.CANCELLED -> "已取消"
     }
     override fun vehicleClass(c: VehicleClass) = when (c) {
-        VehicleClass.COMFORT -> "臻享舒适"
-        VehicleClass.PREMIUM -> "臻选商务"
-        VehicleClass.LUXURY -> "臻耀豪华"
-        VehicleClass.BUSINESS_VAN -> "臻礼商务MPV"
+        VehicleClass.COMFORT -> "舒适型"
+        VehicleClass.PREMIUM -> "商务型"
+        VehicleClass.LUXURY -> "豪华型"
+        VehicleClass.BUSINESS_VAN -> "商务 MPV"
     }
     override fun pickupLine(address: String) = "起：$address"
     override fun dropoffLine(address: String) = "终：$address"
     override fun distance(km: Double) = "约 ${(km * 10).toLong() / 10.0} 公里"
 
-    override val passengerTagline = "臻享每一程"
+    override val passengerTagline = "每一程，从容抵达"
     override fun greeting(name: String?) = "您好，${name ?: "尊贵的客人"}"
     override fun passengerHint(s: OrderStatus) = when (s) {
         OrderStatus.PENDING -> "正在为您匹配专属司机…"
@@ -198,8 +198,8 @@ object ZhStrings : Strings {
     override val callNow = "立即用车"
     override val history = "历史行程"
 
-    override val driverTitle = "星域臻旅 · 司机"
-    override val driverTagline = "专业 · 守时 · 臻心服务"
+    override val driverTitle = "途脉 · 司机"
+    override val driverTagline = "专业 · 守时 · 用心服务"
     override val driverDefaultName = "司机"
     override val onDuty = "接单中"
     override val offDuty = "已下线"
@@ -232,7 +232,7 @@ object ZhStrings : Strings {
     override fun passengerCancelled(orderNo: String) = "乘客已取消订单 $orderNo"
     override fun operatingCity(name: String?) = "运营城市：${name ?: "未分配"}"
 
-    override val adminTitle = "星域臻旅 · 运营后台"
+    override val adminTitle = "途脉 · 运营后台"
     override val adminTagline = "仅限平台管理员登录"
     override val adminDefaultName = "管理员"
     override val tabOrders = "订单监控"
@@ -267,7 +267,7 @@ object ZhStrings : Strings {
 
 object EnStrings : Strings {
     override val language = AppLanguage.EN
-    override val appName = "Stellar Elite"
+    override val appName = "Transit Pulse"
     override val signOut = "Sign out"
     override val settings = "Settings"
     override val close = "Close"
@@ -312,16 +312,16 @@ object EnStrings : Strings {
         OrderStatus.CANCELLED -> "Cancelled"
     }
     override fun vehicleClass(c: VehicleClass) = when (c) {
-        VehicleClass.COMFORT -> "Elite Comfort"
-        VehicleClass.PREMIUM -> "Elite Business"
-        VehicleClass.LUXURY -> "Elite Luxury"
-        VehicleClass.BUSINESS_VAN -> "Elite MPV"
+        VehicleClass.COMFORT -> "Comfort"
+        VehicleClass.PREMIUM -> "Business"
+        VehicleClass.LUXURY -> "Luxury"
+        VehicleClass.BUSINESS_VAN -> "Business MPV"
     }
     override fun pickupLine(address: String) = "From: $address"
     override fun dropoffLine(address: String) = "To: $address"
     override fun distance(km: Double) = "About ${(km * 10).toLong() / 10.0} km"
 
-    override val passengerTagline = "Elite rides, every journey"
+    override val passengerTagline = "Every journey, effortlessly"
     override fun greeting(name: String?) = "Hello, ${name ?: "valued guest"}"
     override fun passengerHint(s: OrderStatus) = when (s) {
         OrderStatus.PENDING -> "Finding your chauffeur…"
@@ -341,7 +341,7 @@ object EnStrings : Strings {
     override val callNow = "Book now"
     override val history = "Past trips"
 
-    override val driverTitle = "Stellar Elite Driver"
+    override val driverTitle = "Transit Pulse Driver"
     override val driverTagline = "Professional · Punctual · Personal"
     override val driverDefaultName = "Driver"
     override val onDuty = "On duty"
@@ -375,7 +375,7 @@ object EnStrings : Strings {
     override fun passengerCancelled(orderNo: String) = "The passenger cancelled ride $orderNo"
     override fun operatingCity(name: String?) = "City: ${name ?: "not assigned"}"
 
-    override val adminTitle = "Stellar Elite Console"
+    override val adminTitle = "Transit Pulse Console"
     override val adminTagline = "Platform administrators only"
     override val adminDefaultName = "Admin"
     override val tabOrders = "Rides"

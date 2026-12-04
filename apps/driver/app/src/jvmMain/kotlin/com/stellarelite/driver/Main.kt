@@ -12,7 +12,7 @@ fun main() {
     initStellarKoin()
     val buildInfo = installedDesktopBuildInfo("driver")
     application {
-        Window(onCloseRequest = ::exitApplication, title = "星域臻旅 · 司机", state = rememberWindowState(width = 420.dp, height = 860.dp)) {
+        Window(onCloseRequest = ::exitApplication, title = "途脉 · 司机", state = rememberWindowState(width = 420.dp, height = 860.dp)) {
             DriverApp(buildInfo)
         }
     }
