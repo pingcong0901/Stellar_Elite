@@ -6,12 +6,12 @@ import java.io.File
 
 @Composable
 actual fun rememberFileExporter(): FileExporter = remember {
-    FileExporter { fileName, content ->
+    FileExporter { fileName, bytes, _ ->
         runCatching {
             val home = File(System.getProperty("user.home"))
             val dir = listOf(File(home, "Downloads"), File(home, "下载")).firstOrNull { it.isDirectory } ?: home
             val file = uniqueFile(dir, fileName)
-            file.writeText(content, Charsets.UTF_8)
+            file.writeBytes(bytes)
             ExportResult.Saved(file.absolutePath)
         }.getOrElse { ExportResult.Failed(it.message) }
     }

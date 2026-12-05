@@ -1,5 +1,12 @@
 package com.transitpulse.driver
 
+import kotlinx.datetime.plus
+import kotlinx.datetime.DatePeriod
+import com.transitpulse.core.model.today
+import com.transitpulse.core.model.NewExpense
+import com.transitpulse.core.model.DriverShift
+import com.transitpulse.core.model.CompanyExpense
+import com.transitpulse.core.data.OperationsRepository
 import com.transitpulse.core.data.AuthRepository
 import com.transitpulse.core.data.CompanyRepository
 import com.transitpulse.core.data.DriverRepository
@@ -46,6 +53,10 @@ data class DriverHomeState(
     val company: PublicCompany? = null,
     /** 资料已加载（区分“未加入公司”和“还在加载”）。 */
     val loaded: Boolean = false,
+    /** 今天起两周内的班次（公司未开通排班时为空）。 */
+    val shifts: List<DriverShift> = emptyList(),
+    /** 我提交的报销。 */
+    val claims: List<CompanyExpense> = emptyList(),
     val error: String? = null,
 ) {
     fun plate(vehicleId: String?): String? = vehicleId?.let { id -> vehicles.firstOrNull { it.id == id }?.plateNumber }
@@ -59,6 +70,7 @@ class DriverHomeModel(
     private val auth: AuthRepository,
     private val companies: CompanyRepository,
     private val location: LocationRepository,
+    private val operations: OperationsRepository,
     private val scope: CoroutineScope,
     private val strings: () -> Strings,
 ) {
@@ -80,11 +92,27 @@ class DriverHomeModel(
         val vehicles = fleet.vehicles(null)
         val history = all.filter { it.status.isTerminal }.sortedByDescending { it.actualEndAt ?: it.updatedAt ?: it.scheduledAt }
         val onDuty = driver?.onlineStatus?.let { it != DriverOnlineStatus.OFFLINE } ?: false
+        // 排班、报销属于套餐模块：读取失败（未开通 / 网络）不影响首页
+        val day = today()
+        val shifts = if (companyId != null) runCatching { operations.shifts(day, day.plus(DatePeriod(days = 14))) }.getOrDefault(emptyList()) else emptyList()
+        val claims = if (companyId != null) runCatching { operations.myClaims() }.getOrDefault(emptyList()) else emptyList()
         _state.update {
             it.copy(driver = driver, vehicles = vehicles, jobs = jobs, recent = recent, history = history, company = company,
-                onDuty = onDuty, sharingLocation = it.sharingLocation && onDuty, loaded = true)
+                onDuty = onDuty, sharingLocation = it.sharingLocation && onDuty, loaded = true, shifts = shifts, claims = claims)
         }
         startPolling()
+    }
+
+    /** 提交报销（公司、类型、状态由数据库决定）。 */
+    fun submitClaim(expense: NewExpense) = launchCatching {
+        operations.addExpense(expense)
+        _state.update { it.copy(claims = operations.myClaims()) }
+    }
+
+    /** 撤回还在待审核的报销。 */
+    fun withdrawClaim(id: String) = launchCatching {
+        operations.deleteExpense(id)
+        _state.update { it.copy(claims = operations.myClaims()) }
     }
 
     /** 用邀请码加入 / 更换运营公司；之后由该公司审核。 */

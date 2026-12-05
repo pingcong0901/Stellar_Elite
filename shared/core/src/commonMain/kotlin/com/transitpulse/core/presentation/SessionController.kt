@@ -147,6 +147,9 @@ fun Throwable.toUserMessage(strings: Strings = ZhStrings): String {
         "quota_drivers" in msg -> strings.workspace.quotaFull(strings.workspace.drivers, quotaNumber(msg))
         "quota_managers" in msg -> strings.workspace.quotaFull(strings.workspace.managers, quotaNumber(msg))
         "feature_maintenance" in msg -> strings.workspace.lockedFeature(com.transitpulse.core.model.Feature.MAINTENANCE)
+        "feature_driver_schedule" in msg -> strings.workspace.lockedFeature(com.transitpulse.core.model.Feature.DRIVER_SCHEDULE)
+        "feature_finance_ledger" in msg -> strings.workspace.lockedFeature(com.transitpulse.core.model.Feature.FINANCE_LEDGER)
+        "shift_overlap" in msg -> strings.workspace.shiftOverlapLocal
         msg.isBlank() -> strings.genericError
         else -> strings.serverMessage(msg.lineSequence().first().take(120))
     }

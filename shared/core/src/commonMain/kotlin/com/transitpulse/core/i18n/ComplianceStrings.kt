@@ -145,6 +145,9 @@ class ComplianceStrings private constructor(val language: AppLanguage) {
 
     // ---------- 导出 ----------
     val exportCsv = tr("导出 CSV", "Export CSV")
+    val exportExcel = tr("导出 Excel", "Export Excel")
+    val sheetBookings = tr("订单台账", "Bookings")
+    val sheetReport = tr("营运报表", "Report")
     fun exportedTo(where: String) = tr("已导出：$where", "Exported: $where")
     val exportShared = tr("已打开系统分享，请选择保存位置或发送方式。", "The share sheet is open. Choose where to save or send it.")
     val exportFailed = tr("导出失败，请重试。", "Export failed. Please try again.")

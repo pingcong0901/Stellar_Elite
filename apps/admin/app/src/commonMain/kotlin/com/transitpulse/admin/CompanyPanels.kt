@@ -44,6 +44,8 @@ import com.transitpulse.core.model.Company
 import com.transitpulse.core.model.CompanyDocument
 import com.transitpulse.core.model.CompanyDocumentKind
 import com.transitpulse.core.model.CsvExport
+import com.transitpulse.core.model.ExportTable
+import com.transitpulse.core.model.Xlsx
 import com.transitpulse.core.model.CustomerChannel
 import com.transitpulse.core.model.ReportRow
 import com.transitpulse.core.model.ServiceType
@@ -334,9 +336,9 @@ internal fun CompanyDocsDialog(company: Company, onDismiss: () -> Unit) {
 // 导出 CSV
 // ---------------------------------------------------------------------
 
-/** 导出按钮：生成 CSV 并保存，结果显示在按钮旁。 */
+/** 导出按钮：生成 Excel（.xlsx，主按钮）或 CSV 并保存到本机，结果显示在按钮旁。[fileBase] 不带扩展名。 */
 @Composable
-internal fun ExportButton(fileName: () -> String, content: () -> String?) {
+internal fun ExportButton(fileBase: () -> String, table: () -> ExportTable?) {
     val exporter = rememberFileExporter()
     val c = strings.compliance
     var message by remember { mutableStateOf<String?>(null) }
@@ -347,34 +349,40 @@ internal fun ExportButton(fileName: () -> String, content: () -> String?) {
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         return
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = {
-            val csv = content()
-            message = if (csv == null) c.exportNothing else when (val r = exporter.export(fileName(), csv)) {
+    fun save(excel: Boolean) {
+        val t = table()
+        message = if (t == null || t.rows.isEmpty()) c.exportNothing else {
+            val r = if (excel) exporter.export(fileBase() + ".xlsx", Xlsx.write(listOf(t)), Xlsx.MIME)
+            else exporter.export(fileBase() + ".csv", t.toCsv().encodeToByteArray(), "text/csv")
+            when (r) {
                 is ExportResult.Saved -> c.exportedTo(r.location)
                 ExportResult.Shared -> c.exportShared
                 is ExportResult.Failed -> c.exportFailed + (r.message?.let { " ($it)" } ?: "")
             }
-        }) { Text(c.exportCsv) }
-        message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
     }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { save(excel = true) }) { Text(c.exportExcel) }
+        TextButton(onClick = { save(excel = false) }) { Text("CSV") }
+    }
+    message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 }
 
-internal fun bookingsCsv(state: AdminState, t: Strings): String? {
+internal fun bookingsTable(state: AdminState, t: Strings): ExportTable? {
     val list = state.visibleBookings
     if (list.isEmpty()) return null
     val f = t.fleet
-    return CsvExport.bookings(
-        list, t.compliance.bookingHeader,
+    return CsvExport.bookingsTable(
+        t.compliance.sheetBookings, list, t.compliance.bookingHeader,
         driverName = { state.driverName(it) }, plate = { state.plate(it) },
         status = { t.status(it) }, service = { f.serviceType(it) }, payment = { f.payment(it) },
     )
 }
 
-internal fun reportCsv(rows: List<ReportRow>, t: Strings): String? {
+internal fun reportTable(rows: List<ReportRow>, t: Strings): ExportTable? {
     if (rows.isEmpty()) return null
     val c = t.compliance
-    return CsvExport.report(rows, c.reportHeader, dimension = { c.dimension(it) }) { r ->
+    return CsvExport.reportTable(c.sheetReport, rows, c.reportHeader, dimension = { c.dimension(it) }) { r ->
         when (r.dimension) {
             ReportRow.TOTAL -> c.dimension(ReportRow.TOTAL)
             ReportRow.SERVICE -> runCatching { t.fleet.serviceType(ServiceType.entries.first { it.name.lowercase() == r.key }) }.getOrDefault(r.label)
@@ -383,10 +391,10 @@ internal fun reportCsv(rows: List<ReportRow>, t: Strings): String? {
     }
 }
 
-/** 导出文件名：公司简称-类型-期间-日期.csv */
+/** 导出文件名（不含扩展名）：公司简称-类型-期间-日期 */
 internal fun exportName(state: AdminState, kind: String, period: Period): String =
     listOfNotNull(state.myCompany?.code ?: "ALL", kind, period.name.lowercase(), com.transitpulse.core.model.today().toString())
-        .joinToString("-") + ".csv"
+        .joinToString("-")
 
 // ---------------------------------------------------------------------
 // 员工：老板邀请 / 移除管理者

@@ -8,6 +8,7 @@ import com.transitpulse.core.data.VerificationRepository
 import com.transitpulse.core.data.SubscriptionRepository
 import com.transitpulse.core.data.MessageRepository
 import com.transitpulse.core.data.LocationRepository
+import com.transitpulse.core.data.OperationsRepository
 import com.transitpulse.core.data.DriverRepository
 import com.transitpulse.core.data.FleetRepository
 import com.transitpulse.core.data.OrderRepository
@@ -40,4 +41,5 @@ fun coreModule(config: SupabaseConfig = SupabaseConfig.Default): Module = module
     single { SubscriptionRepository(get()) }
     single { MessageRepository(get()) }
     single { LocationRepository(get()) }
+    single { OperationsRepository(get()) }
 }

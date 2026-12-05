@@ -10,12 +10,12 @@ sealed interface ExportResult {
 }
 
 /**
- * 把导出的 CSV 存到本机：
+ * 把导出的文件（Excel .xlsx 或 CSV）存到本机：
  * 桌面版存到“下载”文件夹；Android 10+ 存到“下载/TransitPulse”，更早的系统打开分享；
  * iOS / iPadOS 存到 App 的文稿目录，可在“文件”App → 我的 iPad → 途脉后台 中找到。
  */
 fun interface FileExporter {
-    fun export(fileName: String, content: String): ExportResult
+    fun export(fileName: String, bytes: ByteArray, mime: String): ExportResult
 }
 
 @Composable

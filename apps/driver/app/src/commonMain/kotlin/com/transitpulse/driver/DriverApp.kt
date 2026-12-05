@@ -1,5 +1,10 @@
 package com.transitpulse.driver
 
+import com.transitpulse.designsystem.ExpenseForm
+import com.transitpulse.core.model.today
+import com.transitpulse.core.model.ExpenseStatus
+import com.transitpulse.core.model.ExpenseCategory
+import com.transitpulse.core.data.OperationsRepository
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -119,11 +124,12 @@ private fun DriverHome(profile: Profile, session: SessionController) {
     val authRepo: AuthRepository = koinInject()
     val companyRepo: CompanyRepository = koinInject()
     val locationRepo: LocationRepository = koinInject()
+    val operationsRepo: OperationsRepository = koinInject()
     val scope = rememberCoroutineScope()
     val t = strings
     val w = t.workspace
     val currentStrings by rememberUpdatedState(t)
-    val model = remember { DriverHomeModel(driversRepo, ordersRepo, fleetRepo, authRepo, companyRepo, locationRepo, scope) { currentStrings } }
+    val model = remember { DriverHomeModel(driversRepo, ordersRepo, fleetRepo, authRepo, companyRepo, locationRepo, operationsRepo, scope) { currentStrings } }
     val state by model.state.collectAsState()
     LaunchedEffect(Unit) { model.refresh() }
 
@@ -150,7 +156,7 @@ private fun DriverHome(profile: Profile, session: SessionController) {
             DriverTab.HOME -> DriverHomeTab(profile, state, model, locationDenied) { tab = DriverTab.ORDERS }
             DriverTab.MESSAGES -> MessagesScreen(onChanged = { messagesKey++ })
             DriverTab.ORDERS -> DriverOrdersTab(state, model)
-            DriverTab.FINANCE -> DriverFinanceTab(state)
+            DriverTab.FINANCE -> DriverFinanceTab(state, model)
             DriverTab.ME -> DriverMeTab(profile, session, state, model)
         }
     }
@@ -190,6 +196,22 @@ private fun DriverHomeTab(profile: Profile, state: DriverHomeState, model: Drive
         } else if (company != null) {
             if (!company.serviceActive) item { Text(t.companyPaused, color = MaterialTheme.colorScheme.error) }
             if (driver != null && !approved) item { Text(t.awaitingVerification, color = MaterialTheme.colorScheme.secondary) }
+        }
+        if (company != null && state.shifts.isNotEmpty()) {
+            item { Text(w.mySchedule, style = MaterialTheme.typography.titleMedium) }
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        state.shifts.take(7).forEach { s ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(w.weekday(s.date) + " " + s.date.toString().substring(5) + if (s.date == today()) " · " + w.today else "",
+                                    fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                                Text(listOfNotNull(s.timeText(), state.plate(s.vehicleId)).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            }
         }
         if (approved) {
             item {
@@ -270,13 +292,18 @@ private fun FinancePeriod.start(): Instant {
 }
 
 @Composable
-private fun DriverFinanceTab(state: DriverHomeState) {
+private fun DriverFinanceTab(state: DriverHomeState, model: DriverHomeModel) {
     val t = strings
     val w = t.workspace
     var period by remember { mutableStateOf(FinancePeriod.MONTH) }
     val from = period.start()
     val trips = state.history.filter { it.status == OrderStatus.COMPLETED && (it.actualEndAt ?: it.updatedAt ?: it.scheduledAt)?.let { d -> d >= from } == true }
     val byCurrency = trips.groupBy { it.currency }
+    var claiming by remember { mutableStateOf(false) }
+    if (claiming) ExpenseForm(
+        categories = ExpenseCategory.claimable, vehicles = null, drivers = null, onDismiss = { claiming = false },
+        title = w.newClaim, hint = w.claimHint,
+    ) { e -> claiming = false; model.submitClaim(e) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { PageHeader(w.financeTitle) }
         item {
@@ -298,6 +325,28 @@ private fun DriverFinanceTab(state: DriverHomeState) {
             StatTile(w.tripExpenses, byCurrency.entries.joinToString("　") { (c, l) -> formatMoney(l.sumOf { it.expenses }, c) }.ifBlank { "—" }, Modifier.fillMaxWidth())
         }
         item { Text(w.financeHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (state.company != null) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(w.myClaims, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { claiming = true }) { Text("+ " + w.newClaim) }
+                }
+            }
+            item { ErrorText(state.error) }
+            items(state.claims.take(20), key = { "c-" + it.id }) { c ->
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(w.categoryName(c.category) + " · " + formatMoney(c.amount, c.currency), fontWeight = FontWeight.SemiBold)
+                            Text(listOfNotNull(c.date.toString(), w.expenseStatus(c.status), c.reviewNote).joinToString(" · "),
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            c.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2) }
+                        }
+                        if (c.status == ExpenseStatus.PENDING && c.id != null) TextButton(onClick = { model.withdrawClaim(c.id!!) }) { Text(w.withdraw) }
+                    }
+                }
+            }
+        }
         item { Text(w.tripDetails, style = MaterialTheme.typography.titleMedium) }
         if (trips.isEmpty()) item { Text(w.noTrips, style = MaterialTheme.typography.bodySmall) }
         items(trips, key = { "f-" + it.id }) { o ->

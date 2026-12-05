@@ -105,7 +105,7 @@ import kotlin.time.Clock
 private enum class WsTab { HOME, MESSAGES, ORDERS, LOCATION, ME }
 
 /** 首页或“我”打开的二级页面。 */
-private enum class SubPage { DRIVERS, VEHICLES, REPORTS, FARES, AUDIT, COMPANY, SUBSCRIPTION }
+private enum class SubPage { DRIVERS, VEHICLES, REPORTS, FARES, AUDIT, COMPANY, SUBSCRIPTION, SCHEDULE, EXPENSES }
 
 @Composable
 internal fun CompanyWorkspace(profile: Profile, session: SessionController, state: AdminState, model: AdminModel) {
@@ -153,7 +153,7 @@ private fun SubPageScreen(page: SubPage, profile: Profile, company: Company, sta
     }
     LaunchedEffect(page) {
         when (page) {
-            SubPage.DRIVERS, SubPage.VEHICLES -> model.loadFleet()
+            SubPage.DRIVERS, SubPage.VEHICLES, SubPage.SCHEDULE, SubPage.EXPENSES -> model.loadFleet()
             SubPage.REPORTS -> model.loadReport()
             SubPage.FARES -> model.loadFares()
             else -> {}
@@ -167,6 +167,8 @@ private fun SubPageScreen(page: SubPage, profile: Profile, company: Company, sta
         SubPage.AUDIT -> t.compliance.tabAudit
         SubPage.COMPANY -> t.workspace.companyCenter
         SubPage.SUBSCRIPTION -> t.workspace.subscription
+        SubPage.SCHEDULE -> t.workspace.schedule
+        SubPage.EXPENSES -> t.workspace.expenses
     }
     Column(Modifier.fillMaxSize()) {
         PageHeader(title, onBack)
@@ -181,6 +183,8 @@ private fun SubPageScreen(page: SubPage, profile: Profile, company: Company, sta
                 SubPage.AUDIT -> AuditList(company.id)
                 SubPage.COMPANY -> Column(Modifier.verticalScroll(rememberScrollState())) { CompanyPanel(company, model, profile.isCompanyOwner) }
                 SubPage.SUBSCRIPTION -> {}
+                SubPage.SCHEDULE -> SchedulePanel(state)
+                SubPage.EXPENSES -> ExpensesPanel(state)
             }
         }
     }
@@ -262,6 +266,8 @@ private fun HomeTab(
                 f.tabDrivers to { open(SubPage.DRIVERS) },
                 f.tabVehicles to { open(SubPage.VEHICLES) },
                 f.tabReports to { open(SubPage.REPORTS) },
+                w.schedule to { open(SubPage.SCHEDULE) },
+                w.expenses to { open(SubPage.EXPENSES) },
                 t.tabFares to { open(SubPage.FARES) },
                 t.compliance.tabAudit to { open(SubPage.AUDIT) },
                 if (profile.isCompanyOwner) w.subscription to { open(SubPage.SUBSCRIPTION) } else null,
@@ -452,6 +458,8 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
             HorizontalDivider(); MenuRow(f.tabVehicles) { open(SubPage.VEHICLES) }
             HorizontalDivider(); MenuRow(f.tabReports) { open(SubPage.REPORTS) }
             HorizontalDivider(); MenuRow(t.tabFares) { open(SubPage.FARES) }
+            HorizontalDivider(); MenuRow(w.schedule) { open(SubPage.SCHEDULE) }
+            HorizontalDivider(); MenuRow(w.expenses) { open(SubPage.EXPENSES) }
         }
         val entries = VerificationEntry.forProfile(profile)
         if (entries.isNotEmpty()) MenuGroup(t.verification.sectionTitle) {

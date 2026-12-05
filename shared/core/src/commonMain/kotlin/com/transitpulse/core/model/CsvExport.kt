@@ -20,9 +20,32 @@ object CsvExport {
         rows.forEach { row -> append(row.joinToString(",") { escape(it) }).append("\r\n") }
     }
 
-    private fun num(v: Double?): String? = v?.let { if (it % 1.0 == 0.0) it.toLong().toString() else ((kotlin.math.round(it * 100) / 100).toString()) }
 
     /** 订单台账。[driverName] / [plate] 由调用方按 id 查名称。 */
+    fun bookingsTable(
+        title: String,
+        orders: List<Order>,
+        header: List<String>,
+        driverName: (String?) -> String?,
+        plate: (String?) -> String?,
+        status: (OrderStatus) -> String,
+        service: (ServiceType) -> String,
+        payment: (PaymentStatus) -> String,
+    ) = ExportTable(
+        title, header,
+        orders.map { o ->
+            listOf(
+                o.orderNo, o.serviceTime?.toString(), service(o.serviceType), status(o.status),
+                o.customerName, o.customerPhone, o.pax, o.flightNo,
+                o.pickupAddress, o.dropoffAddress, driverName(o.driverId), plate(o.vehicleId),
+                o.currency.name, o.amount, payment(o.paymentStatus), o.paidAmount, o.paymentMethod,
+                o.actualStartAt?.toString(), o.actualEndAt?.toString(), o.drivenKm,
+                o.tollFee, o.fuelFee, o.parkingFee, o.otherFee, o.expenses,
+                o.internalNote, o.tripNote,
+            )
+        },
+    )
+
     fun bookings(
         orders: List<Order>,
         header: List<String>,
@@ -31,29 +54,19 @@ object CsvExport {
         status: (OrderStatus) -> String,
         service: (ServiceType) -> String,
         payment: (PaymentStatus) -> String,
-    ): String = build(
-        header,
-        orders.map { o ->
+    ): String = bookingsTable("", orders, header, driverName, plate, status, service, payment).toCsv()
+
+    /** 营运报表（所有维度）。 */
+    fun reportTable(title: String, rows: List<ReportRow>, header: List<String>, dimension: (String) -> String, label: (ReportRow) -> String) = ExportTable(
+        title, header,
+        rows.map { r ->
             listOf(
-                o.orderNo, o.serviceTime?.toString(), service(o.serviceType), status(o.status),
-                o.customerName, o.customerPhone, o.pax?.toString(), o.flightNo,
-                o.pickupAddress, o.dropoffAddress, driverName(o.driverId), plate(o.vehicleId),
-                o.currency.name, num(o.amount), payment(o.paymentStatus), num(o.paidAmount), o.paymentMethod,
-                o.actualStartAt?.toString(), o.actualEndAt?.toString(), o.drivenKm?.toString(),
-                num(o.tollFee), num(o.fuelFee), num(o.parkingFee), num(o.otherFee), num(o.expenses),
-                o.internalNote, o.tripNote,
+                dimension(r.dimension), label(r), r.currency, r.bookings, r.completed, r.cancelled,
+                r.revenue, r.collected, r.outstanding, r.expenses, r.distanceKm,
             )
         },
     )
 
-    /** 营运报表（所有维度）。 */
-    fun report(rows: List<ReportRow>, header: List<String>, dimension: (String) -> String, label: (ReportRow) -> String): String = build(
-        header,
-        rows.map { r ->
-            listOf(
-                dimension(r.dimension), label(r), r.currency, r.bookings.toString(), r.completed.toString(), r.cancelled.toString(),
-                num(r.revenue), num(r.collected), num(r.outstanding), num(r.expenses), r.distanceKm.toString(),
-            )
-        },
-    )
+    fun report(rows: List<ReportRow>, header: List<String>, dimension: (String) -> String, label: (ReportRow) -> String): String =
+        reportTable("", rows, header, dimension, label).toCsv()
 }

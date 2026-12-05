@@ -1,5 +1,8 @@
 package com.transitpulse.core.i18n
 
+import com.transitpulse.core.model.Currency
+import com.transitpulse.core.model.ExpenseStatus
+import com.transitpulse.core.model.ExpenseCategory
 import com.transitpulse.core.model.AppLanguage
 import com.transitpulse.core.model.AppNotification
 import com.transitpulse.core.model.ExpiryAlert
@@ -87,9 +90,111 @@ class WorkspaceStrings private constructor(val language: AppLanguage) {
                 listOfNotNull(n.param("tier")?.let { t -> Tier.entries.firstOrNull { it.dbValue == t }?.let(::tierName) },
                     n.param("ends_at")?.take(10)?.let { tr("有效期至 $it", "valid until $it") }).joinToString(" · ")
             "subscription_rejected" -> tr("套餐申请被退回", "Plan request returned") to (note ?: "")
+            "shift_assigned", "shift_changed", "shift_cancelled" -> when (n.kind) {
+                "shift_assigned" -> tr("新班次", "New shift")
+                "shift_changed" -> tr("班次已调整", "Shift changed")
+                else -> tr("班次已取消", "Shift cancelled")
+            } to listOfNotNull(n.param("date"), listOfNotNull(n.param("start"), n.param("end")).joinToString("–"), n.param("plate"))
+                .filter { it.isNotBlank() }.joinToString(" · ")
+            "expense_submitted" -> tr("新的报销申请", "New expense claim") to
+                listOfNotNull(n.param("driver"), money(n), n.param("category")?.let { c -> ExpenseCategory.fromDb(c)?.let(::categoryName) })
+                    .joinToString(" · ")
+            "expense_reviewed" -> when (n.param("status")) {
+                "approved" -> tr("报销已批准", "Claim approved")
+                "paid" -> tr("报销已付款", "Claim paid")
+                else -> tr("报销被驳回", "Claim rejected")
+            } to listOfNotNull(money(n), note).joinToString(" · ")
             else -> n.kind to ""
         }
     }
+
+    private fun money(n: AppNotification): String? =
+        n.param("amount")?.let { a -> (n.param("currency")?.let { Currency.entries.firstOrNull { c -> c.name == it }?.symbol } ?: "") + a }
+
+    // ---------- 司机排班 ----------
+    val schedule = tr("司机排班", "Driver shifts")
+    val mySchedule = tr("我的排班", "My shifts")
+    val addShift = tr("添加班次", "Add shift")
+    val editShift = tr("修改班次", "Edit shift")
+    val shiftDate = tr("日期", "Date")
+    val shiftStart = tr("开始（如 08:00）", "Start (e.g. 08:00)")
+    val shiftEnd = tr("结束（如 17:00，早于开始=跨夜）", "End (e.g. 17:00; earlier = overnight)")
+    val shiftVehicle = tr("车辆（可不选）", "Vehicle (optional)")
+    val noVehicle = tr("不指定车辆", "No vehicle")
+    val shiftNote = tr("备注", "Note")
+    val previousWeek = tr("上一周", "Previous week")
+    val nextWeek = tr("下一周", "Next week")
+    val thisWeek = tr("本周", "This week")
+    val copyToNextWeek = tr("复制本周到下一周", "Copy this week to next")
+    fun copiedShifts(n: Int) = tr("已复制 $n 个班次（时间冲突的已跳过）", "Copied $n shifts (overlaps skipped)")
+    val noShifts = tr("这一天没有班次", "No shifts")
+    val noUpcomingShifts = tr("近期没有排班", "No upcoming shifts")
+    val invalidTime = tr("时间格式不正确，请填写如 08:00", "Invalid time, use e.g. 08:00")
+    val shiftOverlapLocal = tr("该司机这段时间已有班次", "This driver already has a shift at that time")
+    val pickDriver = tr("选择司机", "Choose driver")
+    fun hours(minutes: Int) = tr("${minutes / 60} 小时" + (if (minutes % 60 > 0) " ${minutes % 60} 分" else ""),
+        "${minutes / 60}h" + (if (minutes % 60 > 0) " ${minutes % 60}m" else ""))
+    fun weekday(d: kotlinx.datetime.LocalDate) = if (language == AppLanguage.ZH)
+        listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")[d.dayOfWeek.ordinal]
+    else listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")[d.dayOfWeek.ordinal]
+    val today = tr("今天", "Today")
+    val onDutyNow = tr("上班中", "On duty")
+    val offDutyNow = tr("未上班", "Off duty")
+
+    // ---------- 费用报销及成本 ----------
+    val expenses = tr("费用与报销", "Expenses & claims")
+    val myClaims = tr("我的报销", "My claims")
+    val newClaim = tr("申请报销", "New claim")
+    val addExpense = tr("记录费用", "Add expense")
+    val pendingClaims = tr("待审核报销", "Claims to review")
+    val noPendingClaims = tr("没有待审核的报销", "No claims to review")
+    val expenseList = tr("费用明细", "Expense entries")
+    val costSummary = tr("成本汇总", "Cost summary")
+    val tripCosts = tr("行程费用（订单里填写的过路 / 油 / 停车）", "Trip costs (toll / fuel / parking on bookings)")
+    val totalCost = tr("总成本", "Total cost")
+    val revenue = tr("营收", "Revenue")
+    val grossProfit = tr("毛利（营收 − 成本）", "Gross profit (revenue − cost)")
+    val amount = tr("金额", "Amount")
+    val category = tr("类别", "Category")
+    val expenseDate = tr("日期", "Date")
+    val description = tr("说明", "Description")
+    val relatedDriver = tr("相关司机（可不选）", "Driver (optional)")
+    val approve = tr("批准", "Approve")
+    val reject = tr("驳回", "Reject")
+    val markPaid = tr("标记已付款", "Mark paid")
+    val withdraw = tr("撤回", "Withdraw")
+    val delete = tr("删除", "Delete")
+    val noExpenses = tr("这段时间没有费用记录", "No expenses in this period")
+    val claimHint = tr("填写金额与类别后提交，公司后台审核通过后会通知你。", "Submit the amount and category. You'll be notified once the company reviews it.")
+    val invalidAmount = tr("请填写大于 0 的金额", "Enter an amount above 0")
+    fun categoryName(c: ExpenseCategory) = when (c) {
+        ExpenseCategory.FUEL -> tr("油费", "Fuel")
+        ExpenseCategory.TOLL -> tr("过路费", "Toll")
+        ExpenseCategory.PARKING -> tr("停车费", "Parking")
+        ExpenseCategory.MAINTENANCE -> tr("维修保养", "Maintenance")
+        ExpenseCategory.INSURANCE -> tr("保险", "Insurance")
+        ExpenseCategory.ROAD_TAX -> tr("路税", "Road tax")
+        ExpenseCategory.SALARY -> tr("工资", "Salary")
+        ExpenseCategory.RENTAL -> tr("租金 / 车贷", "Rental / loan")
+        ExpenseCategory.OFFICE -> tr("办公", "Office")
+        ExpenseCategory.MEAL -> tr("餐费", "Meals")
+        ExpenseCategory.OTHER -> tr("其他", "Other")
+    }
+    fun expenseStatus(s: ExpenseStatus) = when (s) {
+        ExpenseStatus.PENDING -> tr("待审核", "Pending")
+        ExpenseStatus.APPROVED -> tr("已批准", "Approved")
+        ExpenseStatus.REJECTED -> tr("已驳回", "Rejected")
+        ExpenseStatus.PAID -> tr("已付款", "Paid")
+    }
+    val claimTag = tr("报销", "Claim")
+    val expenseHeader get() = if (language == AppLanguage.ZH)
+        listOf("日期", "类别", "类型", "金额", "币种", "状态", "车辆", "司机", "说明", "审核备注")
+    else listOf("Date", "Category", "Type", "Amount", "Currency", "Status", "Vehicle", "Driver", "Description", "Review note")
+    val scheduleHeader get() = if (language == AppLanguage.ZH)
+        listOf("日期", "星期", "司机", "开始", "结束", "时长(小时)", "车辆", "备注")
+    else listOf("Date", "Day", "Driver", "Start", "End", "Hours", "Vehicle", "Note")
+    val sheetExpenses = tr("费用明细", "Expenses")
+    val sheetSchedule = tr("排班表", "Shifts")
 
     // ---------- 套餐 ----------
     val subscription = tr("订阅与套餐", "Subscription & plan")

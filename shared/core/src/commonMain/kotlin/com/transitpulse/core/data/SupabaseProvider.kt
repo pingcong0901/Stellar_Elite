@@ -43,6 +43,8 @@ internal object Db {
     const val COMPANIES = "companies"
     const val FARE_RULES = "fare_rules"
     const val VEHICLE_MAINTENANCE = "vehicle_maintenance"
+    const val DRIVER_SHIFTS = "driver_shifts"
+    const val COMPANY_EXPENSES = "company_expenses"
     const val LEGAL_DOCUMENTS = "legal_documents"
     const val COMPANY_DOCUMENTS = "company_documents"
 
