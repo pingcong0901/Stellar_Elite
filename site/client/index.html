@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>途脉 · 客户端下载</title>
+<meta name="description" content="途脉 Transit Pulse 高端专车出行 App 下载：iPhone、Android、Windows、Mac">
+<meta name="theme-color" content="#020F38">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <img src="/assets/icon-128.png" alt="" width="34" height="34">
+      <span>途脉 <small>Transit Pulse</small></span>
+    </div>
+    <div class="lang" role="group" aria-label="Language"></div>
+  </header>
+
+  <section class="hero">
+    <img class="logo" src="/assets/logo.png" alt="途脉 Transit Pulse" width="220" height="220">
+    <span class="tag" data-i18n="tag"></span>
+    <h1 data-i18n="heroTitle"></h1>
+    <p data-i18n="heroSub"></p>
+  </section>
+
+  <!-- 四个平台的下载按钮由 /assets/site.js 生成，当前设备的平台排第一 -->
+  <section class="card">
+    <div id="platforms"></div>
+    <div class="qr">
+      <img src="qr.svg" alt="QR">
+      <span data-i18n="qr"></span>
+    </div>
+  </section>
+
+  <section class="steps" id="install"></section>
+
+  <footer>© <span id="year"></span> Transit Pulse 途脉</footer>
+</div>
+
+<script>
+window.SE_PAGE = {
+  "app": "passenger",
+  "i18n": {
+    "zh": {
+      "title": "途脉 · 客户端下载",
+      "tag": "客户端",
+      "heroTitle": "每一程，<em>从容抵达</em>",
+      "heroSub": "高端专车 · 机场接送 · 商务用车"
+    },
+    "en": {
+      "title": "Transit Pulse · Download",
+      "tag": "Passenger App",
+      "heroTitle": "Every journey, <em>effortlessly</em>",
+      "heroSub": "Premium rides · Airport transfers · Business travel"
+    }
+  }
+};
+</script>
+<script src="/assets/site.js"></script>
+</body>
+</html>

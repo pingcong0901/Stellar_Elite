@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>途脉 · 邮箱确认</title>
+<meta name="theme-color" content="#020F38">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/" style="text-decoration:none">
+      <img src="/assets/icon-128.png" alt="" width="34" height="34">
+      <span>途脉 <small>Transit Pulse</small></span>
+    </a>
+    <div class="lang" role="group" aria-label="Language"></div>
+  </header>
+  <section class="card" id="content" aria-live="polite"></section>
+  <footer>© <span id="year"></span> Transit Pulse 途脉</footer>
+</div>
+<script>
+window.SE_AUTH_PAGE = {
+  kind: 'confirm',
+  i18n: {
+    zh: {
+      title: '途脉 · 邮箱确认', checking: '正在确认…',
+      doneTitle: '邮箱已确认', doneSub: '注册完成！请回到途脉 App，用邮箱和密码登录。此页面可以关闭。',
+      errTitle: '确认失败', errExpired: '确认链接已过期或已被使用。如果仍无法登录，请在 App 里重新注册或联系客服。',
+      errInvalid: '确认链接无效。请从注册确认邮件里的链接打开本页。'
+    },
+    en: {
+      title: 'Transit Pulse · Email confirmed', checking: 'Confirming…',
+      doneTitle: 'Email confirmed', doneSub: 'You’re all set! Go back to the Transit Pulse app and sign in with your email and password. You can close this page.',
+      errTitle: 'Confirmation failed', errExpired: 'This confirmation link has expired or was already used. If you still can’t sign in, sign up again in the app or contact support.',
+      errInvalid: 'This confirmation link is invalid. Open this page from the link in your confirmation email.'
+    },
+    ms: {
+      title: 'Transit Pulse · E-mel disahkan', checking: 'Mengesahkan…',
+      doneTitle: 'E-mel disahkan', doneSub: 'Pendaftaran selesai! Kembali ke aplikasi Transit Pulse dan log masuk dengan e-mel dan kata laluan anda. Anda boleh menutup halaman ini.',
+      errTitle: 'Pengesahan gagal', errExpired: 'Pautan pengesahan telah tamat tempoh atau sudah digunakan. Jika masih tidak boleh log masuk, daftar semula dalam aplikasi atau hubungi sokongan.',
+      errInvalid: 'Pautan pengesahan tidak sah. Buka halaman ini daripada pautan dalam e-mel pengesahan anda.'
+    }
+  }
+};
+</script>
+<script src="/assets/auth-page.js"></script>
+</body>
+</html>
