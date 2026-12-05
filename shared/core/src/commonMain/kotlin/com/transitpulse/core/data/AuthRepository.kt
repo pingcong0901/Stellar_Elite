@@ -87,6 +87,28 @@ class AuthRepository(private val supabase: SupabaseClient) {
         }
     }
 
+    /**
+     * 管理者注册：凭企业老板生成的邀请码加入该公司的后台（一次性、7 天有效）。
+     * 邀请码无效或过期时数据库会拒绝注册。
+     */
+    suspend fun signUpManager(
+        email: String, password: String, fullName: String, phoneE164: String, inviteCode: String,
+        legalAccepted: Boolean = false,
+    ) {
+        require(inviteCode.isNotBlank()) { "请填写邀请码" }
+        supabase.auth.signUpWith(Email) {
+            this.email = email
+            this.password = password
+            data = buildJsonObject {
+                put("full_name", fullName)
+                put("phone", phoneE164)
+                put("role", "manager")
+                put("invite_code", inviteCode.trim().uppercase())
+                if (legalAccepted) put("legal_accepted", true)
+            }
+        }
+    }
+
     /** 保存语言 / 显示币种偏好（RLS 只允许改自己的资料）。 */
     suspend fun updatePreferences(language: AppLanguage? = null, currency: Currency? = null) {
         val uid = currentUserId ?: return

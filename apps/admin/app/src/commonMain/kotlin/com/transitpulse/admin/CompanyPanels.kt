@@ -51,6 +51,13 @@ import com.transitpulse.designsystem.FormField
 import com.transitpulse.designsystem.PrimaryButton
 import com.transitpulse.designsystem.StatusChip
 import com.transitpulse.designsystem.strings
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import com.transitpulse.core.data.StaffRepository
+import com.transitpulse.core.model.CompanyRole
+import com.transitpulse.core.model.ManagerInvite
+import com.transitpulse.core.model.StaffMember
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -65,7 +72,7 @@ private fun Strings.planName(plan: SubscriptionPlan) = when (plan) {
 // ---------------------------------------------------------------------
 
 @Composable
-internal fun CompanyPanel(company: Company, model: AdminModel) {
+internal fun CompanyPanel(company: Company, model: AdminModel, isOwner: Boolean) {
     val repo: ComplianceRepository = koinInject()
     val scope = rememberCoroutineScope()
     val t = strings
@@ -99,6 +106,11 @@ internal fun CompanyPanel(company: Company, model: AdminModel) {
                     Text(c.subscriptionLine(t.planName(company.plan), company.endDate()), style = MaterialTheme.typography.bodyMedium)
                     if (company.cancelAtPeriodEnd) {
                         Text(c.cancelledLine(company.endDate()), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    // 取消 / 恢复订阅只有老板能操作（数据库同样限制）
+                    if (!isOwner) {
+                        Text(c.ownerOnlySubscription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else if (company.cancelAtPeriodEnd) {
                         OutlinedButton(onClick = { act { repo.setSubscriptionCancellation(false); model.loadCompanies() } }, enabled = !busy) { Text(c.resumeSubscription) }
                     } else {
                         TextButton(onClick = { confirmCancel = true }, enabled = !busy) { Text(c.cancelSubscription, color = MaterialTheme.colorScheme.error) }
@@ -107,6 +119,9 @@ internal fun CompanyPanel(company: Company, model: AdminModel) {
                 }
             }
         }
+
+        // 员工（仅老板）
+        if (isOwner) item { StaffCard() }
 
         // 联系方式
         item {
@@ -360,3 +375,92 @@ internal fun reportCsv(rows: List<ReportRow>, t: Strings): String? {
 internal fun exportName(state: AdminState, kind: String, period: Period): String =
     listOfNotNull(state.myCompany?.code ?: "ALL", kind, period.name.lowercase(), com.transitpulse.core.model.today().toString())
         .joinToString("-") + ".csv"
+
+// ---------------------------------------------------------------------
+// 员工：老板邀请 / 移除管理者
+// ---------------------------------------------------------------------
+
+@Composable
+private fun StaffCard() {
+    val repo: StaffRepository = koinInject()
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val t = strings
+    val c = t.compliance
+    var staff by remember { mutableStateOf<List<StaffMember>>(emptyList()) }
+    var invites by remember { mutableStateOf<List<ManagerInvite>>(emptyList()) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var copiedCode by remember { mutableStateOf<String?>(null) }
+    var removing by remember { mutableStateOf<StaffMember?>(null) }
+
+    suspend fun reload() {
+        staff = repo.staff()
+        invites = repo.invites()
+    }
+    fun act(block: suspend () -> Unit) = scope.launch {
+        busy = true; error = null
+        runCatching { block(); reload() }.onFailure { error = it.toUserMessage(t) }
+        busy = false
+    }
+    LaunchedEffect(Unit) { runCatching { reload() }.onFailure { error = it.toUserMessage(t) } }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(c.staffTitle, style = MaterialTheme.typography.titleMedium)
+            Text(c.staffHint, style = MaterialTheme.typography.bodySmall)
+            ErrorText(error)
+            staff.forEach { member ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(member.fullName ?: member.email.orEmpty(), fontWeight = FontWeight.SemiBold)
+                        Text(
+                            listOfNotNull(member.email, member.phone).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    StatusChip(c.companyRole(member.companyRole), if (member.companyRole == CompanyRole.OWNER) BrandColors.Success else BrandColors.Sky)
+                    if (member.companyRole == CompanyRole.MANAGER) {
+                        TextButton(onClick = { removing = member }, enabled = !busy) { Text(c.removeManager, color = MaterialTheme.colorScheme.error) }
+                    }
+                }
+            }
+            HorizontalDivider()
+            OutlinedButton(onClick = { act { repo.createInvite() } }, enabled = !busy) { Text(c.createInvite) }
+            if (invites.isNotEmpty()) {
+                Text(c.activeInvites, style = MaterialTheme.typography.labelMedium)
+                invites.forEach { invite ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(invite.code, style = MaterialTheme.typography.titleMedium, fontFamily = FontFamily.Monospace)
+                            Text(
+                                c.inviteExpires(invite.expiresAt?.toString()?.take(10).orEmpty()),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        TextButton(onClick = { clipboard.setText(AnnotatedString(invite.code)); copiedCode = invite.code }) {
+                            Text(if (copiedCode == invite.code) c.copied else c.copy)
+                        }
+                        TextButton(onClick = { act { repo.revokeInvite(invite.code) } }, enabled = !busy) { Text(c.revoke) }
+                    }
+                }
+            }
+        }
+    }
+
+    removing?.let { member ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text(c.removeManager) },
+            text = { Text(c.removeManagerConfirm(member.fullName ?: member.email.orEmpty())) },
+            confirmButton = {
+                TextButton(onClick = { removing = null; act { repo.removeManager(member.id) } }) {
+                    Text(c.removeManager, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(t.close) } },
+        )
+    }
+}

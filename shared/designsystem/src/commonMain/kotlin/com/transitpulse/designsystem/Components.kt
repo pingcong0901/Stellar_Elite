@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.transitpulse.core.i18n.compliance
 import com.transitpulse.core.i18n.fleet
 import com.transitpulse.core.model.AppLanguage
 import com.transitpulse.core.model.CompanyApplication
@@ -83,6 +84,8 @@ fun AuthScreen(
     onSignIn: (email: String, password: String) -> Unit,
     onSignUp: (email: String, password: String, fullName: String, phoneE164: String) -> Unit,
     onSignUpCompany: ((email: String, password: String, fullName: String, phoneE164: String, application: CompanyApplication) -> Unit)? = null,
+    /** 后台端传入：管理者凭企业老板的邀请码注册。 */
+    onSignUpManager: ((email: String, password: String, fullName: String, phoneE164: String, inviteCode: String) -> Unit)? = null,
 ) {
     val t = strings
     val f = t.fleet
@@ -101,6 +104,9 @@ fun AuthScreen(
     var localPhone by remember { mutableStateOf("") }
     var signUpMode by remember { mutableStateOf(false) }
     var agreed by remember { mutableStateOf(false) }
+    var managerMode by remember { mutableStateOf(false) }
+    var inviteCode by remember { mutableStateOf("") }
+    val manager = companyMode && managerMode && onSignUpManager != null
     val phoneE164 = PhoneNumbers.toE164(dial.dial, localPhone)
 
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -115,7 +121,20 @@ fun AuthScreen(
                 style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
-            if (signUpMode && companyMode) {
+            if (signUpMode && companyMode && onSignUpManager != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    FilterChip(selected = !managerMode, onClick = { managerMode = false }, label = { Text(t.compliance.signUpAsOwner) })
+                    FilterChip(selected = managerMode, onClick = { managerMode = true }, label = { Text(t.compliance.signUpAsManager) })
+                }
+            }
+            if (signUpMode && manager) {
+                Text(t.compliance.managerSignUpHint, style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    inviteCode, { inviteCode = it.uppercase().filter { c -> c in 'A'..'Z' || c.isDigit() }.take(12) },
+                    label = { Text(t.compliance.inviteCode) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (signUpMode && companyMode && !manager) {
                 Text(f.companySignUp, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(f.companySignUpHint, style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(companyNameZh, { companyNameZh = it }, label = { Text(t.nameZh) }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -129,7 +148,7 @@ fun AuthScreen(
                 OutlinedTextField(address, { address = it }, label = { Text(f.address) }, modifier = Modifier.fillMaxWidth())
             }
             if (signUpMode) {
-                OutlinedTextField(fullName, { fullName = it }, label = { Text(if (companyMode) f.applicantName else t.fullName) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(fullName, { fullName = it }, label = { Text(if (companyMode && !manager) f.applicantName else t.fullName) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     DialCodePicker(dial, t.language) { dial = it }
                     OutlinedTextField(
@@ -157,11 +176,13 @@ fun AuthScreen(
                 text = if (signUpMode) t.signUp else t.signIn,
                 loading = loading,
                 enabled = email.isNotBlank() && password.length >= 6 &&
-                    (!signUpMode || (agreed && fullName.isNotBlank() && phoneE164 != null && (!companyMode || application.isValid))),
+                    (!signUpMode || (agreed && fullName.isNotBlank() && phoneE164 != null &&
+                        (if (manager) inviteCode.length >= 6 else !companyMode || application.isValid))),
                 onClick = {
                     if (!signUpMode) onSignIn(email, password)
                     else if (phoneE164 != null) {
-                        if (onSignUpCompany != null) onSignUpCompany(email, password, fullName.trim(), phoneE164, application)
+                        if (manager) onSignUpManager?.invoke(email, password, fullName.trim(), phoneE164, inviteCode)
+                        else if (onSignUpCompany != null) onSignUpCompany(email, password, fullName.trim(), phoneE164, application)
                         else onSignUp(email, password, fullName.trim(), phoneE164)
                     }
                 },

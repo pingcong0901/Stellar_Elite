@@ -228,3 +228,31 @@ data class AuditEntry(
         else -> toString().take(40)
     }
 }
+
+/** 企业后台角色（profiles.company_role）。后台端：老板、管理者；司机端：司机（UserRole.DRIVER）。 */
+@Serializable
+enum class CompanyRole {
+    /** 企业老板：全部权限，含订阅与员工管理。 */
+    @SerialName("owner") OWNER,
+    /** 管理者：除订阅、员工管理外的全部后台功能。 */
+    @SerialName("manager") MANAGER,
+}
+
+/** 企业后台账号（老板查看）。 */
+@Serializable
+data class StaffMember(
+    val id: String,
+    @SerialName("full_name") val fullName: String? = null,
+    val phone: String? = null,
+    val email: String? = null,
+    @SerialName("company_role") val companyRole: CompanyRole = CompanyRole.MANAGER,
+    @SerialName("created_at") val createdAt: Instant? = null,
+)
+
+/** 管理者邀请码：一次性，7 天有效。 */
+@Serializable
+data class ManagerInvite(
+    val code: String,
+    @SerialName("created_at") val createdAt: Instant? = null,
+    @SerialName("expires_at") val expiresAt: Instant? = null,
+)

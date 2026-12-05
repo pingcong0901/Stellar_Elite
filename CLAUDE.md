@@ -8,6 +8,7 @@
 - 业务规则放 `shared/core`，通用 UI 放 `shared/designsystem`，各端界面放 `apps/*`。
 - 多公司隔离（订单、司机、价格按 `company_id`）全部靠 RLS / RPC；平台管理员 = `role = 'admin'` 且 `company_id` 为空。
 - 客户端只用 anon key；任何权限都由 RLS / RPC 保证，不要在客户端做“安全检查”来代替数据库约束。
+- 角色：后台端 = 企业老板（`company_role = 'owner'`，入驻申请人，全部权限）与管理者（`'manager'`，凭老板生成的一次性邀请码注册，除订阅、员工管理外全部功能）；司机端 = 司机。老板专属操作必须在数据库里用 `is_company_owner()` 限制。
 - 派车只能由公司在后台通过 `assign_booking()` 完成，司机端没有抢单池；平台管理员对订单只读。
 - 修改订单状态机时同时改 `OrderStatus.kt` 与迁移中的 `order_transition_allowed()`，并更新两边的测试。
 - 数据库变更一律新增迁移文件（`supabase/migrations/<时间戳>_<描述>.sql`），不要修改已发布的迁移。
@@ -37,5 +38,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/supabase_stub.sql \
   -f supabase/migrations/20261207000100_legal_documents_v1.sql \
   -f supabase/tests/compliance_test.sql \
   -f supabase/migrations/20261208000000_legal_i18n_theme.sql \
-  -f supabase/tests/legal_i18n_test.sql                 # 数据库测试（空 Postgres 16）
+  -f supabase/tests/legal_i18n_test.sql \
+  -f supabase/migrations/20261209000000_company_roles.sql \
+  -f supabase/tests/company_roles_test.sql              # 数据库测试（空 Postgres 16）
 ```

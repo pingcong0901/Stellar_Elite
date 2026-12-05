@@ -67,6 +67,11 @@ internal object Db {
     const val RPC_UPDATE_COMPANY_CONTACT = "update_company_contact"
     const val RPC_MY_COMPANY_CONTACT = "my_company_contact"
     const val RPC_AUDIT_ENTRIES = "audit_entries"
+    const val RPC_CREATE_MANAGER_INVITE = "create_manager_invite"
+    const val RPC_MANAGER_INVITES = "manager_invites"
+    const val RPC_REVOKE_MANAGER_INVITE = "revoke_manager_invite"
+    const val RPC_COMPANY_STAFF = "company_staff"
+    const val RPC_REMOVE_MANAGER = "remove_manager"
 }
 
 /**

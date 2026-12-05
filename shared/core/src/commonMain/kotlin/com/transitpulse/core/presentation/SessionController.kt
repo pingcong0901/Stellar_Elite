@@ -2,6 +2,7 @@ package com.transitpulse.core.presentation
 
 import com.transitpulse.core.data.AuthRepository
 import com.transitpulse.core.i18n.Strings
+import com.transitpulse.core.i18n.compliance
 import com.transitpulse.core.i18n.ZhStrings
 import com.transitpulse.core.i18n.stringsFor
 import com.transitpulse.core.model.AppLanguage
@@ -59,6 +60,10 @@ class SessionController(
     /** 后台端：运输公司注册 + 入驻申请。 */
     fun signUpCompany(email: String, password: String, fullName: String, phoneE164: String, application: CompanyApplication) =
         run { auth.signUpCompany(email, password, fullName, phoneE164, _state.value.language, application, legalAccepted = true) }
+
+    /** 后台端：管理者凭老板的邀请码注册。 */
+    fun signUpManager(email: String, password: String, fullName: String, phoneE164: String, inviteCode: String) =
+        run { auth.signUpManager(email, password, fullName, phoneE164, inviteCode, legalAccepted = true) }
 
     /** 切换语言：null = 跟随系统。立即生效，已登录时同步保存到资料。 */
     fun setLanguage(language: AppLanguage?) {
@@ -119,6 +124,8 @@ fun Throwable.toUserMessage(strings: Strings = ZhStrings): String {
         "Invalid login credentials" in msg -> strings.invalidCredentials
         "User already registered" in msg -> strings.alreadyRegistered
         "Email not confirmed" in msg -> strings.emailNotConfirmed
+        // 注册触发器拒绝（邀请码无效 / 过期、公司资料不完整）时 Supabase Auth 只返回这句
+        "Database error saving new user" in msg -> strings.compliance.signUpRejected
         msg.isBlank() -> strings.genericError
         else -> strings.serverMessage(msg.lineSequence().first().take(120))
     }

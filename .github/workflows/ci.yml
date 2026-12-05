@@ -35,7 +35,9 @@ jobs:
             -f supabase/migrations/20261207000100_legal_documents_v1.sql \
             -f supabase/tests/compliance_test.sql \
             -f supabase/migrations/20261208000000_legal_i18n_theme.sql \
-            -f supabase/tests/legal_i18n_test.sql
+            -f supabase/tests/legal_i18n_test.sql \
+            -f supabase/migrations/20261209000000_company_roles.sql \
+            -f supabase/tests/company_roles_test.sql
 
   build:
     name: 编译三端 + 单元测试

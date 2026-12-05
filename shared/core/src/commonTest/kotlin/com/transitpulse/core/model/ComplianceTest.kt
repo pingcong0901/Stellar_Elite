@@ -113,4 +113,16 @@ class ComplianceTest {
         assertFalse(company.cancelAtPeriodEnd)
         assertEquals(CustomerChannel.OFF, company.customerChannel)
     }
+
+    @Test
+    fun companyRoles() {
+        val owner = json.decodeFromString<Profile>("""{"id":"u","role":"admin","company_id":"c","company_role":"owner"}""")
+        assertTrue(owner.isCompanyOwner)
+        val manager = owner.copy(companyRole = CompanyRole.MANAGER)
+        assertFalse(manager.isCompanyOwner)
+        val platform = json.decodeFromString<Profile>("""{"id":"p","role":"admin","company_id":null,"company_role":null}""")
+        assertFalse(platform.isCompanyOwner)
+        assertTrue(owner.copy(companyRole = null).isCompanyOwner)     // 迁移前的旧数据
+        assertEquals(CompanyRole.MANAGER, json.decodeFromString<StaffMember>("""{"id":"m","email":"m@x"}""").companyRole)
+    }
 }

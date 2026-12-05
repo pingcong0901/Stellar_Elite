@@ -2,6 +2,7 @@ package com.transitpulse.core.i18n
 
 import com.transitpulse.core.model.AppLanguage
 import com.transitpulse.core.model.CompanyDocumentKind
+import com.transitpulse.core.model.CompanyRole
 import com.transitpulse.core.model.CustomerChannel
 import com.transitpulse.core.model.PlatformContact
 
@@ -166,6 +167,39 @@ class ComplianceStrings private constructor(val language: AppLanguage) {
         "service" -> tr("服务类型", "Service")
         else -> d
     }
+
+    // ---------- 企业角色与员工 ----------
+    fun companyRole(r: CompanyRole?) = when (r) {
+        CompanyRole.OWNER -> tr("企业老板", "Owner")
+        CompanyRole.MANAGER -> tr("管理者", "Manager")
+        null -> ""
+    }
+    val signUpAsOwner = tr("企业入驻（老板）", "New company (owner)")
+    val signUpAsManager = tr("管理者（邀请码）", "Manager (invite code)")
+    val managerSignUpHint = tr("请填写企业老板在后台“企业 → 员工”中生成的邀请码。邀请码一次性使用，7 天内有效。",
+        "Enter the invite code your company owner created under Company → Staff. Each code works once and expires after 7 days.")
+    val inviteCode = tr("邀请码", "Invite code")
+    val signUpRejected = tr(
+        "注册失败：邀请码无效或已过期，或公司资料未填写完整。请检查后重试。",
+        "Sign-up failed: the invite code is invalid or expired, or the company details are incomplete. Please check and try again.",
+    )
+    val ownerOnlySubscription = tr("取消或恢复订阅请联系企业老板。", "Ask your company owner to cancel or resume the subscription.")
+    val staffTitle = tr("员工（后台账号）", "Staff (back-office accounts)")
+    val staffHint = tr(
+        "管理者可以使用除“订阅”和“员工”以外的全部后台功能。邀请管理者：生成邀请码发给对方，对方在后台端注册时选择“管理者（邀请码）”并填写。",
+        "Managers can use every back-office feature except Subscription and Staff. To invite one, create a code and send it to them; they choose “Manager (invite code)” when signing up in the admin app.",
+    )
+    val createInvite = tr("生成邀请码", "Create invite code")
+    val activeInvites = tr("未使用的邀请码", "Unused invite codes")
+    fun inviteExpires(date: String) = tr("有效期至 $date", "Expires $date")
+    val revoke = tr("撤销", "Revoke")
+    val removeManager = tr("移除", "Remove")
+    fun removeManagerConfirm(name: String) = tr(
+        "确定移除管理者“$name”？移除后该账号立即失去本企业后台权限，之后可重新邀请。",
+        "Remove manager “$name”? The account immediately loses access to your company's back office. You can invite them again later.",
+    )
+    val copied = tr("已复制", "Copied")
+    val copy = tr("复制", "Copy")
 
     // ---------- 平台管理员 ----------
     val viewAudit = tr("操作日志", "Audit log")

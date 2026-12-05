@@ -102,7 +102,8 @@ private fun AdminHome(profile: Profile, session: SessionController) {
             Column(Modifier.weight(1f)) {
                 Text(t.adminTitle, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                 Text(
-                    if (state.isPlatform) t.platformAdmin else myCompany?.name(t.language).orEmpty(),
+                    if (state.isPlatform) t.platformAdmin
+                    else listOfNotNull(myCompany?.name(t.language), t.compliance.companyRole(profile.companyRole).ifBlank { null }).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -118,13 +119,13 @@ private fun AdminHome(profile: Profile, session: SessionController) {
             !state.isPlatform && myCompany == null -> MessageScreen(f.pendingTitle, state.error ?: t.genericError)
             !state.isPlatform && myCompany != null && myCompany.status != CompanyStatus.ACTIVE ->
                 ApplicationScreen(myCompany, state, model)
-            else -> AdminTabs(state, model)
+            else -> AdminTabs(state, model, profile.isCompanyOwner)
         }
     }
 }
 
 @Composable
-private fun AdminTabs(state: AdminState, model: AdminModel) {
+private fun AdminTabs(state: AdminState, model: AdminModel, isOwner: Boolean) {
     val t = strings
     val f = t.fleet
     val tabs = if (state.isPlatform) {
@@ -171,7 +172,7 @@ private fun AdminTabs(state: AdminState, model: AdminModel) {
             AdminTab.REPORTS -> ReportsPanel(state, model)
             AdminTab.COMPANIES -> CompaniesPanel(state, model)
             AdminTab.FARES -> FaresPanel(state, model)
-            AdminTab.COMPANY -> state.myCompany?.let { CompanyPanel(it, model) }
+            AdminTab.COMPANY -> state.myCompany?.let { CompanyPanel(it, model, isOwner) }
             AdminTab.AUDIT -> state.myCompany?.let { AuditList(it.id) }
         }
     }

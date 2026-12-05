@@ -96,6 +96,7 @@ fun TransitPulseAppShell(
                         onSignIn = session::signIn,
                         onSignUp = session::signUp,
                         onSignUpCompany = if (role == UserRole.ADMIN) session::signUpCompany else null,
+                        onSignUpManager = if (role == UserRole.ADMIN) session::signUpManager else null,
                     )
                     else -> {
                         val reference: ReferenceRepository = koinInject()

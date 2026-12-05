@@ -19,8 +19,16 @@ data class Profile(
     @SerialName("preferred_theme") val preferredTheme: ThemePreference? = null,
     /** 所属运营公司：司机、公司管理员有值；乘客、平台管理员为空。 */
     @SerialName("company_id") val companyId: String? = null,
+    /** 企业后台角色：老板 / 管理者；只有企业后台账号有值。 */
+    @SerialName("company_role") val companyRole: CompanyRole? = null,
     @SerialName("created_at") val createdAt: Instant? = null,
-)
+) {
+    /**
+     * 企业老板：可管理订阅与员工（权限以数据库 is_company_owner() 为准，这里只决定界面显示）。
+     * company_role 为空只出现在角色迁移上线前的旧数据库，那时的企业管理员都是老板。
+     */
+    val isCompanyOwner: Boolean get() = role == UserRole.ADMIN && companyId != null && companyRole != CompanyRole.MANAGER
+}
 
 /** public.drivers：司机扩展资料，id 与 profiles.id 一致。 */
 @Serializable
