@@ -60,6 +60,7 @@ import com.transitpulse.core.model.formatMoney
 import com.transitpulse.core.presentation.SessionController
 import com.transitpulse.core.presentation.toUserMessage
 import com.transitpulse.designsystem.AlertRow
+import com.transitpulse.designsystem.ApplicationChecklist
 import com.transitpulse.designsystem.BottomTabScaffold
 import com.transitpulse.designsystem.BrandColors
 import com.transitpulse.designsystem.ErrorText
@@ -129,19 +130,12 @@ internal fun CompanyWorkspace(profile: Profile, session: SessionController, stat
             val page = sub
             if (page != null) {
                 SubPageScreen(page, profile, company, state, model) { sub = null; entKey++ }
-            } else if (!active && tab != WsTab.MESSAGES && tab != WsTab.ME) {
-                // 审核中 / 被退回：首页显示申请进度与认证清单，订单、定位审核通过后开放
-                if (tab == WsTab.HOME) ApplicationScreen(profile, company, state, model)
-                else Column(Modifier.fillMaxSize()) {
-                    PageHeader(if (tab == WsTab.ORDERS) w.tabOrders else w.tabLocation)
-                    Text(w.availableAfterApproval, modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
             } else when (tab) {
                 WsTab.HOME -> HomeTab(profile, state, model, entitlements, open = { sub = it }, openOrders = { tab = WsTab.ORDERS })
                 WsTab.MESSAGES -> MessagesScreen(onChanged = { messagesKey++ })
-                WsTab.ORDERS -> OrdersTab(state, model)
-                WsTab.LOCATION -> LocationTab()
-                WsTab.ME -> MeTab(profile, session, company, active, open = { sub = it })
+                WsTab.ORDERS -> OrdersTab(state, model, active)
+                WsTab.LOCATION -> LocationTab(active)
+                WsTab.ME -> MeTab(profile, session, company, open = { sub = it })
             }
         }
     }
@@ -223,7 +217,9 @@ private fun HomeTab(
                 TextButton(onClick = { model.loadHome() }, enabled = !state.loading) { Text(t.refresh) }
             }
         }
-        item { VerificationNotice(profile, company) }
+        if (company != null && company.status != CompanyStatus.ACTIVE) {
+            item { ApplicationStatusCard(profile, company) }
+        } else item { VerificationNotice(profile, company) }
         item { ErrorText(state.error) }
         item { Text(w.todayOverview, style = MaterialTheme.typography.titleMedium) }
         item {
@@ -291,16 +287,45 @@ private fun HomeTab(
     }
 }
 
+/** 入驻审核中 / 被退回：首页顶部的申请进度与认证清单（页面照常显示，只限制操作）。 */
+@Composable
+private fun ApplicationStatusCard(profile: Profile, company: Company) {
+    val f = strings.fleet
+    val rejected = company.status == CompanyStatus.REJECTED
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (rejected) f.rejectedTitle else f.pendingTitle, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                StatusChip(f.companyStatus(company.status), if (rejected) BrandColors.Danger else BrandColors.Warning)
+            }
+            if (rejected) company.rejectReason?.let { Text(f.rejectReason(it), color = MaterialTheme.colorScheme.error) }
+            else Text(f.pendingBody, style = MaterialTheme.typography.bodySmall)
+            Text(strings.workspace.restrictedUntilApproved, style = MaterialTheme.typography.bodySmall, color = BrandColors.Warning)
+        }
+    }
+    Spacer(Modifier.size(8.dp))
+    ApplicationChecklist(profile, company.id, refreshKey = company)
+}
+
+/** 未开通时各页顶部的提示：可以浏览，派车等操作要等审核通过。 */
+@Composable
+private fun RestrictedNotice() {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = BrandColors.Warning.copy(alpha = 0.15f))) {
+        Text(strings.workspace.restrictedUntilApproved, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
+    }
+}
+
 // ---------------------------------------------------------------------
 // 订单
 // ---------------------------------------------------------------------
 
 @Composable
-private fun OrdersTab(state: AdminState, model: AdminModel) {
+private fun OrdersTab(state: AdminState, model: AdminModel, active: Boolean) {
     LaunchedEffect(Unit) { model.loadBookings(); model.loadFleet() }
     Column(Modifier.fillMaxSize()) {
         PageHeader(strings.workspace.tabOrders)
         Column(Modifier.padding(horizontal = 16.dp).widthIn(max = 1100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!active) RestrictedNotice()
             ErrorText(state.error)
             BookingsPanel(state, model)
         }
@@ -312,7 +337,7 @@ private fun OrdersTab(state: AdminState, model: AdminModel) {
 // ---------------------------------------------------------------------
 
 @Composable
-private fun LocationTab() {
+private fun LocationTab(active: Boolean) {
     val repo: LocationRepository = koinInject()
     val uri = LocalUriHandler.current
     val t = strings
@@ -334,6 +359,7 @@ private fun LocationTab() {
     Column(Modifier.fillMaxSize()) {
         PageHeader(w.locationTitle) { TextButton(onClick = { tick++ }) { Text(t.refresh) } }
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp).widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!active) item { RestrictedNotice() }
             item { Text(w.locationHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
@@ -393,7 +419,7 @@ private fun DriverLocationCard(d: DriverLocation, openUrl: (String) -> Unit) {
 // ---------------------------------------------------------------------
 
 @Composable
-private fun MeTab(profile: Profile, session: SessionController, company: Company, active: Boolean, open: (SubPage) -> Unit) {
+private fun MeTab(profile: Profile, session: SessionController, company: Company, open: (SubPage) -> Unit) {
     val t = strings
     val w = t.workspace
     val f = t.fleet
@@ -412,12 +438,12 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
                 profile.phone?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         }
-        if (active) MenuGroup(w.companyCenter) {
+        MenuGroup(w.companyCenter) {
             MenuRow(t.compliance.tabCompany) { open(SubPage.COMPANY) }
             if (profile.isCompanyOwner) { HorizontalDivider(); MenuRow(w.subscription) { open(SubPage.SUBSCRIPTION) } }
             HorizontalDivider(); MenuRow(t.compliance.tabAudit) { open(SubPage.AUDIT) }
         }
-        if (active) MenuGroup(w.fleetCenter) {
+        MenuGroup(w.fleetCenter) {
             MenuRow(f.tabDrivers) { open(SubPage.DRIVERS) }
             HorizontalDivider(); MenuRow(f.tabVehicles) { open(SubPage.VEHICLES) }
             HorizontalDivider(); MenuRow(f.tabReports) { open(SubPage.REPORTS) }
