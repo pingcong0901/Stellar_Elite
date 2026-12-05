@@ -33,6 +33,7 @@ class WorkspaceStrings private constructor(val language: AppLanguage) {
     val alertsTitle = tr("待办提醒", "Reminders")
     val viewAll = tr("查看全部", "View all")
     val back = tr("返回", "Back")
+    val availableAfterApproval = tr("入驻审核通过后即可使用。请先在“首页”完成企业资料与 KYC 认证。", "Available once your application is approved. Complete the company profile and KYC on Home first.")
 
     // ---------- 讯息 ----------
     val noMessages = tr("暂无讯息", "No messages")

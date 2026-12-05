@@ -103,8 +103,8 @@ private fun AdminHome(profile: Profile, session: SessionController) {
     LaunchedEffect(Unit) { model.loadBasics() }
 
     val myCompany = state.myCompany
-    // 已开通的运输公司：底部五页（首页 / 讯息 / 订单 / 定位 / 我）
-    if (!state.isPlatform && myCompany != null && myCompany.status == CompanyStatus.ACTIVE) {
+    // 运输公司（含审核中）：底部五页（首页 / 讯息 / 订单 / 定位 / 我）
+    if (!state.isPlatform && myCompany != null) {
         CompanyWorkspace(profile, session, state, model)
         return
     }
@@ -221,7 +221,7 @@ private fun CompanyBanner(company: Company) {
 // ---------------------------------------------------------------------
 
 @Composable
-private fun ApplicationScreen(profile: Profile, company: Company, state: AdminState, model: AdminModel) {
+internal fun ApplicationScreen(profile: Profile, company: Company, state: AdminState, model: AdminModel) {
     val t = strings
     val f = t.fleet
     val rejected = company.status == CompanyStatus.REJECTED

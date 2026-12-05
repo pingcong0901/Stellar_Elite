@@ -44,6 +44,7 @@ import com.transitpulse.core.i18n.fleet
 import com.transitpulse.core.i18n.verification
 import com.transitpulse.core.i18n.workspace
 import com.transitpulse.core.model.Company
+import com.transitpulse.core.model.CompanyStatus
 import com.transitpulse.core.model.Currency
 import com.transitpulse.core.model.DriverLocation
 import com.transitpulse.core.model.DriverOnlineStatus
@@ -122,17 +123,25 @@ internal fun CompanyWorkspace(profile: Profile, session: SessionController, stat
         TabItem(WsTab.ME.name, w.tabMe, TabIcons.Me),
     )
     val company = state.myCompany ?: return
+    val active = company.status == CompanyStatus.ACTIVE
     CompositionLocalProvider(LocalEntitlements provides entitlements) {
         BottomTabScaffold(tabs, tab.name, { tab = WsTab.valueOf(it); sub = null; if (it == WsTab.MESSAGES.name) messagesKey++ }) {
             val page = sub
             if (page != null) {
                 SubPageScreen(page, profile, company, state, model) { sub = null; entKey++ }
+            } else if (!active && tab != WsTab.MESSAGES && tab != WsTab.ME) {
+                // 审核中 / 被退回：首页显示申请进度与认证清单，订单、定位审核通过后开放
+                if (tab == WsTab.HOME) ApplicationScreen(profile, company, state, model)
+                else Column(Modifier.fillMaxSize()) {
+                    PageHeader(if (tab == WsTab.ORDERS) w.tabOrders else w.tabLocation)
+                    Text(w.availableAfterApproval, modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             } else when (tab) {
                 WsTab.HOME -> HomeTab(profile, state, model, entitlements, open = { sub = it }, openOrders = { tab = WsTab.ORDERS })
                 WsTab.MESSAGES -> MessagesScreen(onChanged = { messagesKey++ })
                 WsTab.ORDERS -> OrdersTab(state, model)
                 WsTab.LOCATION -> LocationTab()
-                WsTab.ME -> MeTab(profile, session, company, open = { sub = it })
+                WsTab.ME -> MeTab(profile, session, company, active, open = { sub = it })
             }
         }
     }
@@ -384,7 +393,7 @@ private fun DriverLocationCard(d: DriverLocation, openUrl: (String) -> Unit) {
 // ---------------------------------------------------------------------
 
 @Composable
-private fun MeTab(profile: Profile, session: SessionController, company: Company, open: (SubPage) -> Unit) {
+private fun MeTab(profile: Profile, session: SessionController, company: Company, active: Boolean, open: (SubPage) -> Unit) {
     val t = strings
     val w = t.workspace
     val f = t.fleet
@@ -403,12 +412,12 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
                 profile.phone?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         }
-        MenuGroup(w.companyCenter) {
+        if (active) MenuGroup(w.companyCenter) {
             MenuRow(t.compliance.tabCompany) { open(SubPage.COMPANY) }
             if (profile.isCompanyOwner) { HorizontalDivider(); MenuRow(w.subscription) { open(SubPage.SUBSCRIPTION) } }
             HorizontalDivider(); MenuRow(t.compliance.tabAudit) { open(SubPage.AUDIT) }
         }
-        MenuGroup(w.fleetCenter) {
+        if (active) MenuGroup(w.fleetCenter) {
             MenuRow(f.tabDrivers) { open(SubPage.DRIVERS) }
             HorizontalDivider(); MenuRow(f.tabVehicles) { open(SubPage.VEHICLES) }
             HorizontalDivider(); MenuRow(f.tabReports) { open(SubPage.REPORTS) }

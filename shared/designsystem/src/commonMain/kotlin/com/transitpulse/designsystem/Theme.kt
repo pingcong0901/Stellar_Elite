@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
- * 品牌色：取自途脉 LOGO —— 深海军蓝底、宝石蓝主色、天空蓝高光、活力橙点缀（图钉 / 轨迹线）。
+ * 品牌色：取自途脉 LOGO —— 宝石蓝主色、天空蓝高光、活力橙点缀。界面底色：深色为黑、浅色为白。
  * 改色只改这里；下载页的对应颜色在 distribution/download-site/assets/site.css 的 :root 中。
  */
 object BrandColors {
@@ -31,22 +31,33 @@ object BrandColors {
     val Danger = Color(0xFFD64545)
 }
 
+/** 深色 = 黑底，浅色 = 白底；品牌蓝只用于按钮、链接等强调元素。 */
 private val DarkScheme = darkColorScheme(
     primary = BrandColors.Sky,
-    onPrimary = BrandColors.NavyDeep,
-    primaryContainer = BrandColors.Royal,
+    onPrimary = Color.Black,
+    primaryContainer = Color(0xFF0B3A6E),
     onPrimaryContainer = Color.White,
     secondary = BrandColors.Orange,
-    onSecondary = BrandColors.NavyDeep,
-    secondaryContainer = Color(0xFF5A3A08),
+    onSecondary = Color.Black,
+    secondaryContainer = Color(0xFF4A3008),
     onSecondaryContainer = BrandColors.OrangeLight,
-    background = BrandColors.NavyDeep,
-    onBackground = BrandColors.Snow,
-    surface = BrandColors.NavySurface,
-    onSurface = BrandColors.Snow,
-    surfaceVariant = Color(0xFF16307D),
-    onSurfaceVariant = Color(0xFFB4C3E6),
-    outline = Color(0xFF3E5799),
+    background = Color.Black,
+    onBackground = Color(0xFFF2F2F2),
+    surface = Color.Black,
+    onSurface = Color(0xFFF2F2F2),
+    surfaceVariant = Color(0xFF2C2C2E),
+    onSurfaceVariant = Color(0xFFAEAEB2),
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color(0xFF0E0E10),
+    surfaceContainer = Color(0xFF141416),
+    surfaceContainerHigh = Color(0xFF1C1C1E),
+    surfaceContainerHighest = Color(0xFF242426),
+    surfaceBright = Color(0xFF2C2C2E),
+    surfaceDim = Color.Black,
+    inverseSurface = Color(0xFFF2F2F2),
+    inverseOnSurface = Color.Black,
+    outline = Color(0xFF48484A),
+    outlineVariant = Color(0xFF2C2C2E),
     error = BrandColors.Danger,
 )
 
@@ -59,13 +70,23 @@ private val LightScheme = lightColorScheme(
     onSecondary = Color.White,
     secondaryContainer = BrandColors.OrangeLight,
     onSecondaryContainer = Color(0xFF4A2C00),
-    background = BrandColors.Cloud,
-    onBackground = BrandColors.Ink,
+    background = Color.White,
+    onBackground = Color(0xFF111111),
     surface = Color.White,
-    onSurface = BrandColors.Ink,
-    surfaceVariant = Color(0xFFE4EBF6),
-    onSurfaceVariant = Color(0xFF44526E),
-    outline = Color(0xFFA5B3CC),
+    onSurface = Color(0xFF111111),
+    surfaceVariant = Color(0xFFECECF1),
+    onSurfaceVariant = Color(0xFF5C5C66),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF7F7F9),
+    surfaceContainer = Color(0xFFF2F2F7),
+    surfaceContainerHigh = Color(0xFFEEEEF3),
+    surfaceContainerHighest = Color(0xFFE9E9EE),
+    surfaceBright = Color.White,
+    surfaceDim = Color(0xFFE5E5EA),
+    inverseSurface = Color(0xFF1C1C1E),
+    inverseOnSurface = Color.White,
+    outline = Color(0xFFC7C7CC),
+    outlineVariant = Color(0xFFE5E5EA),
     error = BrandColors.Danger,
 )
 
