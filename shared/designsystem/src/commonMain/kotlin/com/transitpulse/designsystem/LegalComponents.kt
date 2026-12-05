@@ -44,6 +44,7 @@ import com.transitpulse.core.data.ComplianceRepository
 import com.transitpulse.core.i18n.compliance
 import com.transitpulse.core.model.CompanyDocument
 import com.transitpulse.core.model.LegalDocument
+import com.transitpulse.core.model.LegalLanguage
 import com.transitpulse.core.model.PendingLegalDocument
 import com.transitpulse.core.model.PlatformContact
 import com.transitpulse.core.model.Profile
@@ -157,7 +158,7 @@ fun ConsentCheckbox(codes: List<String>, checked: Boolean, onCheckedChange: (Boo
             codes.forEach { code ->
                 val doc = titles[code]
                 Text(
-                    "《" + (doc?.title(legal) ?: code) + "》",
+                    (doc?.title(legal) ?: code).let { if (legal == LegalLanguage.ZH) "《$it》" else "“$it”" },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                     textDecoration = TextDecoration.Underline,
