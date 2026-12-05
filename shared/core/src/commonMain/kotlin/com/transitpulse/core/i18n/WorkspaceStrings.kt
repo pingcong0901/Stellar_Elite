@@ -104,6 +104,7 @@ class WorkspaceStrings private constructor(val language: AppLanguage) {
                 "paid" -> tr("报销已付款", "Claim paid")
                 else -> tr("报销被驳回", "Claim rejected")
             } to listOfNotNull(money(n), note).joinToString(" · ")
+            "chat_report" -> tr("新的聊天举报", "New chat report") to n.param("reason").orEmpty()
             else -> n.kind to ""
         }
     }

@@ -115,17 +115,59 @@ data class ConversationSummary(
     val unread: Long = 0,
 ) {
     val isGroup get() = kind == "group"
+    /** 官方客服会话：用户看到的是“官方客服”（peerId 为空）；平台管理员看到的是提问的用户。 */
+    val isSupport get() = kind == "support"
     val displayName get() = (if (isGroup) title else peerName) ?: ""
 }
 
-/** 可以聊天的同事（RPC chat_contacts）。[memberKind]：owner / manager / driver。 */
+/**
+ * 可以聊天的人（RPC chat_contacts：本公司同事 + 单聊过的其他用户；find_chat_user：凭用户号 / 手机号查到的人）。
+ * [memberKind]：owner / manager / driver / passenger。
+ */
 @Serializable
 data class ChatContact(
     @SerialName("user_id") val userId: String,
     @SerialName("full_name") val fullName: String? = null,
     @SerialName("avatar_url") val avatarUrl: String? = null,
     @SerialName("member_kind") val memberKind: String? = null,
+    @SerialName("company_name") val companyName: String? = null,
+    val colleague: Boolean = true,
+    @SerialName("user_code") val userCode: String? = null,
 )
+
+/** 我的用户号与“允许别人用手机号找到我”。 */
+@Serializable
+data class ChatIdentity(
+    @SerialName("user_code") val userCode: String,
+    @SerialName("phone_discoverable") val phoneDiscoverable: Boolean = true,
+)
+
+@Serializable
+data class BlockedUser(
+    @SerialName("user_id") val userId: String,
+    @SerialName("full_name") val fullName: String? = null,
+)
+
+/** 平台看到的聊天举报。 */
+@Serializable
+data class ChatReport(
+    val id: String,
+    @SerialName("reporter_name") val reporterName: String? = null,
+    @SerialName("reported_user_id") val reportedUserId: String? = null,
+    @SerialName("reported_name") val reportedName: String? = null,
+    @SerialName("reported_code") val reportedCode: String? = null,
+    val reason: String,
+    val snapshot: kotlinx.serialization.json.JsonObject? = null,
+    val status: String = "open",
+    @SerialName("platform_note") val platformNote: String? = null,
+    @SerialName("created_at") val createdAt: Instant? = null,
+) {
+    val open get() = status == "open"
+    fun snapshotText(): String? = (snapshot?.get("body") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNullSafe()
+        ?: (snapshot?.get("attachment_name") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNullSafe()
+}
+
+private fun kotlinx.serialization.json.JsonPrimitive.contentOrNullSafe(): String? = if (this is kotlinx.serialization.json.JsonNull) null else content
 
 @Serializable
 enum class CallKind { @SerialName("voice") VOICE, @SerialName("video") VIDEO }

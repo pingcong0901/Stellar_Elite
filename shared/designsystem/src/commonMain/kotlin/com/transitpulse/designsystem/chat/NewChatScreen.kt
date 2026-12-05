@@ -57,7 +57,15 @@ internal fun NewChatScreen(group: Boolean, onBack: () -> Unit, onOpen: (OpenChat
         runCatching { repo.contacts() }.onSuccess { contacts = it }.onFailure { error = it.toUserMessage(t) }
         loaded = true
     }
-    fun roleName(k: String?) = when (k) { "owner" -> c.roleOwner; "manager" -> c.roleManager; else -> c.roleDriver }
+    fun direct(p: ChatContact) {
+        busy = true
+        scope.launch {
+            runCatching { repo.startDirect(p.userId) }
+                .onSuccess { id -> onOpen(OpenChat(id, p.fullName.orEmpty(), false)) }
+                .onFailure { error = it.toUserMessage(t) }
+            busy = false
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         PageHeader(if (group) c.newGroup else c.newChat, onBack = onBack) {
@@ -75,6 +83,7 @@ internal fun NewChatScreen(group: Boolean, onBack: () -> Unit, onOpen: (OpenChat
             ) { Text(c.create) }
         }
         Column(Modifier.padding(horizontal = 16.dp).widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!group) AddByCodeSection(busy, ::direct)
             if (group) OutlinedTextField(title, { title = it.take(60) }, label = { Text(c.groupName) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             SearchField(query, { query = it }, c.search)
             if (group) Text(c.chooseMembers + if (selected.isNotEmpty()) " · ${selected.size}" else "",
@@ -84,32 +93,31 @@ internal fun NewChatScreen(group: Boolean, onBack: () -> Unit, onOpen: (OpenChat
         val shown = contacts.filter { query.isBlank() || it.fullName.orEmpty().contains(query.trim(), ignoreCase = true) }
         LazyColumn(Modifier.fillMaxSize().widthIn(max = 900.dp)) {
             if (loaded && contacts.isEmpty()) item { Text(c.noContacts, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp)) }
-            items(shown, key = { it.userId }) { p ->
+            val sections = listOf(c.colleagues to shown.filter { it.colleague }, c.otherContacts to shown.filter { !it.colleague })
+            sections.forEach { (label, people) -> if (people.isNotEmpty()) {
+            item(key = "h-$label") {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp))
+            }
+            items(people, key = { it.userId }) { p ->
                 val checked = p.userId in selected
                 Row(
                     Modifier.fillMaxWidth().clickable(enabled = !busy) {
                         if (group) selected = if (checked) selected - p.userId else selected + p.userId
-                        else {
-                            busy = true
-                            scope.launch {
-                                runCatching { repo.startDirect(p.userId) }
-                                    .onSuccess { id -> onOpen(OpenChat(id, p.fullName.orEmpty(), false)) }
-                                    .onFailure { error = it.toUserMessage(t) }
-                                busy = false
-                            }
-                        }
+                        else direct(p)
                     }.padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Avatar(p.fullName, 44.dp)
                     Column(Modifier.weight(1f)) {
                         Text(p.fullName ?: "—", fontWeight = FontWeight.Medium)
-                        Text(roleName(p.memberKind), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(c.personLine(p), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (group) Checkbox(checked, { selected = if (it) selected + p.userId else selected - p.userId })
                 }
                 RowDivider(72.dp)
             }
+            } }
         }
     }
 }

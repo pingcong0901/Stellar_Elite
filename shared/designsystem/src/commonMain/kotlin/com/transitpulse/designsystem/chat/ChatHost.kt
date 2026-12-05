@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 /** 打开的聊天窗。 */
-data class OpenChat(val conversationId: String, val title: String, val isGroup: Boolean, val memberCount: Int = 2)
+data class OpenChat(val conversationId: String, val title: String, val isGroup: Boolean, val memberCount: Int = 2, val isSupport: Boolean = false)
 
 /** 聊天与通话的全屏导航（盖住底部栏），以及全局实时事件。 */
 class ChatNavigator internal constructor() {

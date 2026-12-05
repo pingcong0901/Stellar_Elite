@@ -85,7 +85,7 @@ fun AdminApp(buildInfo: AppBuildInfo? = null) {
     }
 }
 
-internal enum class AdminTab { BOOKINGS, DRIVERS, VEHICLES, REPORTS, COMPANY, AUDIT, COMPANIES, FARES }
+internal enum class AdminTab { BOOKINGS, DRIVERS, VEHICLES, REPORTS, COMPANY, AUDIT, COMPANIES, FARES, SUPPORT }
 
 @Composable
 private fun AdminHome(profile: Profile, session: SessionController) {
@@ -108,29 +108,32 @@ private fun AdminHome(profile: Profile, session: SessionController) {
         CompanyWorkspace(profile, session, state, model)
         return
     }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(t.adminTitle, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-                Text(
-                    if (state.isPlatform) t.platformAdmin
-                    else listOfNotNull(myCompany?.name(t.language), t.compliance.companyRole(profile.companyRole).ifBlank { null }).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                )
+    // 平台管理员在“客服”页回复用户，聊天窗全屏显示
+    com.transitpulse.designsystem.chat.ChatHost {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(t.adminTitle, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        if (state.isPlatform) t.platformAdmin
+                        else listOfNotNull(myCompany?.name(t.language), t.compliance.companyRole(profile.companyRole).ifBlank { null }).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Text(profile.fullName ?: t.adminDefaultName, modifier = Modifier.padding(end = 8.dp))
+                SettingsButton(session, showCurrency = state.isPlatform)
+                TextButton(onClick = session::signOut) { Text(t.signOut) }
             }
-            Text(profile.fullName ?: t.adminDefaultName, modifier = Modifier.padding(end = 8.dp))
-            SettingsButton(session, showCurrency = state.isPlatform)
-            TextButton(onClick = session::signOut) { Text(t.signOut) }
-        }
-        when {
-            !state.companiesLoaded -> {
-                ErrorText(state.error)
-                LoadingScreen()
+            when {
+                !state.companiesLoaded -> {
+                    ErrorText(state.error)
+                    LoadingScreen()
+                }
+                !state.isPlatform && myCompany == null -> MessageScreen(f.pendingTitle, state.error ?: t.genericError)
+                !state.isPlatform && myCompany != null && myCompany.status != CompanyStatus.ACTIVE ->
+                    ApplicationScreen(profile, myCompany, state, model)
+                else -> AdminTabs(profile, state, model, profile.isCompanyOwner)
             }
-            !state.isPlatform && myCompany == null -> MessageScreen(f.pendingTitle, state.error ?: t.genericError)
-            !state.isPlatform && myCompany != null && myCompany.status != CompanyStatus.ACTIVE ->
-                ApplicationScreen(profile, myCompany, state, model)
-            else -> AdminTabs(profile, state, model, profile.isCompanyOwner)
         }
     }
 }
@@ -140,7 +143,7 @@ private fun AdminTabs(profile: Profile, state: AdminState, model: AdminModel, is
     val t = strings
     val f = t.fleet
     val tabs = if (state.isPlatform) {
-        listOf(AdminTab.COMPANIES, AdminTab.BOOKINGS, AdminTab.DRIVERS, AdminTab.FARES)
+        listOf(AdminTab.COMPANIES, AdminTab.SUPPORT, AdminTab.BOOKINGS, AdminTab.DRIVERS, AdminTab.FARES)
     } else {
         listOf(AdminTab.BOOKINGS, AdminTab.DRIVERS, AdminTab.VEHICLES, AdminTab.REPORTS, AdminTab.FARES, AdminTab.COMPANY, AdminTab.AUDIT)
     }
@@ -152,7 +155,7 @@ private fun AdminTabs(profile: Profile, state: AdminState, model: AdminModel, is
             AdminTab.REPORTS -> model.loadReport()
             AdminTab.COMPANIES -> model.loadCompanies()
             AdminTab.FARES -> model.loadFares()
-            AdminTab.COMPANY, AdminTab.AUDIT -> {}
+            AdminTab.COMPANY, AdminTab.AUDIT, AdminTab.SUPPORT -> {}
         }
     }
     state.myCompany?.let { CompanyBanner(it) }
@@ -170,10 +173,15 @@ private fun AdminTabs(profile: Profile, state: AdminState, model: AdminModel, is
                         AdminTab.FARES -> t.tabFares
                         AdminTab.COMPANY -> t.compliance.tabCompany
                         AdminTab.AUDIT -> t.compliance.tabAudit
+                        AdminTab.SUPPORT -> com.transitpulse.core.i18n.ChatStrings.of(t.language).supportInbox
                     },
                 )
             })
         }
+    }
+    if (tab == AdminTab.SUPPORT) {
+        com.transitpulse.designsystem.chat.MessagesScreen(platform = true)
+        return
     }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).widthIn(max = 1100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ErrorText(state.error)
@@ -186,6 +194,7 @@ private fun AdminTabs(profile: Profile, state: AdminState, model: AdminModel, is
             AdminTab.FARES -> FaresPanel(state, model)
             AdminTab.COMPANY -> state.myCompany?.let { CompanyPanel(it, model, isOwner) }
             AdminTab.AUDIT -> state.myCompany?.let { AuditList(it.id) }
+            AdminTab.SUPPORT -> {}
         }
     }
 }

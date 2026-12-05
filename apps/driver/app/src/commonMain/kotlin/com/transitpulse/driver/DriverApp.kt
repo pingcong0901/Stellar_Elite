@@ -428,6 +428,7 @@ private fun DriverMeTab(profile: Profile, session: SessionController, state: Dri
                 else Text(t.myCompany(company.name(t.language)), style = MaterialTheme.typography.bodyMedium)
             }
         }
+        com.transitpulse.designsystem.chat.ChatIdentityGroup()
         MenuGroup(w.settingsAndHelp) {
             MenuRow(t.settings) { settings = true }
             HorizontalDivider(); MenuRow(t.compliance.legalCenter) { legal = true }

@@ -53,6 +53,7 @@ import com.transitpulse.designsystem.RowDivider
 import com.transitpulse.designsystem.SearchField
 import com.transitpulse.designsystem.strings
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -91,7 +92,7 @@ internal fun ChatStrings.preview(kind: MessageKind?, body: String?, callKind: St
  * 右下角（底部栏右上方）圆形 + 弹出“新建聊天 / 新建群聊”。
  */
 @Composable
-fun MessagesScreen(onChanged: () -> Unit = {}) {
+fun MessagesScreen(onChanged: () -> Unit = {}, platform: Boolean = false) {
     val repo: ChatRepository = koinInject()
     val nav = LocalChatNavigator.current
     val t = strings
@@ -103,6 +104,8 @@ fun MessagesScreen(onChanged: () -> Unit = {}) {
     var filter by remember { mutableIntStateOf(0) }
     var showNotifications by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf<Boolean?>(null) }   // false = 新建聊天，true = 新建群聊
+    var showReports by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val version = nav?.listVersion ?: 0
 
     LaunchedEffect(version) {
@@ -115,21 +118,35 @@ fun MessagesScreen(onChanged: () -> Unit = {}) {
         }
     }
 
+    if (showReports) { ReportsScreen { showReports = false }; return }
     if (showNotifications) { NotificationsScreen(onBack = { showNotifications = false }, onChanged = onChanged); return }
     picker?.let { group ->
         NewChatScreen(group, onBack = { picker = null }) { chat -> picker = null; nav?.openChat(chat) }
         return
     }
 
+    // 用户：官方客服固定置顶（不进下面的列表）；平台管理员：列表就是全部客服会话
+    val supportChat = if (platform) null else list.firstOrNull { it.isSupport }
+    fun openSupport() {
+        scope.launch {
+            runCatching { supportChat?.id ?: repo.supportChat() }
+                .onSuccess { nav?.openChat(OpenChat(it, c.support, false, isSupport = true)) }
+                .onFailure { error = it.toUserMessage(t) }
+        }
+    }
     val shown = list.filter { s ->
+        (platform || !s.isSupport) &&
         (filter == 0 || (filter == 1 && s.unread == 0L) || (filter == 2 && s.unread > 0)) &&
             (query.isBlank() || s.displayName.contains(query.trim(), ignoreCase = true) || s.lastBody.orEmpty().contains(query.trim(), ignoreCase = true))
     }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            PageHeader(c.messages) {
-                PlatformIconButton("bell", AppIcons.Bell, c.notifications, { showNotifications = true })
+            PageHeader(if (platform) c.supportInbox else c.messages) {
+                Row {
+                    if (platform) PlatformIconButton("flag", AppIcons.Flag, c.reports, { showReports = true })
+                    PlatformIconButton("bell", AppIcons.Bell, c.notifications, { showNotifications = true })
+                }
             }
             Column(Modifier.padding(horizontal = 16.dp).widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SearchField(query, { query = it }, c.searchChats)
@@ -137,18 +154,22 @@ fun MessagesScreen(onChanged: () -> Unit = {}) {
                 ErrorText(error)
             }
             LazyColumn(Modifier.fillMaxSize().widthIn(max = 900.dp).padding(top = 6.dp)) {
+                if (!platform && query.isBlank() && filter != 1) item {
+                    SupportRow(supportChat, c, ::openSupport)
+                    RowDivider()
+                }
                 if (loaded && shown.isEmpty()) item {
-                    Text(if (list.isEmpty()) c.noChats else c.noResults, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Text(if (platform) c.supportInboxEmpty else if (list.isEmpty()) c.noChats else c.noResults, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(24.dp))
                 }
                 items(shown, key = { it.id }) { s ->
-                    ConversationRow(s, c, repo.myId) { nav?.openChat(OpenChat(s.id, s.displayName, s.isGroup, s.memberCount)) }
+                    ConversationRow(s, c, repo.myId) { nav?.openChat(OpenChat(s.id, s.displayName, s.isGroup, s.memberCount, isSupport = s.isSupport)) }
                     RowDivider()
                 }
                 item { Spacer(Modifier.height(72.dp)); BottomBarSpacer() }
             }
         }
-        PlatformMenuButton("plus", AppIcons.Add, c.newChat, listOf(
+        if (!platform) PlatformMenuButton("plus", AppIcons.Add, c.newChat, listOf(
             MenuAction(c.newChat, "bubble.left") { picker = false },
             MenuAction(c.newGroup, "person.3") { picker = true },
         ), circle = true, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = LocalBottomBarInset.current + 16.dp))

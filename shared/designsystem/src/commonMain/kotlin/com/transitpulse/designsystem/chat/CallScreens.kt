@@ -93,7 +93,7 @@ internal fun CallScreen(initial: Call, title: String, onClose: () -> Unit) {
     LaunchedEffect(call.id) {
         if (name.isBlank()) {
             val peer = if (outgoing) call.calleeId else call.callerId
-            name = runCatching { repo.contacts() }.getOrDefault(emptyList()).firstOrNull { it.userId == peer }?.fullName.orEmpty()
+            name = runCatching { repo.people(call.conversationId) }.getOrDefault(emptyList()).firstOrNull { it.userId == peer }?.fullName.orEmpty()
         }
         askMic { }
         if (video) askCamera { cameraAllowed = it }

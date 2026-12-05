@@ -150,6 +150,12 @@ fun Throwable.toUserMessage(strings: Strings = ZhStrings): String {
         "feature_driver_schedule" in msg -> strings.workspace.lockedFeature(com.transitpulse.core.model.Feature.DRIVER_SCHEDULE)
         "feature_finance_ledger" in msg -> strings.workspace.lockedFeature(com.transitpulse.core.model.Feature.FINANCE_LEDGER)
         "shift_overlap" in msg -> strings.workspace.shiftOverlapLocal
+        "lookup_rate_limited" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).lookupLimited
+        "lookup_query_too_short" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).lookupTooShort
+        "support_call_unsupported" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).supportCallUnsupported
+        "group_call_unsupported" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).groupCallUnsupported
+        "chat_not_allowed" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).chatNotAllowed
+        "chat_messages" in msg && "row-level security" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).chatBlocked
         "no_permission" in msg -> com.transitpulse.core.i18n.AdvancedStrings.of(strings.language).noPermission
         "branch_scope" in msg -> com.transitpulse.core.i18n.AdvancedStrings.of(strings.language).branchScopeError
         Regex("feature_([a-z_]+)").find(msg) != null ->

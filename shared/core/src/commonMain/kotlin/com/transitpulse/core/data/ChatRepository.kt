@@ -2,7 +2,10 @@ package com.transitpulse.core.data
 
 import com.transitpulse.core.model.Call
 import com.transitpulse.core.model.CallKind
+import com.transitpulse.core.model.BlockedUser
 import com.transitpulse.core.model.ChatContact
+import com.transitpulse.core.model.ChatIdentity
+import com.transitpulse.core.model.ChatReport
 import com.transitpulse.core.model.ChatMessage
 import com.transitpulse.core.model.ChatReceipts
 import com.transitpulse.core.model.ConversationMember
@@ -77,6 +80,53 @@ class ChatRepository(private val supabase: SupabaseClient) {
     // ---------- 会话 ----------
 
     suspend fun conversations(): List<ConversationSummary> = supabase.postgrest.rpc("my_conversations").decodeList()
+
+    // ---------- 全平台查找、官方客服、拉黑、举报 ----------
+
+    /** 会话成员（名字、身份、公司）。 */
+    suspend fun people(conversationId: String): List<ChatContact> =
+        supabase.postgrest.rpc("conversation_people", buildJsonObject { put("p_conversation", conversationId) }).decodeList()
+
+    suspend fun leaveGroup(conversationId: String) {
+        supabase.postgrest.rpc("leave_group_chat", buildJsonObject { put("p_conversation", conversationId) })
+    }
+
+    /** 凭用户号或手机号精确查找（每天 30 次）；查不到返回 null。 */
+    suspend fun findUser(query: String): ChatContact? =
+        supabase.postgrest.rpc("find_chat_user", buildJsonObject { put("p_query", query.trim()) }).decodeList<ChatContact>().firstOrNull()
+
+    suspend fun myIdentity(): ChatIdentity? = supabase.postgrest.rpc("my_chat_identity").decodeList<ChatIdentity>().firstOrNull()
+
+    suspend fun setPhoneDiscoverable(on: Boolean) {
+        supabase.postgrest.rpc("set_phone_discoverable", buildJsonObject { put("p_on", on) })
+    }
+
+    /** 我的官方客服会话（没有就新建）。 */
+    suspend fun supportChat(): String = supabase.postgrest.rpc("support_chat").decodeAs()
+
+    suspend fun block(userId: String) {
+        supabase.postgrest.rpc("block_chat_user", buildJsonObject { put("p_user", userId) })
+    }
+
+    suspend fun unblock(userId: String) {
+        supabase.postgrest.rpc("unblock_chat_user", buildJsonObject { put("p_user", userId) })
+    }
+
+    suspend fun blockedUsers(): List<BlockedUser> = supabase.postgrest.rpc("my_blocked_users").decodeList()
+
+    suspend fun report(conversationId: String, userId: String?, messageId: String?, reason: String): String =
+        supabase.postgrest.rpc("report_chat", buildJsonObject {
+            put("p_conversation", conversationId); put("p_user", userId); put("p_message", messageId); put("p_reason", reason.trim())
+        }).decodeAs()
+
+    /** 平台管理员：全部举报。 */
+    suspend fun reports(): List<ChatReport> = supabase.postgrest.rpc("chat_reports_admin").decodeList()
+
+    suspend fun handleReport(id: String, resolved: Boolean, note: String?) {
+        supabase.postgrest.rpc("handle_chat_report", buildJsonObject {
+            put("p_report", id); put("p_status", if (resolved) "resolved" else "dismissed"); put("p_note", note)
+        })
+    }
 
     suspend fun contacts(): List<ChatContact> = supabase.postgrest.rpc("chat_contacts").decodeList()
 

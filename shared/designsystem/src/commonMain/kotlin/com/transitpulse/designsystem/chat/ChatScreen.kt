@@ -90,6 +90,7 @@ private sealed interface Overlay {
     data object Album : Overlay
     data object Location : Overlay
     class FileReady(val name: String, val bytes: ByteArray) : Overlay
+    data object Info : Overlay
     class ImageViewer(val message: ChatMessage) : Overlay
 }
 
@@ -126,7 +127,7 @@ internal fun ChatScreen(chat: OpenChat, onBack: () -> Unit) {
     }
 
     LaunchedEffect(chat.conversationId) {
-        runCatching { contacts = repo.contacts().associateBy { it.userId } }
+        runCatching { contacts = repo.people(chat.conversationId).associateBy { it.userId } }
         refresh()
     }
     // 实时：新讯息 / 实时位置更新 / 对方已收到、已读
@@ -235,19 +236,21 @@ internal fun ChatScreen(chat: OpenChat, onBack: () -> Unit) {
             }
             return
         }
+        Overlay.Info -> { ChatInfoScreen(chat, onBack = { overlay = null }, onLeft = { overlay = null; onBack() }); return }
         null -> {}
     }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
         // 标题栏：返回 / 居中名称 / 语音、视频通话
         Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 110.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 110.dp)
+                .clickable(enabled = !chat.isSupport) { overlay = Overlay.Info }) {
                 Text(chat.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (chat.isGroup) Text(c.groupMembers(members.size.takeIf { it > 0 } ?: chat.memberCount), style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) { Icon(AppIcons.Back, c.back) }
-            Row(Modifier.align(Alignment.CenterEnd)) {
+            if (!chat.isSupport) Row(Modifier.align(Alignment.CenterEnd)) {
                 fun call(kind: CallKind) {
                     if (chat.isGroup) { notice = c.groupCallUnsupported; return }
                     scope.launch {

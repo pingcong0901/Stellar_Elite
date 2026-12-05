@@ -540,6 +540,7 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
         if (entries.isNotEmpty()) MenuGroup(t.verification.sectionTitle) {
             entries.forEachIndexed { i, e -> if (i > 0) HorizontalDivider(); MenuRow(e.label(t.verification)) { verify = e } }
         }
+        com.transitpulse.designsystem.chat.ChatIdentityGroup()
         MenuGroup(w.settingsAndHelp) {
             MenuRow(t.settings) { settings = true }
             HorizontalDivider(); MenuRow(t.compliance.legalCenter) { legal = true }
