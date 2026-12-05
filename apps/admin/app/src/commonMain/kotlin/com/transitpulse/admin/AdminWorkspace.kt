@@ -62,12 +62,14 @@ import com.transitpulse.core.presentation.toUserMessage
 import com.transitpulse.designsystem.AlertRow
 import com.transitpulse.designsystem.ApplicationChecklist
 import com.transitpulse.designsystem.BottomTabScaffold
+import com.transitpulse.designsystem.BottomBarSpacer
 import com.transitpulse.designsystem.BrandColors
 import com.transitpulse.designsystem.ErrorText
 import com.transitpulse.designsystem.FormField
 import com.transitpulse.designsystem.FullScreenDialog
 import com.transitpulse.designsystem.LegalCenterDialog
 import com.transitpulse.designsystem.LocalEntitlements
+import com.transitpulse.designsystem.LocalBottomBarInset
 import com.transitpulse.designsystem.MenuGroup
 import com.transitpulse.designsystem.MenuRow
 import com.transitpulse.designsystem.MessagesScreen
@@ -117,11 +119,11 @@ internal fun CompanyWorkspace(profile: Profile, session: SessionController, stat
     var messagesKey by remember { mutableIntStateOf(0) }
     val unread = rememberUnreadCount(messagesKey)
     val tabs = listOf(
-        TabItem(WsTab.HOME.name, w.tabHome, TabIcons.Home),
-        TabItem(WsTab.MESSAGES.name, w.tabMessages, TabIcons.Messages, unread),
-        TabItem(WsTab.ORDERS.name, w.tabOrders, TabIcons.Orders, state.homeToday.count { it.status == OrderStatus.PENDING }),
-        TabItem(WsTab.LOCATION.name, w.tabLocation, TabIcons.Location),
-        TabItem(WsTab.ME.name, w.tabMe, TabIcons.Me),
+        TabItem(WsTab.HOME.name, w.tabHome, TabIcons.Home, symbol = "house.fill"),
+        TabItem(WsTab.MESSAGES.name, w.tabMessages, TabIcons.Messages, unread, symbol = "message.fill"),
+        TabItem(WsTab.ORDERS.name, w.tabOrders, TabIcons.Orders, state.homeToday.count { it.status == OrderStatus.PENDING }, symbol = "doc.text.fill"),
+        TabItem(WsTab.LOCATION.name, w.tabLocation, TabIcons.Location, symbol = "location.fill"),
+        TabItem(WsTab.ME.name, w.tabMe, TabIcons.Me, symbol = "person.crop.circle.fill"),
     )
     val company = state.myCompany ?: return
     val active = company.status == CompanyStatus.ACTIVE
@@ -168,7 +170,8 @@ private fun SubPageScreen(page: SubPage, profile: Profile, company: Company, sta
     }
     Column(Modifier.fillMaxSize()) {
         PageHeader(title, onBack)
-        Column(Modifier.padding(horizontal = 16.dp).widthIn(max = 1100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // 订单、司机、车辆等列表自带滚动：整体让出悬浮底部栏的高度
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = LocalBottomBarInset.current).widthIn(max = 1100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ErrorText(state.error)
             when (page) {
                 SubPage.DRIVERS -> DriversPanel(state, model)
@@ -283,7 +286,7 @@ private fun HomeTab(
                     style = MaterialTheme.typography.bodySmall, color = if (o.driverId == null) BrandColors.Orange else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        item { Spacer(Modifier.size(16.dp)) }
+        item { BottomBarSpacer() }
     }
 }
 
@@ -324,7 +327,8 @@ private fun OrdersTab(state: AdminState, model: AdminModel, active: Boolean) {
     LaunchedEffect(Unit) { model.loadBookings(); model.loadFleet() }
     Column(Modifier.fillMaxSize()) {
         PageHeader(strings.workspace.tabOrders)
-        Column(Modifier.padding(horizontal = 16.dp).widthIn(max = 1100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // 订单、司机、车辆等列表自带滚动：整体让出悬浮底部栏的高度
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = LocalBottomBarInset.current).widthIn(max = 1100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!active) RestrictedNotice()
             ErrorText(state.error)
             BookingsPanel(state, model)
@@ -369,7 +373,7 @@ private fun LocationTab(active: Boolean) {
             item { ErrorText(error) }
             if (loaded && rows.isEmpty()) item { Text(w.noDrivers, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(sorted, key = { it.driverId }) { d -> DriverLocationCard(d) { url -> uri.openUri(url) } }
-            item { Spacer(Modifier.size(16.dp)) }
+            item { BottomBarSpacer() }
         }
     }
 }
@@ -458,7 +462,7 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
             HorizontalDivider(); MenuRow(t.compliance.legalCenter) { legal = true }
         }
         OutlinedButton(onClick = session::signOut, modifier = Modifier.fillMaxWidth()) { Text(t.signOut) }
-        Spacer(Modifier.size(16.dp))
+        BottomBarSpacer()
     }
 }
 

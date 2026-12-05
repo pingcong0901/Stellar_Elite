@@ -9,6 +9,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -95,10 +105,39 @@ object TabIcons {
 // 底部五页框架
 // =====================================================================
 
-data class TabItem(val key: String, val label: String, val icon: ImageVector, val badge: Int = 0)
+/** 底部栏的一项；[symbol] 是 iOS 原生底部栏用的 SF Symbols 名称。 */
+data class TabItem(val key: String, val label: String, val icon: ImageVector, val badge: Int = 0, val symbol: String = "circle")
 
+/** 底部五页框架在场时为 true：外壳不再给底部加安全区留白，由底部栏自己处理。 */
+internal val LocalTabBarCount = staticCompositionLocalOf<MutableIntState?> { null }
+
+/** 原生玻璃底部栏会盖在内容上，列表末尾需要留出的高度。 */
+val LocalBottomBarInset = compositionLocalOf { 0.dp }
+
+/** 列表末尾的留白（避开悬浮的底部栏）。 */
+@Composable
+fun BottomBarSpacer() = Spacer(Modifier.height(16.dp + LocalBottomBarInset.current))
+
+/**
+ * 底部五页框架。iOS 用系统原生 UITabBar（iOS 26 起为液态玻璃，悬浮在内容上方）；
+ * Android / 桌面用 Material 底部导航。
+ */
 @Composable
 fun BottomTabScaffold(tabs: List<TabItem>, selected: String, onSelect: (String) -> Unit, content: @Composable () -> Unit) {
+    val counter = LocalTabBarCount.current
+    DisposableEffect(counter) {
+        counter?.let { it.intValue++ }
+        onDispose { counter?.let { it.intValue-- } }
+    }
+    if (hasNativeTabBar) {
+        val bottom = WindowInsets.systemBars.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
+        Box(Modifier.fillMaxSize()) {
+            CompositionLocalProvider(LocalBottomBarInset provides nativeTabBarHeight.dp + bottom) { content() }
+            NativeTabBar(tabs, selected, onSelect,
+                Modifier.align(Alignment.BottomCenter).padding(bottom = bottom).fillMaxWidth().height(nativeTabBarHeight.dp))
+        }
+        return
+    }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         NavigationBar {
@@ -200,7 +239,7 @@ fun MessagesScreen(onChanged: () -> Unit = {}) {
                     }
                 }
             }
-            item { Spacer(Modifier.size(16.dp)) }
+            item { BottomBarSpacer() }
         }
     }
 }
@@ -365,7 +404,7 @@ fun SubscriptionScreen(isOwner: Boolean, onBack: (() -> Unit)? = null) {
                     }
                 }
             }
-            item { Spacer(Modifier.size(24.dp)) }
+            item { BottomBarSpacer() }
         }
     }
 }

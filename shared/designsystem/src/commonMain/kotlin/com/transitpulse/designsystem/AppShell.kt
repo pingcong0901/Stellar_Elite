@@ -1,5 +1,13 @@
 package com.transitpulse.designsystem
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.mutableIntStateOf
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,11 +90,19 @@ fun TransitPulseAppShell(
     }
     CompositionLocalProvider(LocalStrings provides t, LocalLegalLanguage provides LegalLanguage.resolve(systemTag, t.language)) {
         TransitPulseTheme(darkTheme = darkTheme) {
+            // 全面屏：底色铺满屏幕，内容避开状态栏 / 刘海；底部安全区由底部五页框架或这里处理
+            val tabBars = remember { mutableIntStateOf(0) }
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+              Box(
+                  Modifier.fillMaxSize()
+                      .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                      .then(if (tabBars.intValue == 0) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)) else Modifier),
+              ) {
+              CompositionLocalProvider(LocalTabBarCount provides tabBars) {
                 UpdatePrompt(buildInfo)
                 if (session == null || state == null) {
                     MessageScreen(t.notConfiguredTitle, t.notConfiguredMessage)
-                    return@Surface
+                    return@CompositionLocalProvider
                 }
                 val profile = state.profile
                 when {
@@ -109,6 +125,8 @@ fun TransitPulseAppShell(
                         }
                     }
                 }
+              }
+              }
             }
         }
     }

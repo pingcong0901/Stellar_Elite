@@ -13,6 +13,7 @@ import com.transitpulse.core.i18n.workspace
 import com.transitpulse.core.i18n.verification
 import com.transitpulse.core.model.formatMoney
 import com.transitpulse.designsystem.BottomTabScaffold
+import com.transitpulse.designsystem.BottomBarSpacer
 import com.transitpulse.designsystem.LegalCenterDialog
 import com.transitpulse.designsystem.LocationUpdates
 import com.transitpulse.designsystem.MenuGroup
@@ -138,11 +139,11 @@ private fun DriverHome(profile: Profile, session: SessionController) {
     var messagesKey by remember { mutableIntStateOf(0) }
     val unread = rememberUnreadCount(messagesKey)
     val tabs = listOf(
-        TabItem(DriverTab.HOME.name, w.tabHome, TabIcons.Home),
-        TabItem(DriverTab.MESSAGES.name, w.tabMessages, TabIcons.Messages, unread),
-        TabItem(DriverTab.ORDERS.name, w.tabOrders, TabIcons.Orders, state.jobs.size),
-        TabItem(DriverTab.FINANCE.name, w.tabFinance, TabIcons.Finance),
-        TabItem(DriverTab.ME.name, w.tabMe, TabIcons.Me),
+        TabItem(DriverTab.HOME.name, w.tabHome, TabIcons.Home, symbol = "house.fill"),
+        TabItem(DriverTab.MESSAGES.name, w.tabMessages, TabIcons.Messages, unread, symbol = "message.fill"),
+        TabItem(DriverTab.ORDERS.name, w.tabOrders, TabIcons.Orders, state.jobs.size, symbol = "doc.text.fill"),
+        TabItem(DriverTab.FINANCE.name, w.tabFinance, TabIcons.Finance, symbol = "creditcard.fill"),
+        TabItem(DriverTab.ME.name, w.tabMe, TabIcons.Me, symbol = "person.crop.circle.fill"),
     )
     BottomTabScaffold(tabs, tab.name, { tab = DriverTab.valueOf(it); if (it == DriverTab.MESSAGES.name) messagesKey++ }) {
         when (tab) {
@@ -200,7 +201,7 @@ private fun DriverHomeTab(profile: Profile, state: DriverHomeState, model: Drive
             if (state.jobs.isEmpty()) item { Text(if (state.loading) t.loading else "${f.noJobs}\n${f.driverWaitHint}", style = MaterialTheme.typography.bodySmall) }
             items(state.jobs.take(3), key = { it.id }) { job -> JobCard(job, state.plate(job.vehicleId), state.loading, model) }
         }
-        item { Spacer(Modifier.size(16.dp)) }
+        item { BottomBarSpacer() }
     }
 }
 
@@ -246,7 +247,7 @@ private fun DriverOrdersTab(state: DriverHomeState, model: DriverHomeModel) {
             item { ErrorText(state.error) }
             if (list.isEmpty()) item { Text(if (state.loading) t.loading else if (showHistory) w.noTrips else f.noJobs, style = MaterialTheme.typography.bodySmall) }
             items(list, key = { it.id }) { job -> JobCard(job, state.plate(job.vehicleId), state.loading, model) }
-            item { Spacer(Modifier.size(16.dp)) }
+            item { BottomBarSpacer() }
         }
     }
 }
@@ -315,7 +316,7 @@ private fun DriverFinanceTab(state: DriverHomeState) {
                 }
             }
         }
-        item { Spacer(Modifier.size(16.dp)) }
+        item { BottomBarSpacer() }
     }
 }
 
@@ -361,7 +362,7 @@ private fun DriverMeTab(profile: Profile, session: SessionController, state: Dri
             if (state.onDuty) model.setDuty(false)
             session.signOut()
         }, modifier = Modifier.fillMaxWidth()) { Text(t.signOut) }
-        Spacer(Modifier.size(16.dp))
+        BottomBarSpacer()
     }
 }
 

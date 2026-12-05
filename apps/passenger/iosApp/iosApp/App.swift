@@ -7,7 +7,7 @@ import PassengerApp
 struct TransitPulseApp: App {
     var body: some Scene {
         WindowGroup {
-            ComposeView().ignoresSafeArea(.keyboard)
+            ComposeView().ignoresSafeArea()
         }
     }
 }
