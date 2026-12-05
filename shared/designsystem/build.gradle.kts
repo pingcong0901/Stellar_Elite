@@ -41,6 +41,11 @@ kotlin {
         androidMain.dependencies {
             // 定位权限请求
             implementation(libs.androidx.activity.compose)
+            // 聊天内置相机（拍照 + 小视频）
+            implementation(libs.androidx.camera.camera2)
+            implementation(libs.androidx.camera.lifecycle)
+            implementation(libs.androidx.camera.video)
+            implementation(libs.androidx.camera.view)
         }
     }
 }

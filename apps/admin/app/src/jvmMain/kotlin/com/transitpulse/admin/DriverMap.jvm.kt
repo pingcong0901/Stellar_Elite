@@ -23,10 +23,11 @@ import com.transitpulse.core.i18n.workspace
 import com.transitpulse.designsystem.strings
 import org.jetbrains.skia.Image as SkiaImage
 import org.koin.compose.koinInject
+import com.transitpulse.designsystem.GeoFix
 
-/** 桌面：服务器生成的静态地图（随司机位置一起刷新）；司机用字母标注，与下方列表对应。 */
+/** 桌面：服务器生成的静态地图（桌面不定位，[me] 不使用）（随司机位置一起刷新）；司机用字母标注，与下方列表对应。 */
 @Composable
-actual fun DriverMap(pins: List<MapPin>, refreshKey: Int, dark: Boolean, modifier: Modifier, onLabels: (Map<String, String>) -> Unit): Boolean {
+actual fun DriverMap(pins: List<MapPin>, refreshKey: Int, dark: Boolean, modifier: Modifier, me: GeoFix?, bottomPadding: Int, onLabels: (Map<String, String>) -> Unit): Boolean {
     val repo: LocationRepository = koinInject()
     val language = strings.language.code
     var image by remember { mutableStateOf<ImageBitmap?>(null) }

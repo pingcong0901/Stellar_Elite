@@ -1,5 +1,19 @@
 package com.transitpulse.admin
 
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
+import androidx.compose.material3.Surface
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import com.transitpulse.designsystem.GeoFix
+import com.transitpulse.designsystem.LocationUpdates
 import com.transitpulse.designsystem.AlertAction
 import com.transitpulse.designsystem.PlatformAlert
 import com.transitpulse.designsystem.AccessGatePrompts
@@ -86,7 +100,8 @@ import com.transitpulse.designsystem.LocalEntitlements
 import com.transitpulse.designsystem.LocalBottomBarInset
 import com.transitpulse.designsystem.MenuGroup
 import com.transitpulse.designsystem.MenuRow
-import com.transitpulse.designsystem.MessagesScreen
+import com.transitpulse.designsystem.chat.ChatHost
+import com.transitpulse.designsystem.chat.MessagesScreen
 import com.transitpulse.designsystem.OrderCard
 import com.transitpulse.designsystem.PageHeader
 import com.transitpulse.designsystem.PlanPickerDialog
@@ -172,16 +187,18 @@ internal fun CompanyWorkspace(profile: Profile, session: SessionController, stat
         }
     }
     CompositionLocalProvider(LocalEntitlements provides entitlements, LocalAccessGate provides gate) {
-        BottomTabScaffold(tabs, tab.name, { tab = WsTab.valueOf(it); sub = null; if (it == WsTab.MESSAGES.name) messagesKey++ }) {
-            val page = sub
-            if (page != null) {
-                SubPageScreen(page, profile, company, state, model) { sub = null; entKey++ }
-            } else when (tab) {
-                WsTab.HOME -> HomeTab(profile, state, model, entitlements, open = open, openOrders = { tab = WsTab.ORDERS })
-                WsTab.MESSAGES -> MessagesScreen(onChanged = { messagesKey++ })
-                WsTab.ORDERS -> OrdersTab(state, model)
-                WsTab.LOCATION -> LocationTab()
-                WsTab.ME -> MeTab(profile, session, company, open = open)
+        ChatHost {
+            BottomTabScaffold(tabs, tab.name, { tab = WsTab.valueOf(it); sub = null; if (it == WsTab.MESSAGES.name) messagesKey++ }) {
+                val page = sub
+                if (page != null) {
+                    SubPageScreen(page, profile, company, state, model) { sub = null; entKey++ }
+                } else when (tab) {
+                    WsTab.HOME -> HomeTab(profile, state, model, entitlements, open = open, openOrders = { tab = WsTab.ORDERS })
+                    WsTab.MESSAGES -> MessagesScreen(onChanged = { messagesKey++ })
+                    WsTab.ORDERS -> OrdersTab(state, model)
+                    WsTab.LOCATION -> LocationTab()
+                    WsTab.ME -> MeTab(profile, session, company, open = open)
+                }
             }
         }
         AccessGatePrompts(gate)
@@ -358,14 +375,7 @@ private fun OrdersTab(state: AdminState, model: AdminModel) {
         // 订单每 30 秒自动刷新
         while (true) { model.loadBookings(); delay(30_000) }
     }
-    Column(Modifier.fillMaxSize()) {
-        PageHeader(strings.workspace.tabOrders)
-        // 订单、司机、车辆等列表自带滚动：整体让出悬浮底部栏的高度
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = LocalBottomBarInset.current).widthIn(max = 1100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            ErrorText(state.error)
-            BookingsPanel(state, model)
-        }
-    }
+    OrdersScreen(state, model)
 }
 
 // ---------------------------------------------------------------------
@@ -399,24 +409,45 @@ private fun LocationTab() {
     }
     var labels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    Column(Modifier.fillMaxSize()) {
-        PageHeader(w.locationTitle)
-        // 地图常驻（没有司机时显示吉隆坡）；位置每 20 秒自动刷新
+    // 管理员自己的位置：只用来把地图默认移到当前位置（不上传、不保存）
+    var me by remember { mutableStateOf<GeoFix?>(null) }
+    LocationUpdates(active = true, onFix = { fix -> if (me == null) me = fix }, onDenied = {})
+    val density = LocalDensity.current
+    var overlayPx by remember { mutableIntStateOf(0) }
+    val bottomInset = LocalBottomBarInset.current
+    // 全屏地图（没有司机时也显示）；司机卡片浮在地图底部，位置每 20 秒自动刷新
+    Box(Modifier.fillMaxSize()) {
         var mapAvailable by remember { mutableStateOf(true) }
-        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(340.dp).clip(RoundedCornerShape(16.dp))) {
-            mapAvailable = DriverMap(pins, 0, dark, Modifier.fillMaxSize()) { labels = it }
+        mapAvailable = DriverMap(pins, 0, dark, Modifier.fillMaxSize(), me = me,
+            bottomPadding = overlayPx + with(density) { bottomInset.roundToPx() }) { labels = it }
+        if (!mapAvailable) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+            Text(w.mapPending, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(24.dp))
         }
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp).widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Text(w.locationHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp)) }
-            if (!mapAvailable) item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                    Text(w.mapPending, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
+        // 顶部标题（毛玻璃胶囊，悬浮在地图上）
+        Surface(
+            shape = RoundedCornerShape(50), tonalElevation = 2.dp, shadowElevation = 4.dp,
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+            modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(top = 8.dp),
+        ) {
+            Text(w.locationTitle + if (pins.isNotEmpty()) " · ${pins.size}" else "", style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        }
+        // 底部：司机 / 车辆卡片（横向滑动），在底部栏上方
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = bottomInset + 8.dp)
+                .onSizeChanged { overlayPx = it.height },
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            error?.let { ErrorText(it) }
+            if (loaded && rows.isEmpty()) Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                modifier = Modifier.padding(horizontal = 16.dp)) {
+                Text(w.noDrivers, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(14.dp))
+            }
+            if (sorted.isNotEmpty()) LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(sorted, key = { it.driverId }) { d ->
+                    Box(Modifier.width(300.dp)) { DriverLocationCard(d, labels[d.driverId]) { url -> uri.openUri(url) } }
                 }
             }
-            item { ErrorText(error) }
-            if (loaded && rows.isEmpty()) item { Text(w.noDrivers, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(sorted, key = { it.driverId }) { d -> DriverLocationCard(d, labels[d.driverId]) { url -> uri.openUri(url) } }
-            item { BottomBarSpacer() }
         }
     }
 }
@@ -430,7 +461,8 @@ private fun DriverLocationCard(d: DriverLocation, mapLabel: String?, openUrl: (S
         DriverOnlineStatus.BUSY -> w.onTrip to BrandColors.Royal
         DriverOnlineStatus.OFFLINE -> w.offDuty to MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text((mapLabel?.let { "[$it] " } ?: "") + (d.fullName ?: t.unnamed), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))

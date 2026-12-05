@@ -1,6 +1,7 @@
 package com.transitpulse.core.di
 
 import com.transitpulse.core.data.AuthRepository
+import com.transitpulse.core.data.ChatRepository
 import com.transitpulse.core.data.CompanyRepository
 import com.transitpulse.core.data.ComplianceRepository
 import com.transitpulse.core.data.StaffRepository
@@ -44,4 +45,5 @@ fun coreModule(config: SupabaseConfig = SupabaseConfig.Default): Module = module
     single { LocationRepository(get()) }
     single { OperationsRepository(get()) }
     single { AdvancedRepository(get()) }
+    single { ChatRepository(get()) }
 }

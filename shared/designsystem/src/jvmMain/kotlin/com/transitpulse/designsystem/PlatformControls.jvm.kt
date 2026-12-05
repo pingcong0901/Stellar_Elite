@@ -1,0 +1,21 @@
+package com.transitpulse.designsystem
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+
+@Composable
+actual fun PlatformSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier) =
+    MaterialSegmented(options, selected, onSelect, modifier)
+
+@Composable
+actual fun PlatformMenuButton(symbol: String, icon: ImageVector, contentDescription: String, actions: List<MenuAction>, circle: Boolean, modifier: Modifier) =
+    MaterialMenuButton(icon, contentDescription, actions, circle, modifier)
+
+@Composable
+actual fun PlatformCircleButton(symbol: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier) =
+    MaterialCircleButton(icon, contentDescription, onClick, modifier)
+
+@Composable
+actual fun PlatformIconButton(symbol: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier) =
+    MaterialIconButton(icon, contentDescription, onClick, modifier)

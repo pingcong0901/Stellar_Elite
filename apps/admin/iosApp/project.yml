@@ -38,9 +38,10 @@ targets:
         # Google 地图 Key（限定本 Bundle ID）：CI 用 GitHub Secret MAPS_API_KEY_IOS 作为构建设置传入
         GMSApiKey: $(MAPS_API_KEY_IOS)
         # KYC / 车辆认证：拍摄或选择证件照片
-        NSCameraUsageDescription: 用于拍摄身份证、护照及车辆证件，完成 KYC 与车辆认证。
-        NSPhotoLibraryUsageDescription: 用于从相册选择身份证、护照及车辆证件照片，完成认证。
-        NSLocationWhenInUseUsageDescription: 调度地图（Google 地图）需要此项说明；后台端只显示上班司机的位置，不会读取、上报或保存你的位置。
+        NSCameraUsageDescription: 用于拍摄证件完成 KYC 与车辆认证，以及在聊天中拍照、录制小视频和视频通话。
+        NSPhotoLibraryUsageDescription: 用于从相册选择证件照片完成认证，以及在聊天中发送照片和视频。
+        NSMicrophoneUsageDescription: 用于在聊天中录制语音讯息、录制小视频，以及语音 / 视频通话。
+        NSLocationWhenInUseUsageDescription: 定位页地图默认显示你当前的位置（只在本机显示）；在聊天中你可以主动发送或共享位置给对方。除此之外不会上传或保存你的位置。
         UILaunchScreen: {}
         # Compose Multiplatform 要求：允许 120Hz 刷新，缺少时运行即报错
         CADisableMinimumFrameDurationOnPhone: true

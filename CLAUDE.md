@@ -17,7 +17,8 @@
 - 客户端（乘客端）只能以“企业专属入口”（`companies.customer_channel = 'invite_only'`，平台开通）方式开放：不得做公开的企业列表、推荐或撮合，以免被认定为需要牌照的中介平台。
 - 认证：老板的企业资料（含 K_BIS_INFO）、所有人的 KYC、车辆认证由数据库函数自动检测（`company_profile_issues` / `kyc_issues` / `vehicle_issues`），证件存私有 bucket `verification`；过期或未通过即冻结（`company_verification_ok`、`actor_frozen()`、`assign_booking` 校验）。证件识别与地图搜索走 Edge Functions（`supabase/functions`，密钥 `GOOGLE_CLOUD_API_KEY` 只放在 Supabase Secrets）。
 - 套餐：`companies.tier`（starter / business / professional / enterprise）+ 增购配额 + 加购模块（`addons`）；配额与模块由数据库强制（`company_limits`、`company_has_feature`、配额触发器），价格、功能表与可加购范围在迁移 `tier_quota` / `tier_features` / `tier_addon_options` 与 `Plans.kt` 两处同步修改；付款线下，平台用 `apply_subscription()` 开通。
-- 站内讯息由触发器写入 `notifications`（客户端只读）；司机位置只在上班时通过 `report_location()` 上报，下班清除，平台管理员不看司机位置。
+- 站内讯息由触发器写入 `notifications`（客户端只读，讯息页右上角铃铛查看）；聊天（单聊 / 群聊）只限本公司成员：`conversations` / `conversation_members` / `chat_messages`（回执靠成员的 `last_delivered_at` / `last_read_at`），附件在私有 bucket `chat`（50MB），通话信令在 `calls`，音视频走腾讯云 TRTC；司机位置只在上班时通过 `report_location()` 上报，下班清除，平台管理员不看司机位置。
+- **完整功能清单 `docs/FEATURES.md`**：平台全部功能毫无遗漏记录在此（含套餐 / 加购 / 配额、数据库强制点、各端功能地图、已知限制），新增、修改、删除任何功能或调整套餐时，必须在同一次提交里同步更新，方便落地后调整订阅套餐。
 - 依赖版本统一在 `gradle/libs.versions.toml` 中管理。
 - iOS 工程在 `apps/*/iosApp`（XcodeGen 的 `project.yml`，`.xcodeproj` 不入库）；推送后 `.github/workflows/ios.yml` 上传 TestFlight。
 - 安装包不提交到开发分支：推送后由 `.github/workflows/release.yml` 打包三端四平台并强制推送到 `downloads` 分支（只保留最新一版），服务器自动同步上线。
@@ -53,5 +54,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/supabase_stub.sql \
   -f supabase/migrations/20261213000000_schedule_expenses.sql \
   -f supabase/tests/schedule_expenses_test.sql \
   -f supabase/migrations/20261214000000_advanced_modules.sql \
-  -f supabase/tests/advanced_modules_test.sql   # 数据库测试（空 Postgres 16）
+  -f supabase/tests/advanced_modules_test.sql \
+  -f supabase/migrations/20261215000000_chat.sql \
+  -f supabase/tests/chat_test.sql   # 数据库测试（空 Postgres 16）
 ```

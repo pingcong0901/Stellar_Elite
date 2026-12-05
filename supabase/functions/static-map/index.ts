@@ -4,6 +4,8 @@
 //
 // POST { "width": 640, "height": 400, "dark": false, "language": "zh" }
 //   → { "image": "<base64 PNG>", "labels": [{ "driver_id": "...", "label": "A" }] }
+// 聊天里的位置讯息 / 发送位置页：POST { "center": { "lat": 3.1, "lng": 101.6 }, "zoom": 16, ... } → 以该点为中心、带一个红色标记的地图
+//   （只是一张地图图片，不涉及任何人的位置数据；仍要求已登录）
 import { googleKey, json, userClient } from "../_shared/auth.ts";
 
 const LABELS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -24,6 +26,25 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { /* 用默认值 */ }
   const width = Math.min(640, Math.max(200, Number(body.width) || 640));
   const height = Math.min(640, Math.max(200, Number(body.height) || 400));
+
+  if (body.center && typeof body.center === "object") {
+    const lat = Number(body.center.lat), lng = Number(body.center.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+      return json({ error: "bad_center" }, 400);
+    }
+    const zoom = Math.min(20, Math.max(3, Math.round(Number(body.zoom) || 16)));
+    const point = `${lat.toFixed(5)},${lng.toFixed(5)}`;
+    const url = new URL("https://maps.googleapis.com/maps/api/staticmap");
+    url.searchParams.set("size", `${width}x${height}`);
+    url.searchParams.set("scale", "2");
+    url.searchParams.set("center", point);
+    url.searchParams.set("zoom", String(zoom));
+    url.searchParams.set("markers", `color:red|${point}`);
+    url.searchParams.set("language", body.language === "zh" ? "zh-CN" : "en");
+    url.searchParams.set("key", key);
+    if (body.dark === true) for (const s of DARK_STYLE) url.searchParams.append("style", s);
+    return await imageResponse(url, []);
+  }
 
   const { data, error } = await client.rpc("company_driver_locations");
   if (error) return json({ error: "forbidden" }, 403);
@@ -53,10 +74,14 @@ Deno.serve(async (req) => {
     });
     if (rows.length === 1) url.searchParams.set("zoom", "14");
   }
+  return await imageResponse(url, labels);
+});
+
+async function imageResponse(url: URL, labels: { driver_id: string; label: string }[]): Promise<Response> {
   const resp = await fetch(url);
   if (!resp.ok) return json({ error: "maps_failed", status: resp.status }, 502);
   const bytes = new Uint8Array(await resp.arrayBuffer());
   let bin = "";
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return json({ image: btoa(bin), labels });
-});
+}

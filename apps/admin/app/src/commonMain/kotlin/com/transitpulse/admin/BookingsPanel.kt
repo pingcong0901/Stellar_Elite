@@ -115,14 +115,32 @@ internal fun BookingsPanel(state: AdminState, model: AdminModel) {
         }
     }
 
-    when (val d = dialog) {
+    BookingDialogHost(dialog, state, model) { dialog = null }
+}
+
+@Composable
+private fun BookingDialogHost(dialog: BookingDialog?, state: AdminState, model: AdminModel, onDismiss: () -> Unit) {
+    when (dialog) {
         null -> {}
-        is BookingDialog.Edit -> BookingEditDialog(d.order, state, model) { dialog = null }
-        is BookingDialog.Dispatch -> DispatchDialog(d.order, state, model) { dialog = null }
-        is BookingDialog.Payment -> PaymentDialog(d.order, model) { dialog = null }
-        is BookingDialog.Trip -> TripDialog(d.order, model) { dialog = null }
-        is BookingDialog.Cancel -> CancelDialog(d.order, model) { dialog = null }
+        is BookingDialog.Edit -> BookingEditDialog(dialog.order, state, model, onDismiss)
+        is BookingDialog.Dispatch -> DispatchDialog(dialog.order, state, model, onDismiss)
+        is BookingDialog.Payment -> PaymentDialog(dialog.order, model, onDismiss)
+        is BookingDialog.Trip -> TripDialog(dialog.order, model, onDismiss)
+        is BookingDialog.Cancel -> CancelDialog(dialog.order, model, onDismiss)
     }
+}
+
+/** 新建 / 编辑订单（新版订单页的 + 按钮）。 */
+@Composable
+internal fun BookingEditor(order: Order?, state: AdminState, model: AdminModel, onDismiss: () -> Unit) =
+    BookingEditDialog(order, state, model, onDismiss)
+
+/** 订单详情里的操作按钮（派车、收款、行程、取消、编辑）。 */
+@Composable
+internal fun BookingActionsFor(order: Order, state: AdminState, model: AdminModel) {
+    var dialog by remember { mutableStateOf<BookingDialog?>(null) }
+    BookingActions(order, state.loading, model) { dialog = it }
+    BookingDialogHost(dialog, state, model) { dialog = null }
 }
 
 @Composable

@@ -1,0 +1,159 @@
+package com.transitpulse.designsystem
+
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
+import androidx.compose.ui.viewinterop.UIKitInteropProperties
+import androidx.compose.ui.viewinterop.UIKitView
+import kotlinx.cinterop.ExperimentalForeignApi
+import platform.UIKit.UIAction
+import platform.UIKit.UIButton
+import platform.UIKit.UIButtonConfiguration
+import platform.UIKit.UIButtonConfigurationCornerStyleCapsule
+import platform.UIKit.UIButtonTypeSystem
+import platform.UIKit.UIColor
+import platform.UIKit.UIControlEventPrimaryActionTriggered
+import platform.UIKit.UIControlEventValueChanged
+import platform.UIKit.UIControlStateNormal
+import platform.UIKit.UIDevice
+import platform.UIKit.UIImage
+import platform.UIKit.UIImageSymbolConfiguration
+import platform.UIKit.UIImageSymbolWeightSemibold
+import platform.UIKit.accessibilityLabel
+import platform.UIKit.UIMenu
+import platform.UIKit.UIMenuElementAttributesDestructive
+import platform.UIKit.UISegmentedControl
+
+private val iosMajor: Int = UIDevice.currentDevice.systemVersion.substringBefore('.').toIntOrNull() ?: 0
+
+private fun Color.toUi() = UIColor(red = red.toDouble(), green = green.toDouble(), blue = blue.toDouble(), alpha = alpha.toDouble())
+
+/** iOS：原生 UISegmentedControl。 */
+@OptIn(ExperimentalForeignApi::class)
+@Composable
+actual fun PlatformSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
+    val select by rememberUpdatedState(onSelect)
+    val style = interfaceStyle()
+    val key = options.joinToString("|")
+    androidx.compose.runtime.key(key) {
+        UIKitView(
+            factory = {
+                UISegmentedControl(items = options).apply {
+                    addAction(UIAction.actionWithHandler { _ -> select(selectedSegmentIndex.toInt()) }, forControlEvents = UIControlEventValueChanged)
+                }
+            },
+            update = { control ->
+                control.overrideUserInterfaceStyle = style
+                if (control.selectedSegmentIndex.toInt() != selected) control.selectedSegmentIndex = selected.toLong()
+            },
+            modifier = modifier.height(32.dp),
+            properties = UIKitInteropProperties(interactionMode = UIKitInteropInteractionMode.NonCooperative, isNativeAccessibilityEnabled = true),
+        )
+    }
+}
+
+private fun symbolImage(name: String, pointSize: Double) =
+    UIImage.systemImageNamed(name, withConfiguration = UIImageSymbolConfiguration.configurationWithPointSize(pointSize, weight = UIImageSymbolWeightSemibold))
+
+/** 圆形按钮：iOS 26 起为液态玻璃（突出样式），更早为实心圆。 */
+private fun circleConfiguration(symbol: String, tint: UIColor): UIButtonConfiguration {
+    val c = if (iosMajor >= 26) UIButtonConfiguration.prominentGlassButtonConfiguration() else UIButtonConfiguration.filledButtonConfiguration()
+    c.image = symbolImage(symbol, 20.0)
+    c.cornerStyle = UIButtonConfigurationCornerStyleCapsule
+    c.baseBackgroundColor = tint
+    c.baseForegroundColor = UIColor.whiteColor
+    return c
+}
+
+private fun plainConfiguration(symbol: String): UIButtonConfiguration {
+    val c = if (iosMajor >= 26) UIButtonConfiguration.glassButtonConfiguration() else UIButtonConfiguration.plainButtonConfiguration()
+    c.image = symbolImage(symbol, 17.0)
+    c.cornerStyle = UIButtonConfigurationCornerStyleCapsule
+    return c
+}
+
+private fun menuOf(actions: List<MenuAction>) = UIMenu.menuWithChildren(actions.map { a ->
+    UIAction.actionWithTitle(a.label, image = a.symbol?.let { UIImage.systemImageNamed(it) }, identifier = null) { _ -> a.onClick() }.apply {
+        if (a.destructive) attributes = UIMenuElementAttributesDestructive
+    }
+})
+
+/** iOS：UIButton + 原生 UIMenu（点一下即弹出）。 */
+@OptIn(ExperimentalForeignApi::class)
+@Composable
+actual fun PlatformMenuButton(symbol: String, icon: ImageVector, contentDescription: String, actions: List<MenuAction>, circle: Boolean, modifier: Modifier) {
+    val style = interfaceStyle()
+    val tint = MaterialTheme.colorScheme.primary.toUi()
+    val current by rememberUpdatedState(actions)
+    UIKitView(
+        factory = {
+            UIButton.buttonWithType(UIButtonTypeSystem).apply {
+                showsMenuAsPrimaryAction = true
+                accessibilityLabel = contentDescription
+            }
+        },
+        update = { b ->
+            b.overrideUserInterfaceStyle = style
+            b.configuration = if (circle) circleConfiguration(symbol, tint) else plainConfiguration(symbol)
+            b.tintColor = tint
+            b.menu = menuOf(current)
+        },
+        modifier = modifier.size(if (circle) 56.dp else 40.dp),
+        properties = UIKitInteropProperties(interactionMode = UIKitInteropInteractionMode.NonCooperative, isNativeAccessibilityEnabled = true),
+    )
+}
+
+/** iOS：原生圆形按钮。 */
+@OptIn(ExperimentalForeignApi::class)
+@Composable
+actual fun PlatformCircleButton(symbol: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier) {
+    val style = interfaceStyle()
+    val tint = MaterialTheme.colorScheme.primary.toUi()
+    val click by rememberUpdatedState(onClick)
+    UIKitView(
+        factory = {
+            UIButton.buttonWithType(UIButtonTypeSystem).apply {
+                accessibilityLabel = contentDescription
+                addAction(UIAction.actionWithHandler { _ -> click() }, forControlEvents = UIControlEventPrimaryActionTriggered)
+            }
+        },
+        update = { b ->
+            b.overrideUserInterfaceStyle = style
+            b.configuration = circleConfiguration(symbol, tint)
+        },
+        modifier = modifier.size(56.dp),
+        properties = UIKitInteropProperties(interactionMode = UIKitInteropInteractionMode.NonCooperative, isNativeAccessibilityEnabled = true),
+    )
+}
+
+/** iOS：原生图标按钮（iOS 26 起为玻璃圆钮）。 */
+@OptIn(ExperimentalForeignApi::class)
+@Composable
+actual fun PlatformIconButton(symbol: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier) {
+    val style = interfaceStyle()
+    val tint = MaterialTheme.colorScheme.primary.toUi()
+    val click by rememberUpdatedState(onClick)
+    UIKitView(
+        factory = {
+            UIButton.buttonWithType(UIButtonTypeSystem).apply {
+                accessibilityLabel = contentDescription
+                addAction(UIAction.actionWithHandler { _ -> click() }, forControlEvents = UIControlEventPrimaryActionTriggered)
+            }
+        },
+        update = { b ->
+            b.overrideUserInterfaceStyle = style
+            b.configuration = plainConfiguration(symbol)
+            b.tintColor = tint
+        },
+        modifier = modifier.size(40.dp),
+        properties = UIKitInteropProperties(interactionMode = UIKitInteropInteractionMode.NonCooperative, isNativeAccessibilityEnabled = true),
+    )
+}

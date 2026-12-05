@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.transitpulse.designsystem.GeoFix
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.LatLng
@@ -24,7 +25,7 @@ import com.google.maps.android.compose.rememberCameraPositionState
 private val KualaLumpur = LatLng(3.1390, 101.6869)
 
 @Composable
-actual fun DriverMap(pins: List<MapPin>, refreshKey: Int, dark: Boolean, modifier: Modifier, onLabels: (Map<String, String>) -> Unit): Boolean {
+actual fun DriverMap(pins: List<MapPin>, refreshKey: Int, dark: Boolean, modifier: Modifier, me: GeoFix?, bottomPadding: Int, onLabels: (Map<String, String>) -> Unit): Boolean {
     val context = LocalContext.current
     val hasKey = remember {
         runCatching {
@@ -34,20 +35,29 @@ actual fun DriverMap(pins: List<MapPin>, refreshKey: Int, dark: Boolean, modifie
     }
     if (!hasKey) return false
     val camera = rememberCameraPositionState { position = com.google.android.gms.maps.model.CameraPosition.fromLatLngZoom(KualaLumpur, 10f) }
-    // 第一次有司机位置时自动缩放到全部司机；之后保持用户自己的缩放
+    // 默认以管理员当前位置为中心；拿不到位置时第一次有司机位置就缩放到全部司机
+    var centeredOnMe by remember { mutableStateOf(false) }
     var fitted by remember { mutableStateOf(false) }
+    LaunchedEffect(me != null) {
+        if (me == null || centeredOnMe) return@LaunchedEffect
+        runCatching { camera.animate(CameraUpdateFactory.newLatLngZoom(LatLng(me.lat, me.lng), 13f)) }
+        centeredOnMe = true
+    }
     LaunchedEffect(pins.isNotEmpty(), refreshKey) {
-        if (pins.isEmpty() || (fitted && refreshKey == 0)) return@LaunchedEffect
+        if (pins.isEmpty() || centeredOnMe || (fitted && refreshKey == 0)) return@LaunchedEffect
         val update = if (pins.size == 1) CameraUpdateFactory.newLatLngZoom(LatLng(pins[0].lat, pins[0].lng), 14f)
         else CameraUpdateFactory.newLatLngBounds(LatLngBounds.builder().apply { pins.forEach { include(LatLng(it.lat, it.lng)) } }.build(), 120)
         runCatching { camera.animate(update) }
         fitted = true
     }
+    val density = androidx.compose.ui.platform.LocalDensity.current
     GoogleMap(
         modifier = modifier,
         cameraPositionState = camera,
-        properties = MapProperties(mapStyleOptions = if (dark) MapStyleOptions(DARK_MAP_STYLE) else null),
-        uiSettings = MapUiSettings(zoomControlsEnabled = true, mapToolbarEnabled = false, myLocationButtonEnabled = false),
+        // me 不为空说明已有定位权限：显示系统蓝点（只在本机显示）
+        properties = MapProperties(mapStyleOptions = if (dark) MapStyleOptions(DARK_MAP_STYLE) else null, isMyLocationEnabled = me != null),
+        uiSettings = MapUiSettings(zoomControlsEnabled = false, mapToolbarEnabled = false, myLocationButtonEnabled = me != null),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = with(density) { bottomPadding.toDp() }),
     ) {
         pins.forEach { p ->
             Marker(

@@ -179,15 +179,16 @@ fun PageHeader(title: String, onBack: (() -> Unit)? = null, actions: @Composable
     }
 }
 
-/** 未读讯息数（每 60 秒刷新；[refreshKey] 变化时立即刷新）。 */
+/** 未读数 = 未读通知 + 未读聊天（每 20 秒刷新；[refreshKey] 变化时立即刷新）。 */
 @Composable
 fun rememberUnreadCount(refreshKey: Any? = null): Int {
     val repo: MessageRepository = koinInject()
+    val chat: com.transitpulse.core.data.ChatRepository = koinInject()
     var count by remember { mutableIntStateOf(0) }
     LaunchedEffect(refreshKey) {
         while (true) {
-            runCatching { count = repo.unreadCount() }
-            delay(60_000)
+            runCatching { count = repo.unreadCount() + runCatching { chat.conversations().sumOf { it.unread }.toInt() }.getOrDefault(0) }
+            delay(20_000)
         }
     }
     return count
@@ -197,8 +198,9 @@ fun rememberUnreadCount(refreshKey: Any? = null): Int {
 // 讯息（后台端、司机端共用）
 // =====================================================================
 
+/** 通知（讯息页右上角铃铛）：待办提醒 + 全部通知（含官方通知）。 */
 @Composable
-fun MessagesScreen(onChanged: () -> Unit = {}) {
+fun NotificationsScreen(onBack: () -> Unit, onChanged: () -> Unit = {}) {
     val repo: MessageRepository = koinInject()
     val scope = rememberCoroutineScope()
     val t = strings
@@ -215,7 +217,7 @@ fun MessagesScreen(onChanged: () -> Unit = {}) {
     fun statusName(s: String) = OrderStatus.entries.firstOrNull { it.name.equals(s, ignoreCase = true) }?.let { t.status(it) } ?: s
 
     Column(Modifier.fillMaxSize()) {
-        PageHeader(w.tabMessages) {
+        PageHeader(w.notificationsTitle, onBack = onBack) {
             if (items.any { it.unread }) TextButton(onClick = {
                 scope.launch { runCatching { repo.markRead() }; reload++; onChanged() }
             }) { Text(w.markAllRead) }
@@ -227,7 +229,6 @@ fun MessagesScreen(onChanged: () -> Unit = {}) {
                 items(alerts, key = { "a-" + it.kind + it.refId + it.dueOn }) { AlertRow(it) }
                 item { Spacer(Modifier.size(4.dp)) }
             }
-            item { Text(w.notificationsTitle, style = MaterialTheme.typography.titleSmall) }
             if (loaded && items.isEmpty()) item { Text(w.noMessages, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(items, key = { it.id }) { n ->
                 val (title, body) = w.notification(n, ::statusName)

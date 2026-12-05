@@ -1,0 +1,317 @@
+# 途脉 Transit Pulse 完整功能清单
+
+> 本文件记录平台**全部**已开发功能，从 0 开发到落地持续更新，用于落地后调整订阅套餐（哪些功能放进哪个套餐、哪些可加购、哪些要另外收费）。
+> **规则**：每新增 / 修改 / 删除一项功能，都要在同一次提交里更新本文件（见 `CLAUDE.md`）。
+>
+> 标记说明：
+> - **🔒DB** = 由数据库强制（RLS / RPC / 触发器），改客户端也绕不过；
+> - **🔒UI** = 目前只在界面上限制，如要严格收费，需补数据库限制；
+> - **全部套餐** = 现在不受套餐限制，所有已开通的公司都能用。将来可以考虑把它们放进套餐或加购（见第 9 节）。
+
+最后更新：2026-12-05
+
+---
+
+## 1. 套餐与价格（现行）
+
+价格单位为马币 RM / 月。年付 = 月费 × 10（付 10 个月，用 12 个月）。
+
+| 套餐 | 代码 | 月费 | 车辆 | 管理者 | 司机 | 自带模块 |
+|---|---|---|---|---|---|---|
+| 入门版 | `starter` | 129 | 3 | 2 | 3 | 无（只有基础功能） |
+| 商务版 | `business` | 249 | 10 | 5 | 10 | Excel 导出、进阶报表、保养维修、财务台账、司机排班 |
+| 专业版 | `professional` | 449 | 30 | 10 | 30 | 商务版全部 + 部门管理、进阶权限、进阶财务、多维报表、优先支持 |
+| 企业定制版 | `enterprise` | 899 起 | 50* | 20* | 50* | 专业版全部 + 多分行、开放 API |
+
+\* 企业定制版的配额与月费可以按合同由平台填写（`custom_monthly_fee` 与增购数量）。
+
+**增购配额**（每月单价）：车辆 +1 = RM8；管理者 +1 = RM12；司机 +1 = RM4。
+
+**可加购模块**（每月单价；套餐已含的模块不能加购）：
+
+| 模块 | 单价 | 入门版可加购 | 商务版可加购 | 专业版可加购 |
+|---|---|---|---|---|
+| 财务台账 `finance_ledger` | 49 | ✅ | 已含 | 已含 |
+| 保养维修 `maintenance` | 29 | ✅ | 已含 | 已含 |
+| 进阶报表 `advanced_reports` | 39 | ✅ | 已含 | 已含 |
+| 进阶财务 `advanced_finance` | 49 | — | ✅ | 已含 |
+| 多分行 `branches` | 99 | — | ✅ | ✅ |
+
+企业定制版已包含全部模块，没有可加购的模块。
+
+**试用与宽限**：
+- 入驻审核通过后试用 14 天（平台可设 0–90 天）。试用期按 `companies.tier` 计算，默认 `business`。
+- 订阅到期后有宽限期 `grace_days`，默认 7 天。
+- 超过宽限期或被平台暂停后，不能录单、派车；进行中的行程可以走完。
+
+**付款**：线下付款。老板在 App 里提交「变更申请」（`request_subscription_change`），平台确认收款后用 `apply_subscription()` 开通，或用 `reject_subscription_request()` 退回。老板可以撤回申请（`cancel_subscription_request`）。平台不在 App 内收款。
+
+### 调整套餐时要改的地方（必须同步）
+
+1. 新增一个迁移，重新定义以下函数：
+   - `tier_quota`：配额与月费；
+   - `tier_features`：自带模块；
+   - `tier_addon_options`：可加购范围；
+   - `addon_price`：加购单价；
+   - `subscription_monthly_fee`：计价。
+2. 客户端 `shared/core/.../model/Plans.kt`：`Tier`、`Feature`、`ExtraPrice`。
+3. 如果新增模块：
+   - 在需要限制的 RPC / 触发器里加 `company_has_feature(cid, '<key>')`；
+   - 在界面入口加 `gate.run(Feature.X)`；
+   - 补字符串 `featureName`。
+4. 更新本文件第 1、2 节，以及对应的数据库测试（`plans_messages_location_test.sql`、`addon_scope_test.sql`）。
+
+---
+
+## 2. 收费模块与强制点
+
+| 模块（Feature） | 包含功能 | 最低套餐 | 加购 | 数据库强制点 | 界面入口 |
+|---|---|---|---|---|---|
+| `excel_export` Excel 导出 | 订单台账、营运报表导出 .xlsx | 商务版 | — | 🔒UI（导出在本机生成） | 订单页右上角「导出」、报表页 |
+| `advanced_reports` 进阶报表 | 趋势图、按日 / 周 / 月统计（`report_trend`） | 商务版 | RM39 | 🔒DB `require_analytics('reports','advanced_reports')` | 我的 → 营运报表 |
+| `maintenance` 保养维修 | 车辆保养维修记录 `vehicle_maintenance` | 商务版 | RM29 | 🔒DB `guard_maintenance_feature` | 车辆详情 |
+| `finance_ledger` 财务台账 | 费用报销及成本：司机报销、公司支出、审核（`company_expenses`、`review_expense`、`expense_summary`） | 商务版 | RM49 | 🔒DB `guard_company_expense` | 我的 → 费用报销 |
+| `driver_schedule` 司机排班 | 排班表、按周复制（`driver_shifts`、`copy_week_shifts`）；司机端看自己的班表 | 商务版 | — | 🔒DB `guard_driver_shift` | 我的 → 司机排班 |
+| `departments` 部门管理 | 部门、把司机 / 车辆 / 管理者分到部门 | 专业版 | — | 🔒DB `guard_org_structure` | 我的 → 部门 |
+| `advanced_permissions` 进阶权限 | 老板按模块限制管理者（订单 / 派车 / 财务 / 司机 / 车队 / 排班 / 报表 / 价格），可限定分行（`set_manager_access`） | 专业版 | — | 🔒DB `has_company_permission`、`guard_manager_scope` | 我的 → 员工 → 权限 |
+| `advanced_finance` 进阶财务 | 应收账龄（`receivables_aging`）、批量收款（`record_payments`）、单车利润（`vehicle_profit`） | 专业版 | RM49（商务版可加购） | 🔒DB `require_analytics('finance','advanced_finance')` | 我的 → 进阶财务 |
+| `multi_reports` 多维报表 | 交叉透视：司机 × 车辆 × 服务类型 × 时间（`report_pivot`） | 专业版 | — | 🔒DB `require_analytics('reports','multi_reports')` | 营运报表 → 多维 |
+| `priority_support` 优先支持 | 「我的」页显示优先客服联系方式；平台列表标记优先处理 | 专业版 | — | 🔒UI（服务承诺） | 我的 |
+| `branches` 多分行 | 分行、订单 / 司机 / 车辆归属分行、分行管理者只看本分行（`branch_visible`、`set_booking_branch`） | 企业定制版 | RM99（商务版、专业版可加购） | 🔒DB `guard_org_structure`、`guard_org_refs` | 我的 → 分行 |
+| `api` 开放 API | API 密钥（只显示一次、哈希保存）、读取订单 / 司机 / 车辆 / 报表、创建订单；每分钟 120 次；用量记录 | 企业定制版 | — | 🔒DB `api_authenticate` + Edge Function `company-api` | 我的 → API 对接（仅老板） |
+
+**配额**（车辆 / 管理者 / 司机人数）：🔒DB，由 `guard_vehicle_quota`、`guard_profile_quota`、`guard_invite_quota` 强制，超出会提示升级或增购。
+
+---
+
+## 3. 基础功能（全部套餐都有）
+
+### 3.1 入驻、账号与登录
+- 运输公司自助入驻注册（后台端），状态为待审核；平台审核通过 / 退回（写原因）；被退回后可修改资料重新提交。
+- 邮箱 + 密码登录与注册；邮件确认、忘记密码。
+- 昵称、手机号（马来西亚格式）、邮箱格式校验。
+- 管理者注册：老板生成一次性邀请码（`create_manager_invite`），可撤销邀请码（`revoke_manager_invite`）或移除管理者（`remove_manager`），这些都只限老板。
+- 司机注册：凭公司的司机邀请码加入（`join_company`）；换公司需要重新审核。
+- 注册时必须同意平台协议；协议改版后要重新同意（`pending_legal_documents`、`accept_legal_documents`）。
+- App 内版本更新提示。
+
+### 3.2 认证（🔒DB 自动检测 + 冻结）
+- **企业资料**（老板）：公司名称、注册号、地址、SSM 证件 K_BIS_INFO 扫描识别（OCR），自动检测问题（`company_profile_issues`），平台审核（`review_company_profile`）。
+- **KYC**（所有人）：MyKad / 护照拍照识别、出生日期推算，自动检测（`kyc_issues`），平台审核（`review_kyc`）。
+- **车辆认证**：行驶证、路税、保险等证件识别，自动检测（`vehicle_issues`），审核（`review_vehicle`）。
+- 证件存在私有 bucket `verification`。
+- 证件过期或认证未通过即冻结：`actor_frozen`、`company_verification_ok`，`assign_booking` 也会校验；有宽限期 `in_verification_grace`。
+- OCR 每人每天最多 30 次（`consume_ocr_quota`）。
+
+### 3.3 订单台账与调度（后台端）
+- 新建 / 整单修改订单（`save_booking`），字段包括：客户、电话、人数、行李、航班、服务类型（接送机 / 包车 / 跨境等）、包车时长、跨境、约定价格与币种、备注。
+- 派车：选司机 + 车辆（`assign_booking`），可以改派、撤回（`unassign_booking`）、取消。
+- 订单页：
+  - 右上角日期区间菜单与导出菜单（Excel / CSV）；
+  - 搜索框；
+  - 原生筛选栏：全部 / 待派车 / 进行中 / 已完成 / 已取消；
+  - 无卡片列表、订单详情；
+  - 底部栏右上方圆形 + 按钮新建订单。
+- 收款记录（`set_booking_payment`），只记录公司自己收到的款。
+- CSV 导出（全部套餐都有；Excel 见 `excel_export`）。
+- 订单状态机（`order_transition_allowed`）：待派车 → 已派车 → 前往 → 到达 → 行程中 → 完成；上车前可以取消。
+
+### 3.4 司机人事（后台端）
+- 司机资料：工号、在职状态、证件号、驾照类别与到期日、职业驾照（GDL / PSV）到期日、入职日期、紧急联系人、备注。
+- 审核、驳回、停用司机（`set_driver_verification`）。
+- 证件 30 天内到期标黄，过期标红。
+
+### 3.5 车辆车队（后台端）
+- 车辆：车牌、车型等级、座位、常用司机、路税 / 保险 / 准证 / 验车到期日、里程、状态。
+- 到期提醒（30 天内标黄，过期标红）。
+- 保养维修记录见 `maintenance` 模块。
+
+### 3.6 行程台账（司机端填写，后台查看）
+- 推进行程状态时，实际开始 / 结束时间自动记录。
+- 出发 / 结束里程（结束里程同步到车辆）。
+- 过路费、油费、停车费、其他费用、备注（`save_trip_record`）。
+
+### 3.7 营运报表（基础）
+- 按总计、司机、车辆、服务类型汇总（`company_report`），金额按币种分开。
+- 日期区间选择；CSV 导出。
+- 进阶 / 多维报表见第 2 节。
+
+### 3.8 价格（运价）
+- 按公司 + 城市 + 车型设置运价（`fare_rules`），支持多币种与多城市。
+
+### 3.9 实时地图（后台端「定位」页）
+- 全屏 Google 地图，默认定位到当前管理员的位置。
+- 显示上班中司机的位置（`company_driver_locations`），司机车辆卡片浮在地图底部（横向滑动）。
+- 司机位置只在上班时上报（`report_location`），下班清除（`clear_location_off_duty`）。
+- **平台管理员看不到司机位置**。
+
+### 3.10 讯息与通知
+- **站内通知**（`notifications`，由触发器写入，客户端只读）：订单变化、审核结果、成员加入、排班 / 报销变化、订阅变化等。讯息页右上角铃铛查看，可标记已读。
+- 底部栏「讯息」角标 = 未读通知 + 未读聊天。
+
+### 3.11 聊天（只限本公司成员）🔒DB
+- 讯息页：
+  - 右上角铃铛查看通知；
+  - 搜索框；
+  - 原生筛选栏：全部 / 已读 / 未读；
+  - 无卡片聊天列表；
+  - 底部栏右上方圆形 + 按钮：新建聊天 / 新建群聊。
+- 单聊（`start_direct_chat`）。
+- 群聊：建群、加人、改名、退群（`create_group_chat`、`add_group_members`、`rename_group_chat`、`leave_group_chat`）。
+- 讯息类型：文字、图片、视频、语音、文件、位置、实时位置、通话记录。
+- 回执状态：
+  - 1 个时钟 = 本机未发出；
+  - 1 个勾 = 已发送，对方未收到；
+  - 2 个勾 = 对方已收到未读；
+  - 2 个蓝勾 = 已读。
+  - 实现靠成员的 `last_delivered_at` / `last_read_at`。
+- 没网时先排队，恢复后自动重发；失败的可以点重试。
+- 语音：按麦克风后输入框变成录音条，显示实时波形，最长 5 分钟。
+- 自带相机：轻点拍照，长按录小视频（最长 1 分钟）；拍完显示画面，底部「取消 / 发送」。
+- 自带相册：
+  - 一次最多选 10 项照片 / 视频；
+  - 顶部可切换相簿（最近项目、个人收藏、视频、各相簿）；
+  - 选中后左下角编辑（旋转、正方形裁切）、中间输入配文、右下角发送。
+- 文件：打开系统文件选择器；单个文件上限 50MB（存储 bucket `chat` 限制）；可输入配文后发送。
+- 位置：
+  - 显示当前位置地图；
+  - 发送当前位置；
+  - 共享实时位置（30 分钟 / 1 小时 / 8 小时，可提前停止）；
+  - 周边地点，点一下直接发送（Places `searchNearby`）。
+- 附件存在私有 bucket `chat`，只有会话成员能读写（`chat_path_allowed`）。
+- 成员离开公司后，自动移出所有本公司会话。
+
+### 3.12 语音 / 视频通话（单聊）
+- 信令表 `calls`：
+  - 状态：呼叫中 → 接通 / 拒绝 / 未接（45 秒）/ 取消 / 结束 / 忙线；
+  - 相关函数：`start_call`、`answer_call`、`end_call`、`my_incoming_call`；
+  - 结束后自动写一条通话记录讯息。
+- 语音未接通：头像、名字，底部「挂断 / 接听」。
+- 语音已接通：头像、名字、时长（时:分:秒），底部「静音 / 挂断 / 扬声器」。
+- 视频未接通：全屏我方前置画面，底部「挂断 / 接听」。
+- 视频已接通：
+  - 全屏对方画面，右上角小窗显示我方画面；
+  - 点小窗对调画面，双击全屏画面切换镜头；
+  - 底部「静音 / 挂断 / 关闭镜头」。
+- ⚠️ 音视频传输走腾讯云 TRTC，**尚未开通**。目前只能呼叫、接听，没有声音和画面（见第 8 节）。
+- 群聊暂不支持通话。
+
+### 3.13 合规与运营支持
+- 平台政策与协议（21 份，中 / 英 / 马来三语，`legal_documents`），App 内「协议与联系我们」，未登录也能看。
+- 企业自有文件（`company_documents`）：乘客协议、乘客隐私政策、乘车规则、司机协议、保险说明；司机可以看司机相关文件。
+- 企业联系方式（`update_company_contact`）。
+- 司机端「紧急求助 SOS」：拨打公司电话（`my_company_contact`）或 999。
+- 操作日志 `audit_log`：所有增删改都记录，任何人都不能改删；企业看本公司，平台看全部。
+- 取消订阅 / 恢复（`set_subscription_cancellation`，只限老板），服务持续到当期结束。
+
+### 3.14 设置
+- 语言（中文 / 英文 / 马来文；默认跟随系统）。
+- 浅色 / 深色主题（默认跟随系统）。
+- 设置保存在 `profiles.preferred_language` / `preferred_theme`。
+
+---
+
+## 4. 后台端（企业）功能地图
+
+底部五页：首页 / 讯息 / 订单 / 定位 / 我的（iOS 用原生底部栏）。
+
+| 页面 | 内容 |
+|---|---|
+| 首页 | 今日订单与待派车、认证提醒、到期提醒、快捷入口 |
+| 讯息 | 见 3.10–3.12 |
+| 订单 | 见 3.3 |
+| 定位 | 见 3.9 |
+| 我的 | 企业资料、订阅（老板）、部门、分行、API 对接（老板）、操作日志、司机、车辆、营运报表、运价、司机排班、费用报销、进阶财务、认证入口、设置、协议与联系我们、优先支持 |
+
+### 角色权限
+
+| 能力 | 老板 `owner` | 管理者 `manager` | 受限管理者（进阶权限） |
+|---|---|---|---|
+| 订阅、套餐变更、取消订阅 | ✅ 🔒DB `is_company_owner` | ❌ | ❌ |
+| 员工管理（邀请码、移除管理者、设置权限） | ✅ 🔒DB | ❌ | ❌ |
+| API 密钥 | ✅ | ❌ | ❌ |
+| 其他全部业务功能 | ✅ | ✅ | 只限被授权的模块：`bookings`、`dispatch`、`finance`、`drivers`、`fleet`、`schedule`、`reports`、`fares`；以及被指定的分行 |
+
+---
+
+## 5. 司机端功能地图
+
+底部五页：首页 / 讯息 / 订单 / 财务 / 我的。
+
+- **首页**：上下班开关（上班时上报位置）、认证提醒、SOS 紧急求助、今天的任务。
+- **讯息**：通知、聊天、通话（同 3.10–3.12，只限本公司成员）。
+- **订单**：
+  - 只看到公司派给自己的任务，没有抢单池；
+  - 推进行程状态；
+  - 填写里程与费用（行程台账）。
+- **财务**：自己的行程收入统计；提交费用报销（需要公司有 `finance_ledger`）。
+- **我的**：个人资料、KYC 认证、排班表（需要公司有 `driver_schedule`）、设置、协议与联系我们。
+
+---
+
+## 6. 平台管理员（途脉）功能
+
+平台管理员 = `role = 'admin'` 且 `company_id` 为空。使用后台端 App。
+
+- 入驻审核：通过 / 退回；设置试用天数（`review_company_application`）。
+- 公司列表：续费（`extend_company_subscription`）、暂停、删除公司；手动新建公司；指定 / 撤销公司管理员。
+- 订阅：处理变更申请，`apply_subscription`（套餐、年付 / 月付、增购、加购、定制月费）或 `reject_subscription_request`。
+- 认证审核：企业资料、KYC、车辆。
+- 订单：**只读**，不派单。
+- 运价查看。
+- 全平台操作日志。
+- 开通客户端「企业专属入口」：`customer_channel = 'invite_only'`，只有平台能改。
+- 看不到司机位置。
+
+---
+
+## 7. 基础设施与第三方
+
+| 项目 | 用途 | 位置 / 密钥 |
+|---|---|---|
+| Supabase（Postgres + Auth + Storage + Realtime） | 全部数据与权限 | 客户端只用 anon key |
+| Edge Function `ocr-document` | 证件识别（Google Cloud Vision） | `GOOGLE_CLOUD_API_KEY`（Supabase Secrets） |
+| Edge Function `places` | 地点搜索、周边地点 | 同上 |
+| Edge Function `static-map` | 静态地图图片（聊天位置） | 同上 |
+| Edge Function `company-api` | 企业开放 API | 只校验 API 密钥哈希 |
+| Google Maps SDK | 后台端实时地图（Android / iOS），桌面版用静态图 | App 内 Maps Key |
+| 腾讯云 TRTC | 语音 / 视频通话的音视频传输（待开通） | SDKAppID / 密钥待放 Supabase Secrets |
+| Storage `verification` | 认证证件（私有） | — |
+| Storage `chat` | 聊天附件（私有，单个 50MB） | — |
+| GitHub Actions | CI 测试、iOS TestFlight、三端四平台安装包发布到 `downloads` 分支 | — |
+
+支持的平台：iOS、Android、Windows、macOS（不做网页版）。第一阶段只发布后台端与司机端，客户端不发布。
+
+---
+
+## 8. 已知限制与待办
+
+- 通话的音视频要等腾讯云 TRTC 开通（SDKAppID 与密钥）后才能接入；目前只有信令和界面。
+- 聊天的位置页用静态地图图片，不能拖动（司机端没有地图 SDK）。
+- 相册编辑只支持照片（旋转、正方形裁切），不支持视频编辑。
+- 聊天文件上限暂定 50MB（原计划 2GB，需要更高的存储方案）。
+- 离线待发讯息只保存在内存里，App 被关闭后会丢失。
+- 腾讯云人脸核身（KYC 活体）：等腾讯云申请批准后接入。
+- 生产数据库还没执行的迁移（需要用户允许或在 SQL Editor 执行）：
+  - `20261214000000_advanced_modules.sql`
+  - `20261215000000_chat.sql`
+- 生产环境还没部署的 Edge Functions：`company-api`，以及更新后的 `places` / `static-map`。
+- 客户端（乘客端）：已有下单功能，但第一阶段不发布；以后只能做「企业专属入口」。
+- 推送通知（FCM / APNs）未接入：App 不在前台时收不到聊天和来电提醒。
+- 登录只有邮箱 + 密码，没有手机短信验证码。
+
+---
+
+## 9. 调整套餐时可以考虑的项目
+
+以下功能目前**全部套餐都有**。如果落地后想差异化定价，可以考虑把它们移进套餐或做成加购（需要按第 1 节补数据库限制）：
+
+- 聊天（单聊 / 群聊）、附件容量上限、语音 / 视频通话时长；
+- 后台实时地图 / 司机位置；
+- CSV 导出；
+- 操作日志保留时长；
+- OCR 证件识别每日次数（现为每人每天 30 次）；
+- 运价多城市 / 多币种；
+- 企业自有文件（乘客 / 司机协议）。
+
+另外，`excel_export` 与 `priority_support` 目前只在界面限制（🔒UI）。如果要严格收费，需要补数据库或服务端限制。

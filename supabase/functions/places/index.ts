@@ -4,6 +4,8 @@
 //          → { "suggestions": [{ "placeId", "primary", "secondary" }] }
 // 地址详情：POST { "action": "details", "placeId": "...", "sessionToken": "..." }
 //          → { "formattedAddress", "components": [{ "longText", "shortText", "types" }] }
+// 周边地点（聊天发送位置）：POST { "action": "nearby", "lat": 3.1, "lng": 101.6, "language": "zh" }
+//          → { "places": [{ "name", "address", "lat", "lng" }] }
 import { googleKey, json, userClient } from "../_shared/auth.ts";
 
 const REGIONS = ["my", "sg", "cn", "hk"];
@@ -57,6 +59,37 @@ Deno.serve(async (req) => {
     if (!resp.ok) return json({ error: "places_failed", status: resp.status }, 502);
     const data = await resp.json();
     return json({ formattedAddress: data.formattedAddress ?? "", components: data.addressComponents ?? [] });
+  }
+
+  if (body.action === "nearby") {
+    const lat = Number(body.lat), lng = Number(body.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+      return json({ error: "bad_location" }, 400);
+    }
+    const resp = await fetch("https://places.googleapis.com/v1/places:searchNearby", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": key,
+        "X-Goog-FieldMask": "places.displayName,places.formattedAddress,places.location",
+      },
+      body: JSON.stringify({
+        maxResultCount: 20,
+        rankPreference: "DISTANCE",
+        languageCode: body.language === "zh" ? "zh-CN" : "en",
+        locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius: 800 } },
+      }),
+    });
+    if (!resp.ok) return json({ error: "places_failed", status: resp.status }, 502);
+    const data = await resp.json();
+    // deno-lint-ignore no-explicit-any
+    const places = (data.places ?? []).flatMap((p: any) => p.location ? [{
+      name: p.displayName?.text ?? "",
+      address: p.formattedAddress ?? "",
+      lat: p.location.latitude,
+      lng: p.location.longitude,
+    }] : []);
+    return json({ places });
   }
 
   return json({ error: "bad_action" }, 400);

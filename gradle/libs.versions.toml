@@ -16,6 +16,7 @@ ktor = "3.6.2"
 supabase = "3.9.0"
 koin = "4.2.2"
 filekit = "0.17.1"
+camerax = "1.6.2"
 
 [libraries]
 google-maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "maps-compose" }
@@ -40,6 +41,11 @@ filekit-dialogs-compose = { module = "io.github.vinceglb:filekit-dialogs-compose
 
 koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
 koin-compose = { module = "io.insert-koin:koin-compose", version.ref = "koin" }
+
+androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+androidx-camera-video = { module = "androidx.camera:camera-video", version.ref = "camerax" }
+androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
 

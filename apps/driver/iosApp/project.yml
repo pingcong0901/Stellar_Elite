@@ -28,9 +28,10 @@ targets:
         CFBundleLocalizations: [zh-Hans, en]
         LSRequiresIPhoneOS: true
         # KYC / 车辆认证：拍摄或选择证件照片
-        NSCameraUsageDescription: 用于拍摄身份证、护照及车辆证件，完成 KYC 与车辆认证。
-        NSPhotoLibraryUsageDescription: 用于从相册选择身份证、护照及车辆证件照片，完成认证。
-        NSLocationWhenInUseUsageDescription: 上班期间把你的位置共享给所属运输公司，便于调度；下班后立即停止并清除。
+        NSCameraUsageDescription: 用于拍摄证件完成 KYC 与车辆认证，以及在聊天中拍照、录制小视频和视频通话。
+        NSPhotoLibraryUsageDescription: 用于从相册选择证件照片完成认证，以及在聊天中发送照片和视频。
+        NSMicrophoneUsageDescription: 用于在聊天中录制语音讯息、录制小视频，以及语音 / 视频通话。
+        NSLocationWhenInUseUsageDescription: 上班期间把你的位置共享给所属运输公司，便于调度，下班后立即停止并清除；在聊天中你也可以主动发送或共享位置。
         UILaunchScreen: {}
         # Compose Multiplatform 要求：允许 120Hz 刷新，缺少时运行即报错
         CADisableMinimumFrameDurationOnPhone: true

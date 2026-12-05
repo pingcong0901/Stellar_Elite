@@ -23,7 +23,8 @@ import com.transitpulse.designsystem.LegalCenterDialog
 import com.transitpulse.designsystem.LocationUpdates
 import com.transitpulse.designsystem.MenuGroup
 import com.transitpulse.designsystem.MenuRow
-import com.transitpulse.designsystem.MessagesScreen
+import com.transitpulse.designsystem.chat.ChatHost
+import com.transitpulse.designsystem.chat.MessagesScreen
 import com.transitpulse.designsystem.PageHeader
 import com.transitpulse.designsystem.SettingsDialog
 import com.transitpulse.designsystem.StatTile
@@ -173,13 +174,15 @@ private fun DriverHome(profile: Profile, session: SessionController) {
         TabItem(DriverTab.ME.name, w.tabMe, TabIcons.Me, symbol = "person.crop.circle.fill"),
     )
     CompositionLocalProvider(LocalAccessGate provides gate) {
-        BottomTabScaffold(tabs, tab.name, { tab = DriverTab.valueOf(it); if (it == DriverTab.MESSAGES.name) messagesKey++ }) {
-            when (tab) {
-                DriverTab.HOME -> DriverHomeTab(state, model, locationDenied) { tab = DriverTab.ORDERS }
-                DriverTab.MESSAGES -> MessagesScreen(onChanged = { messagesKey++ })
-                DriverTab.ORDERS -> DriverOrdersTab(state, model)
-                DriverTab.FINANCE -> DriverFinanceTab(state, model)
-                DriverTab.ME -> DriverMeTab(profile, session, state, model)
+        ChatHost {
+            BottomTabScaffold(tabs, tab.name, { tab = DriverTab.valueOf(it); if (it == DriverTab.MESSAGES.name) messagesKey++ }) {
+                when (tab) {
+                    DriverTab.HOME -> DriverHomeTab(state, model, locationDenied) { tab = DriverTab.ORDERS }
+                    DriverTab.MESSAGES -> MessagesScreen(onChanged = { messagesKey++ })
+                    DriverTab.ORDERS -> DriverOrdersTab(state, model)
+                    DriverTab.FINANCE -> DriverFinanceTab(state, model)
+                    DriverTab.ME -> DriverMeTab(profile, session, state, model)
+                }
             }
         }
     }

@@ -47,7 +47,9 @@ jobs:
             -f supabase/migrations/20261213000000_schedule_expenses.sql \
             -f supabase/tests/schedule_expenses_test.sql \
             -f supabase/migrations/20261214000000_advanced_modules.sql \
-            -f supabase/tests/advanced_modules_test.sql
+            -f supabase/tests/advanced_modules_test.sql \
+            -f supabase/migrations/20261215000000_chat.sql \
+            -f supabase/tests/chat_test.sql
 
   build:
     name: 编译三端 + 单元测试
