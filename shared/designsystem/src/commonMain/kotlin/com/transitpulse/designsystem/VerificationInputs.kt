@@ -76,6 +76,7 @@ import io.github.vinceglb.filekit.readBytes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
@@ -175,17 +176,14 @@ fun FilteredField(
     )
 }
 
-private fun LocalDate.toEpochMillis() = atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
-private fun Long.toLocalDate() = Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.UTC).date
 
-/** 日期：点开系统风格的日历选择。 */
-@OptIn(ExperimentalMaterial3Api::class)
+/** 日期：点开系统日历选择（iOS 原生）。 */
 @Composable
-fun DateField(label: String, value: LocalDate?, onChange: (LocalDate?) -> Unit, enabled: Boolean = true, showExpiry: Boolean = false) {
+fun DateField(label: String, value: LocalDate?, onChange: (LocalDate?) -> Unit, enabled: Boolean = true, showExpiry: Boolean = false, modifier: Modifier = Modifier.fillMaxWidth()) {
     val v = strings.verification
     var open by remember { mutableStateOf(false) }
     val days = value?.daysFrom()
-    Box {
+    Box(modifier) {
         OutlinedTextField(
             value?.toString().orEmpty(), {}, label = { Text(label) }, readOnly = true, singleLine = true, enabled = enabled,
             placeholder = { Text(v.pickDate) },
@@ -195,14 +193,22 @@ fun DateField(label: String, value: LocalDate?, onChange: (LocalDate?) -> Unit, 
         )
         Box(Modifier.matchParentSize().clickable(enabled = enabled) { open = true })
     }
-    if (open) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = value?.toEpochMillis())
-        DatePickerDialog(
-            onDismissRequest = { open = false },
-            confirmButton = { TextButton(onClick = { onChange(state.selectedDateMillis?.toLocalDate()); open = false }) { Text(v.confirm) } },
-            dismissButton = { TextButton(onClick = { open = false }) { Text(v.cancel) } },
-        ) { DatePicker(state = state) }
+    if (open) PlatformDatePicker(label, value, onPick = { onChange(it) }, onDismiss = { open = false })
+}
+
+/** 时间（24 小时制）：点开系统时间选择。 */
+@Composable
+fun TimeField(label: String, value: LocalTime?, onChange: (LocalTime) -> Unit, modifier: Modifier = Modifier.fillMaxWidth(), enabled: Boolean = true, isError: Boolean = false) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        OutlinedTextField(
+            value?.let { "${it.hour.toString().padStart(2, '0')}:${it.minute.toString().padStart(2, '0')}" }.orEmpty(), {},
+            label = { Text(label) }, readOnly = true, singleLine = true, enabled = enabled, isError = isError,
+            placeholder = { Text("--:--") }, modifier = Modifier.fillMaxWidth(),
+        )
+        Box(Modifier.matchParentSize().clickable(enabled = enabled) { open = true })
     }
+    if (open) PlatformTimePicker(label, value, onPick = onChange, onDismiss = { open = false })
 }
 
 /** 性别：弹出式选项 男 / 女。 */

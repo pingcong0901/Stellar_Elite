@@ -195,8 +195,10 @@ private fun BookingEditDialog(order: Order?, state: AdminState, model: AdminMode
                     FormField(f.flightNo, flight, { flight = it.uppercase() }, Modifier.weight(1.4f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FormField(f.date, date, { date = it.dateInput() }, Modifier.weight(1.3f), KeyboardType.Number, isError = scheduled.isFailure)
-                    FormField(f.time, time, { time = it.filter { c -> c.isDigit() || c == ':' }.take(5) }, Modifier.weight(1f), KeyboardType.Number, isError = scheduled.isFailure)
+                    com.transitpulse.designsystem.DateField(f.date, runCatching { kotlinx.datetime.LocalDate.parse(date) }.getOrNull(),
+                        { date = it?.toString().orEmpty() }, modifier = Modifier.weight(1.3f))
+                    com.transitpulse.designsystem.TimeField(f.time, runCatching { kotlinx.datetime.LocalTime.parse(time) }.getOrNull(),
+                        { time = it.toString().take(5) }, Modifier.weight(1f), isError = scheduled.isFailure)
                 }
                 if (scheduled.isFailure) Text(f.dateInvalid, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 FormField(f.pickupAddress, pickup, { pickup = it })

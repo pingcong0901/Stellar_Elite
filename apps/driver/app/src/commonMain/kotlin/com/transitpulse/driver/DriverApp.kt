@@ -102,6 +102,7 @@ import com.transitpulse.designsystem.SettingsButton
 import com.transitpulse.designsystem.AccessGatePrompts
 import com.transitpulse.designsystem.AlertAction
 import com.transitpulse.designsystem.PlatformAlert
+import com.transitpulse.designsystem.PlatformSwitch
 import com.transitpulse.designsystem.LocalAccessGate
 import com.transitpulse.designsystem.rememberAccessGate
 import com.transitpulse.core.data.VerificationRepository
@@ -257,7 +258,7 @@ private fun DutyCard(state: DriverHomeState, locationDenied: Boolean, model: Dri
                 }
                 val gate = LocalAccessGate.current
                 // 下班随时可以；上班要先完成认证
-                Switch(checked = state.onDuty, enabled = !state.loading, onCheckedChange = { on ->
+                PlatformSwitch(checked = state.onDuty, enabled = !state.loading, onCheckedChange = { on ->
                     if (on) gate.run { model.setDuty(true) } else model.setDuty(false)
                 })
             }

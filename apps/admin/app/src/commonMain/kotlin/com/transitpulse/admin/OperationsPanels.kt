@@ -60,6 +60,9 @@ import com.transitpulse.core.model.today
 import com.transitpulse.core.presentation.toUserMessage
 import com.transitpulse.designsystem.ChoiceField
 import com.transitpulse.designsystem.DateField
+import com.transitpulse.designsystem.TimeField
+import com.transitpulse.designsystem.PlatformAlert
+import com.transitpulse.designsystem.AlertAction
 import com.transitpulse.designsystem.ExpenseForm
 import com.transitpulse.designsystem.ErrorText
 import com.transitpulse.designsystem.FeatureGate
@@ -176,6 +179,15 @@ private fun ShiftDialog(
     var driverId by remember { mutableStateOf(initial.driverId) }
     var date by remember { mutableStateOf<LocalDate?>(initial.date) }
     var start by remember { mutableStateOf(DriverShift.hm(initial.start)) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete && onDelete != null) PlatformAlert(
+        title = w.delete, message = null,
+        actions = listOf(
+            AlertAction(t.fleet.cancel, AlertAction.Style.CANCEL),
+            AlertAction(w.delete, AlertAction.Style.DESTRUCTIVE) { onDelete() },
+        ),
+        onDismiss = { confirmDelete = false },
+    )
     var end by remember { mutableStateOf(DriverShift.hm(initial.end)) }
     var vehicleId by remember { mutableStateOf(initial.vehicleId) }
     var note by remember { mutableStateOf(initial.note.orEmpty()) }
@@ -188,8 +200,8 @@ private fun ShiftDialog(
                 ChoiceField(w.pickDriver, state.drivers.map { it.id to (it.name ?: "—") }, driverId) { driverId = it ?: driverId }
                 DateField(w.shiftDate, date, { date = it })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(start, { start = it.take(5) }, label = { Text(w.shiftStart) }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(end, { end = it.take(5) }, label = { Text(w.shiftEnd) }, singleLine = true, modifier = Modifier.weight(1f))
+                    TimeField(w.shiftStart, ShiftWeek.parseTime(start), { start = it.toString().take(5) }, Modifier.weight(1f))
+                    TimeField(w.shiftEnd, ShiftWeek.parseTime(end), { end = it.toString().take(5) }, Modifier.weight(1f))
                 }
                 ChoiceField(w.shiftVehicle, listOf<Pair<String?, String>>(null to w.noVehicle) + state.vehicles.map { it.id to it.plateNumber },
                     vehicleId) { vehicleId = it }
@@ -211,7 +223,7 @@ private fun ShiftDialog(
         },
         dismissButton = {
             Row {
-                if (onDelete != null) TextButton(onClick = onDelete) { Text(t.workspace.delete, color = MaterialTheme.colorScheme.error) }
+                if (onDelete != null) TextButton(onClick = { confirmDelete = true }) { Text(t.workspace.delete, color = MaterialTheme.colorScheme.error) }
                 TextButton(onClick = onDismiss) { Text(t.fleet.cancel) }
             }
         },
@@ -337,12 +349,14 @@ private fun ExpensesContent(state: AdminState) {
         )
     }
     deleting?.let { e ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text(t.workspace.delete) },
-            text = { Text("${w.categoryName(e.category)} · ${formatMoney(e.amount, e.currency)} · ${e.date}") },
-            confirmButton = { TextButton(onClick = { deleting = null; act { repo.deleteExpense(e.id!!) } }) { Text(t.workspace.delete, color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(t.fleet.cancel) } },
+        PlatformAlert(
+            title = t.workspace.delete,
+            message = "${w.categoryName(e.category)} · ${formatMoney(e.amount, e.currency)} · ${e.date}",
+            actions = listOf(
+                AlertAction(t.fleet.cancel, AlertAction.Style.CANCEL),
+                AlertAction(t.workspace.delete, AlertAction.Style.DESTRUCTIVE) { act { repo.deleteExpense(e.id!!) } },
+            ),
+            onDismiss = { deleting = null },
         )
     }
 }

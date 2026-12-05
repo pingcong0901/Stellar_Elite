@@ -19,6 +19,7 @@ import platform.UIKit.UIWindowScene
 @Composable
 actual fun PlatformAlert(title: String, message: String?, actions: List<AlertAction>, onDismiss: () -> Unit) {
     val dismiss by rememberUpdatedState(onDismiss)
+    val uiStyle = interfaceStyle()
     DisposableEffect(title, message, actions.map { it.label }) {
         val alert = UIAlertController.alertControllerWithTitle(title, message, UIAlertControllerStyleAlert)
         var handled = false
@@ -32,6 +33,7 @@ actual fun PlatformAlert(title: String, message: String?, actions: List<AlertAct
         }
         // 弹窗必须有一个按钮；没有时补一个“好”
         if (actions.isEmpty()) alert.addAction(UIAlertAction.actionWithTitle("OK", UIAlertActionStyleCancel) { _ -> handled = true; dismiss() })
+        alert.overrideUserInterfaceStyle = uiStyle
         topViewController()?.presentViewController(alert, animated = true, completion = null)
         onDispose { if (!handled) alert.dismissViewControllerAnimated(true, completion = null) }
     }

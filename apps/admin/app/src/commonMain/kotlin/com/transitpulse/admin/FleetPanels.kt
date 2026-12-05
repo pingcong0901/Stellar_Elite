@@ -212,7 +212,9 @@ private fun DriverHrDialog(driver: AdminDriverRow, model: AdminModel, onDismiss:
 
 @Composable
 private fun DateField(label: String, value: String, modifier: Modifier = Modifier.fillMaxWidth(), onChange: (String) -> Unit) {
-    FormField("$label (${strings.fleet.dateHint})", value, { onChange(it.dateInput()) }, modifier, KeyboardType.Number, isError = !value.isValidDateOrBlank())
+    // 用系统日期选择（iOS 原生）；表单内部仍以 yyyy-MM-dd 文本保存
+    val date = runCatching { kotlinx.datetime.LocalDate.parse(value.trim()) }.getOrNull()
+    com.transitpulse.designsystem.DateField(label, date, { onChange(it?.toString().orEmpty()) }, modifier = modifier)
 }
 
 // =====================================================================
