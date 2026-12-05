@@ -77,7 +77,8 @@ class VerificationTest {
         assertEquals("PETALING JAYA", a.city)
         assertEquals("SELANGOR", a.state)
         assertEquals("TAMAN SEA", a.garden)
-        assertEquals("NO 12 JALAN SS2/24", a.street)
+        assertEquals("NO 12", a.unit)
+        assertEquals("JALAN SS2/24", a.street)
     }
 
     @Test
@@ -315,5 +316,45 @@ class VerificationTest {
         assertFalse(v.copy(roadTaxExpiry = LocalDate(2026, 12, 4)).valid(today))
         assertFalse(v.copy(status = VerificationStatus.REJECTED).valid(today))
         assertEquals(-1, LocalDate(2026, 12, 4).daysFrom(today))
+    }
+
+    private fun assertParts(a: PlaceAddress, unit: String, street: String, garden: String, postcode: String, city: String, state: String) {
+        assertEquals(unit, a.unit, "门牌"); assertEquals(street, a.street, "街道"); assertEquals(garden, a.garden, "花园")
+        assertEquals(postcode, a.postcode, "邮编"); assertEquals(city, a.city, "市"); assertEquals(state, a.state, "州")
+    }
+
+    @Test
+    fun splitsFullAddressInAnyShape() {
+        val expect = { a: PlaceAddress -> assertParts(a, "NO1603", "JALAN SRI PUTRI 4/6", "TAMAN PUTRI", "81000", "KULAI", "JOHOR") }
+        expect(DocumentParsers.splitAddress("NO1603, JALAN SRI PUTRI 4/6, TAMAN PUTRI, 81000 KULAI, JOHOR"))
+        expect(DocumentParsers.splitAddress("NO1603, JALAN SRI PUTRI 4/6, TAMAN PUTRI 81000 KULAI JOHOR"))
+        expect(DocumentParsers.splitAddress("NO1603 JALAN SRI PUTRI 4/6 TAMAN PUTRI 81000 KULAI JOHOR"))
+        expect(DocumentParsers.splitAddress("no1603, jalan sri putri 4/6,\ntaman putri\n81000 kulai\njohor"))
+        expect(DocumentParsers.splitAddress(listOf("NO1603, JALAN SRI PUTRI 4/6, TAMAN PUTRI", "81000 KULAI", "JOHOR")))
+    }
+
+    @Test
+    fun splitsOtherMalaysianAddresses() {
+        assertParts(DocumentParsers.splitAddress("12, JALAN TAMAN MELATI 3, 53100 KUALA LUMPUR, W.PERSEKUTUAN"),
+            "12", "JALAN TAMAN MELATI 3", "", "53100", "KUALA LUMPUR", "W.PERSEKUTUAN")
+        assertParts(DocumentParsers.splitAddress("LOT 5 KAMPUNG BARU 50300 KUALA LUMPUR"),
+            "LOT 5", "", "KAMPUNG BARU", "50300", "KUALA LUMPUR", "KUALA LUMPUR")
+        assertParts(DocumentParsers.splitAddress("LEVEL 8, UNIT 8-1, JALAN AMPANG, 50450 KUALA LUMPUR"),
+            "LEVEL 8, UNIT 8-1", "JALAN AMPANG", "", "50450", "KUALA LUMPUR", "KUALA LUMPUR")
+        assertParts(DocumentParsers.splitAddress("2A, LORONG 3, TAMAN SENTOSA, 41200 KLANG, SELANGOR"),
+            "2A", "LORONG 3", "TAMAN SENTOSA", "41200", "KLANG", "SELANGOR")
+    }
+
+    @Test
+    fun parsesSsmAddressOnOneLine() {
+        assertStellar(DocumentParsers.parseKbis(ssmHeader + "\n" + """
+            NAMA PERNIAGAAN : STELLAR ELITE ENTERPRISE
+            NO PENDAFTARAN : 202603215560 (003879535-K)
+            ALAMAT UTAMA PERNIAGAAN : NO1603, JALAN SRI PUTRI 4/6, TAMAN PUTRI, 81000 KULAI, JOHOR
+            BENTUK PERNIAGAAN : PEMILIKAN TUNGGAL
+            TARIKH MULA BERNIAGA : 12-03-2026
+            TARIKH PENDAFTARAN : 14-08-2026
+            TARIKH LUPUT PENDAFTARAN : 13-08-2027
+        """.trimIndent() + "\n" + ssmFooter))
     }
 }

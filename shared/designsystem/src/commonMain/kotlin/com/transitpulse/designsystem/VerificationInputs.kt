@@ -325,6 +325,19 @@ fun AddressFields(
                 }
             }
         }
+        // 粘贴的整段地址（含 5 位邮编或逗号）可直接本地拆分，不走地图搜索
+        if (query.trim().length >= 8 && (Regex("""\b\d{5}\b""").containsMatchIn(query) || query.count { it == ',' } >= 2)) {
+            TextButton(onClick = {
+                val parts = com.transitpulse.core.model.DocumentParsers.splitAddress(query)
+                val merged = address.copy(
+                    unit = parts.unit, street = parts.street, garden = parts.garden,
+                    city = parts.city.ifBlank { address.city }, state = parts.state.ifBlank { address.state },
+                    postcode = parts.postcode.ifBlank { address.postcode },
+                )
+                onChange(if (upper) merged.upper() else merged)
+                suggestions = emptyList(); query = ""
+            }, enabled = enabled) { Text(v.splitFullAddress) }
+        } else Text(v.fullAddressHint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (upper) Text(v.upperEnglishHint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FilteredField(v.addrUnit + v.optional, address.unit, { onChange(address.copy(unit = it)) }, f, enabled = enabled)
         FilteredField(v.addrStreet, address.street, { onChange(address.copy(street = it)) }, f, enabled = enabled)

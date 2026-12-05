@@ -86,51 +86,105 @@ object DocumentParsers {
         "PULAU PINANG", "PENANG", "SABAH", "SARAWAK", "SELANGOR", "TERENGGANU", "KUALA LUMPUR", "PUTRAJAYA",
         "LABUAN", "W.PERSEKUTUAN", "WILAYAH PERSEKUTUAN",
     )
-    private val gardenWords = Regex("""\b(TAMAN|TMN|KAMPUNG|KG|BANDAR|BDR|DESA|PANGSAPURI|APARTMENT|TAMAN PERINDUSTRIAN|SEKSYEN|SECTION)\b""")
-    private val postcodeLine = Regex("""\b(\d{5,6})\b\s*(.*)""")
     private val streetWords = Regex("""\b(JALAN|JLN|LORONG|LRG|PERSIARAN|LEBUH|LEBUHRAYA|LINTANG|LENGKOK|ROAD|RD|STREET|ST|AVENUE|AVE)\b""")
     private val gardenStart = Regex("""^(TAMAN|TMN|KAMPUNG|KG|BANDAR|BDR|DESA|PANGSAPURI|APARTMENT|SEKSYEN|SECTION)\b""")
 
+    /** 邮编：独立的 5 位数字（不含 “4/6”、“12345678” 这类）。 */
+    private val postcodeToken = Regex("""(?<![\d/\-])\d{5}(?![\d/\-])""")
+
+    /** 地址行（从上到下）拆成门牌、街道、花园、市 / 镇、州、邮编。 */
+    fun splitAddress(addressLines: List<String>): PlaceAddress = splitAddress(addressLines.joinToString(", "))
+
     /**
-     * 地址行（从上到下）拆成门牌、街道、花园、市 / 镇、州、邮编。
-     * 规律：邮编所在行 = “邮编 城市”，其后一行通常是州；邮编之前依次是门牌 / 街道 / 花园。
+     * 整段地址（门牌 + 街道 + 花园 + 邮编 + 市 + 州，可一行或多行、有无逗号都可）自动拆分，例如
+     * “NO1603, JALAN SRI PUTRI 4/6, TAMAN PUTRI, 81000 KULAI, JOHOR”。
+     * 规律：邮编之后是“市 + 州”，州按马来西亚州名识别；邮编之前按 门牌 → 街道（JALAN…）→ 花园（TAMAN…）归类。
      */
-    fun splitAddress(addressLines: List<String>): PlaceAddress {
-        val upper = addressLines.map { it.uppercase().trim().trimEnd(',') }.filter { it.isNotEmpty() }
-        val pcIndex = upper.indexOfFirst { postcodeLine.containsMatchIn(it) && Regex("""^\D*\d{5,6}\b""").containsMatchIn(it) }
-        val before = if (pcIndex >= 0) upper.take(pcIndex) else upper
-        var postcode = ""
-        var city = ""
+    fun splitAddress(fullAddress: String): PlaceAddress {
+        val text = fullAddress.uppercase().replace('\n', ',').replace(Regex("\\s+"), " ")
+            .split(',').map { it.trim().trim('.') }.filter { it.isNotEmpty() }.joinToString(", ")
+        // 1. 邮编（取最后一个，门牌号里的数字不会被误认为邮编）
+        val pc = postcodeToken.findAll(text).lastOrNull()
+        val head = (if (pc != null) text.substring(0, pc.range.first) else text).trim().trimEnd(',').trim()
+        var tail = if (pc != null) text.substring(pc.range.last + 1) else ""
+        // 2. 州：邮编之后（或没有邮编时整段末尾）出现的州名，取最长匹配
         var state = ""
-        if (pcIndex >= 0) {
-            val m = postcodeLine.find(upper[pcIndex])!!
-            postcode = m.groupValues[1]
-            city = m.groupValues[2].trim().trim(',')
-            val rest = upper.drop(pcIndex + 1)
-            state = rest.firstOrNull { line -> malaysianStates.any { line.contains(it) } } ?: rest.firstOrNull().orEmpty()
-            // “50450 KUALA LUMPUR, W.PERSEKUTUAN” 写在同一行
-            if (state.isEmpty() && city.contains(',')) {
-                state = city.substringAfter(',').trim(); city = city.substringBefore(',').trim()
+        val stateSource = if (pc != null) tail else head
+        malaysianStates.sortedByDescending { it.length }.firstOrNull { st ->
+            Regex("""(^|[\s,])${Regex.escape(st)}\s*,?\s*$""").containsMatchIn(stateSource)
+        }?.let { st ->
+            state = st
+            if (pc != null) tail = tail.substring(0, tail.lastIndexOf(st))
+        }
+        var city = tail.split(',').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(", ")
+        if (state.isEmpty() && city.contains(',')) {
+            state = city.substringAfterLast(',').trim(); city = city.substringBeforeLast(',').trim()
+        }
+        // 联邦直辖区：州与市同名（“50450 KUALA LUMPUR”）
+        if (city.isEmpty() && state in setOf("KUALA LUMPUR", "PUTRAJAYA", "LABUAN")) city = state
+        var headText = head
+        if (pc == null && state.isNotEmpty()) headText = head.substring(0, head.lastIndexOf(state)).trim().trimEnd(',').trim()
+
+        // 3. 邮编之前：逗号拆开，再在 JALAN / TAMAN 等关键字处拆开没有逗号的部分
+        val tokens = headText.split(',').map { it.trim() }.filter { it.isNotEmpty() }.flatMap(::splitAtKeywords)
+        val isGarden = { t: String -> gardenStart.containsMatchIn(t) }
+        val isStreet = { t: String -> !isGarden(t) && streetWords.containsMatchIn(t) }
+        val firstStreet = tokens.indexOfFirst(isStreet)
+        val firstGarden = tokens.indexOfFirst(isGarden)
+        val unit: String
+        val street: String
+        val garden: String
+        when {
+            firstStreet >= 0 -> {
+                unit = tokens.take(firstStreet).filterNot(isGarden).joinToString(", ")
+                val after = tokens.drop(firstStreet)
+                val g = after.indexOfFirst(isGarden)
+                street = (if (g >= 0) after.take(g) else after).joinToString(", ")
+                garden = (if (g >= 0) after.drop(g) else emptyList()).joinToString(", ") +
+                    tokens.take(firstStreet).filter(isGarden).joinToString(", ").let { if (it.isNotEmpty()) ", $it" else "" }
+            }
+            firstGarden >= 0 -> {
+                val before = tokens.take(firstGarden)
+                // 只有一段且像门牌（LOT 5、NO 12、2A）：当门牌，街道留空
+                val unitOnly = before.size == 1 && before[0].any { it.isDigit() } && before[0].split(' ').size <= 3
+                unit = if (before.size >= 2 || unitOnly) before.first() else ""
+                street = (if (before.size >= 2) before.drop(1) else if (unitOnly) emptyList() else before).joinToString(", ")
+                garden = tokens.drop(firstGarden).joinToString(", ")
+            }
+            else -> {
+                unit = if (tokens.size >= 2) tokens.first() else ""
+                street = (if (tokens.size >= 2) tokens.drop(1) else tokens).joinToString(", ")
+                garden = ""
             }
         }
-        // 逗号拆开后按“门牌 → 街道（JALAN…）→ 花园（TAMAN…）”归类；没有街道关键字时按行位置
-        val tokens = before.flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }
-        val firstStreet = tokens.indexOfFirst { streetWords.containsMatchIn(it) && !gardenStart.containsMatchIn(it) }
-        var unit: String
-        var street: String
-        val garden: String
-        if (firstStreet >= 0) {
-            val gardens = tokens.drop(firstStreet).filter { gardenStart.containsMatchIn(it) }
-            garden = gardens.joinToString(", ")
-            unit = tokens.take(firstStreet).joinToString(", ")
-            street = tokens.drop(firstStreet).filter { it !in gardens }.joinToString(", ")
-        } else {
-            garden = before.lastOrNull { gardenWords.containsMatchIn(it) }.orEmpty()
-            val others = before.filter { it != garden }
-            unit = if (others.size >= 2) others.first() else ""
-            street = (if (others.size >= 2) others.drop(1) else others).joinToString(", ")
+        // 没有邮编、也拆不出市时：最后一段当作市
+        if (pc == null && city.isEmpty() && garden.isEmpty() && street.contains(", ")) {
+            return PlaceAddress(unit = unit, street = street.substringBeforeLast(", "), city = street.substringAfterLast(", "), state = state)
         }
-        return PlaceAddress(unit = unit, street = street, garden = garden, city = city, state = state, postcode = postcode)
+        return PlaceAddress(unit = unit, street = street, garden = garden.trim(',', ' '), city = city, state = state, postcode = pc?.value.orEmpty())
+    }
+
+    /**
+     * 没有逗号的一段，在街道 / 花园关键字前拆开：“NO1603 JALAN SRI PUTRI 4/6 TAMAN PUTRI” →
+     * [NO1603, JALAN SRI PUTRI 4/6, TAMAN PUTRI]。“JALAN TAMAN MELATI” 这种街道名里带 TAMAN 的不拆。
+     */
+    private fun splitAtKeywords(token: String): List<String> {
+        val words = token.split(' ').filter { it.isNotEmpty() }
+        val streetKw = setOf("JALAN", "JLN", "LORONG", "LRG", "PERSIARAN", "LEBUH", "LEBUHRAYA", "LINTANG", "LENGKOK")
+        val gardenKw = setOf("TAMAN", "TMN", "KAMPUNG", "KG", "BANDAR", "BDR", "DESA", "PANGSAPURI", "APARTMENT", "SEKSYEN", "SECTION")
+        val out = mutableListOf<MutableList<String>>(mutableListOf())
+        var inStreet = false
+        for (w in words) {
+            val cur = out.last()
+            val startStreet = w in streetKw && cur.isNotEmpty() && !inStreet
+            // 花园关键字：前面是街道且街道已有至少两个词（JALAN + 名字）才拆
+            val startGarden = w in gardenKw && cur.isNotEmpty() && (!inStreet || cur.size >= 2)
+            if (startStreet || startGarden) out += mutableListOf<String>()
+            if (w in streetKw) inStreet = true
+            if (w in gardenKw && (startGarden || out.last().isEmpty())) inStreet = false
+            out.last() += w
+        }
+        return out.filter { it.isNotEmpty() }.map { it.joinToString(" ") }
     }
 
     // ---------------------------------------------------------------------
@@ -366,8 +420,12 @@ object DocumentParsers {
             if (pc > 0) listOfNotNull(ls[pc - 1].trimStart(':', ' '), ls[pc], ls.getOrNull(pc + 1)) else emptyList()
         }
         val address = addressLines.takeIf { it.isNotEmpty() }?.let { block ->
-            val pc = block.indexOfFirst { Regex("""^\D*\d{5}\b""").containsMatchIn(it) }
-            splitAddress(if (pc >= 0) block.take(minOf(block.size, pc + 2)) else block.take(4)).copy(country = "MALAYSIA")
+            val pc = block.indexOfFirst { postcodeToken.containsMatchIn(it) }
+            // 邮编所在行之后最多再取一行（州），避免把下一项内容当成地址
+            val lines = if (pc >= 0) block.take(minOf(block.size, pc + 2)) else block.take(4)
+            val keep = if (pc >= 0 && pc + 1 < lines.size && malaysianStates.none { lines[pc + 1].uppercase().contains(it) } &&
+                malaysianStates.any { lines[pc].uppercase().contains(it) }) lines.take(pc + 1) else lines
+            splitAddress(keep).copy(country = "MALAYSIA")
         }
 
         fun dateOf(field: KbisField) = values[field]?.firstNotNullOfOrNull { dates(it).lastOrNull() }

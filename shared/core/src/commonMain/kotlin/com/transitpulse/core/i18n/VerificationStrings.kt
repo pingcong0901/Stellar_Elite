@@ -94,6 +94,8 @@ class VerificationStrings private constructor(val language: AppLanguage) {
 
     // ---------- 地址 ----------
     val searchAddress = tr("搜索地址（Google 地图）", "Search address (Google Maps)")
+    val splitFullAddress = tr("按整段地址自动拆分填入", "Split this full address into the fields")
+    val fullAddressHint = tr("也可直接粘贴整段地址（门牌、街道、花园、邮编、市、州），点下方按钮自动拆分", "You can also paste a full address and tap the button below to split it")
     val searchHint = tr("输入地址关键字，选择后自动填写", "Type an address and pick a result to fill in")
     val placesNotConfigured = tr("地址搜索尚未开通，请手动填写", "Address search is not set up yet. Please fill in manually.")
     val addrUnit = tr("门牌 / 楼号 / 房间号", "Unit / building / house no.")
