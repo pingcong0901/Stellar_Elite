@@ -23,6 +23,8 @@ data class SessionState(
     val loading: Boolean = false,
     val profile: Profile? = null,
     val error: String? = null,
+    /** 成功提示（如“重置邮件已发送”“请到邮箱确认”）。 */
+    val notice: String? = null,
     /** 当前界面语言：已登录用资料里的偏好，否则用系统语言 / 登录页上的选择。 */
     val language: AppLanguage = AppLanguage.ZH,
 ) {
@@ -55,15 +57,27 @@ class SessionController(
     fun signIn(email: String, password: String) = run { auth.signIn(email, password) }
 
     fun signUp(email: String, password: String, fullName: String, phoneE164: String) =
-        run { auth.signUp(email, password, fullName, phoneE164, requiredRole, _state.value.language, legalAccepted = true) }
+        run { auth.signUp(email, password, fullName, phoneE164, requiredRole, _state.value.language, legalAccepted = true); afterSignUp() }
 
     /** 后台端：企业老板注册（企业资料与 KYC 之后在设置里填写）。 */
     fun signUpCompany(email: String, password: String, nickname: String, phoneE164: String) =
-        run { auth.signUpCompany(email, password, nickname, phoneE164, legalAccepted = true) }
+        run { auth.signUpCompany(email, password, nickname, phoneE164, legalAccepted = true); afterSignUp() }
 
     /** 后台端：管理者凭老板的邀请码注册。 */
     fun signUpManager(email: String, password: String, fullName: String, phoneE164: String, inviteCode: String) =
-        run { auth.signUpManager(email, password, fullName, phoneE164, inviteCode, legalAccepted = true) }
+        run { auth.signUpManager(email, password, fullName, phoneE164, inviteCode, legalAccepted = true); afterSignUp() }
+
+    /** 忘记密码：发送重置邮件。 */
+    fun sendPasswordReset(email: String) = run {
+        auth.sendPasswordReset(email)
+        _state.update { it.copy(notice = it.strings.workspace.resetLinkSent) }
+    }
+
+    fun clearNotice() = _state.update { it.copy(notice = null) }
+
+    private fun afterSignUp() {
+        if (auth.awaitingEmailConfirmation) _state.update { it.copy(notice = it.strings.workspace.confirmEmailSent) }
+    }
 
     /** 切换语言：null = 跟随系统。立即生效，已登录时同步保存到资料。 */
     fun setLanguage(language: AppLanguage?) {
@@ -109,7 +123,7 @@ class SessionController(
 
     private fun run(block: suspend () -> Unit) {
         scope.launch {
-            _state.update { it.copy(loading = true, error = null) }
+            _state.update { it.copy(loading = true, error = null, notice = null) }
             runCatching { block() }
                 .onSuccess { _state.update { it.copy(loading = false) } }
                 .onFailure { e -> _state.update { it.copy(loading = false, error = e.toUserMessage(it.strings)) } }

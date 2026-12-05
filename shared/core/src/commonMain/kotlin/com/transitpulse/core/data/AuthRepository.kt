@@ -17,6 +17,13 @@ import kotlinx.serialization.json.put
 
 class AuthRepository(private val supabase: SupabaseClient) {
 
+    companion object {
+        /** 官网（与下载站同一服务器）上的邮件落地页，须在 Supabase 的 Redirect URLs 白名单里。 */
+        const val SITE_URL = "https://www.app.stellarelite-xingyuzhenlv.com"
+        const val RESET_PASSWORD_URL = "$SITE_URL/reset-password"
+        const val EMAIL_CONFIRM_URL = "$SITE_URL/email-confirm"
+    }
+
     /** 是否已登录。 */
     val isSignedIn: Flow<Boolean> =
         supabase.auth.sessionStatus.map { it is SessionStatus.Authenticated }
@@ -42,7 +49,7 @@ class AuthRepository(private val supabase: SupabaseClient) {
         legalAccepted: Boolean = false,
     ) {
         require(role != UserRole.ADMIN) { "不能自助注册管理员" }
-        supabase.auth.signUpWith(Email) {
+        supabase.auth.signUpWith(Email, redirectUrl = EMAIL_CONFIRM_URL) {
             this.email = email
             this.password = password
             data = buildJsonObject {
@@ -64,7 +71,7 @@ class AuthRepository(private val supabase: SupabaseClient) {
         email: String, password: String, nickname: String, phoneE164: String,
         legalAccepted: Boolean = false,
     ) {
-        supabase.auth.signUpWith(Email) {
+        supabase.auth.signUpWith(Email, redirectUrl = EMAIL_CONFIRM_URL) {
             this.email = email
             this.password = password
             data = buildJsonObject {
@@ -86,7 +93,7 @@ class AuthRepository(private val supabase: SupabaseClient) {
         legalAccepted: Boolean = false,
     ) {
         require(inviteCode.isNotBlank()) { "请填写邀请码" }
-        supabase.auth.signUpWith(Email) {
+        supabase.auth.signUpWith(Email, redirectUrl = EMAIL_CONFIRM_URL) {
             this.email = email
             this.password = password
             data = buildJsonObject {
@@ -126,6 +133,14 @@ class AuthRepository(private val supabase: SupabaseClient) {
     suspend fun clearDisplayCurrency() {
         val uid = currentUserId ?: return
         supabase.from(Db.PROFILES).update({ setToNull("preferred_currency") }) { filter { eq("id", uid) } }
+    }
+
+    /** 注册后是否还要到邮箱确认（开启邮箱确认时注册不会直接登录）。 */
+    val awaitingEmailConfirmation: Boolean get() = supabase.auth.currentSessionOrNull() == null
+
+    /** 发送重置密码邮件；邮件里的链接打开官网的重置页，在网页上设置新密码。 */
+    suspend fun sendPasswordReset(email: String) {
+        supabase.auth.resetPasswordForEmail(email.trim(), redirectUrl = RESET_PASSWORD_URL)
     }
 
     suspend fun signOut() = supabase.auth.signOut()

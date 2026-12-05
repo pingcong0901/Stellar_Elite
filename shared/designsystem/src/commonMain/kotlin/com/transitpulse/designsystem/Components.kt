@@ -25,6 +25,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.transitpulse.core.i18n.workspace
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -88,8 +90,14 @@ fun AuthScreen(
     onSignUpCompany: ((email: String, password: String, nickname: String, phoneE164: String) -> Unit)? = null,
     /** 后台端传入：管理者凭企业老板的邀请码注册。 */
     onSignUpManager: ((email: String, password: String, fullName: String, phoneE164: String, inviteCode: String) -> Unit)? = null,
+    /** 忘记密码：发送重置邮件。 */
+    onForgotPassword: ((email: String) -> Unit)? = null,
+    /** 成功提示（重置邮件已发送、请到邮箱确认等）。 */
+    notice: String? = null,
 ) {
     val t = strings
+    val w = t.workspace
+    var forgotOpen by remember { mutableStateOf(false) }
     val f = t.fleet
     val companyMode = onSignUpCompany != null
     var email by remember { mutableStateOf("") }
@@ -152,6 +160,7 @@ fun AuthScreen(
             )
             if (signUpMode) ConsentCheckbox(SignupConsent.codesFor(companyMode), agreed) { agreed = it }
             ErrorText(error)
+            if (notice != null) Text(notice, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
             PrimaryButton(
                 text = if (signUpMode) t.signUp else t.signIn,
                 loading = loading,
@@ -167,6 +176,9 @@ fun AuthScreen(
                     }
                 },
             )
+            if (!signUpMode && onForgotPassword != null) {
+                TextButton(onClick = { forgotOpen = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(w.forgotPassword) }
+            }
             if (allowSignUp) {
                 TextButton(onClick = { signUpMode = !signUpMode }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                     Text(if (signUpMode) t.toSignIn else if (companyMode) f.companySignUp else t.toSignUp)
@@ -174,6 +186,26 @@ fun AuthScreen(
             }
             Text(f.disclaimer, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
+    }
+    if (forgotOpen && onForgotPassword != null) {
+        var resetEmail by remember { mutableStateOf(email) }
+        AlertDialog(
+            onDismissRequest = { forgotOpen = false },
+            title = { Text(w.resetPasswordTitle) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(w.resetPasswordHint, style = MaterialTheme.typography.bodyMedium)
+                    OutlinedTextField(
+                        resetEmail, { resetEmail = it.trim() }, label = { Text(t.email) }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = resetEmail.contains('@'), onClick = { forgotOpen = false; onForgotPassword(resetEmail) }) { Text(w.sendResetLink) }
+            },
+            dismissButton = { TextButton(onClick = { forgotOpen = false }) { Text(f.cancel) } },
+        )
     }
 }
 

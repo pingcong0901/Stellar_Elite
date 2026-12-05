@@ -127,6 +127,14 @@ class WorkspaceStrings private constructor(val language: AppLanguage) {
     val custom = tr("定制", "Custom")
     val upgradeToUse = tr("升级或加购后可用", "Upgrade or add on to use")
     val noAddonsForTier = tr("此套餐已包含全部模块，无需加购", "This plan already includes every module")
+
+    // 忘记密码 / 邮箱确认
+    val forgotPassword = tr("忘记密码？", "Forgot password?")
+    val resetPasswordTitle = tr("重置密码", "Reset password")
+    val resetPasswordHint = tr("输入注册邮箱，我们会发送一封重置密码的邮件，点开邮件里的链接即可设置新密码。", "Enter your sign-up email. We'll send a link to set a new password.")
+    val sendResetLink = tr("发送邮件", "Send email")
+    val resetLinkSent = tr("已发送。请查收邮件（也看看垃圾邮件箱），按链接设置新密码后回到 App 登录。", "Sent. Check your inbox (and spam), set a new password from the link, then sign in here.")
+    val confirmEmailSent = tr("注册成功！请到邮箱点开确认链接，确认后回到 App 登录。", "Account created! Open the confirmation link in your email, then sign in here.")
     fun lockedFeature(f: Feature): String {
         val tier = Tier.lowestWith(f)?.let(::tierName).orEmpty()
         return tr("$tier 功能", "$tier feature") + (f.addonPrice?.let { tr(" · 也可单独加购 RM$it / 月", " · or add on for RM$it / month") } ?: "")
