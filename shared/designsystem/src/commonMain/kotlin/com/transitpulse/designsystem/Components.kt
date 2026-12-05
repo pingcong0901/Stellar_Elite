@@ -81,8 +81,6 @@ fun AuthScreen(
     allowSignUp: Boolean,
     loading: Boolean,
     error: String?,
-    language: AppLanguage,
-    onLanguageChange: (AppLanguage) -> Unit,
     onSignIn: (email: String, password: String) -> Unit,
     onSignUp: (email: String, password: String, fullName: String, phoneE164: String) -> Unit,
     onSignUpCompany: ((email: String, password: String, fullName: String, phoneE164: String, application: CompanyApplication) -> Unit)? = null,
@@ -108,7 +106,6 @@ fun AuthScreen(
 
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            LanguageSwitch(language, onLanguageChange, Modifier.align(Alignment.End))
             Image(
                 painter = painterResource(Res.drawable.brand_logo),
                 contentDescription = t.appName,
@@ -132,7 +129,7 @@ fun AuthScreen(
             if (signUpMode) {
                 OutlinedTextField(fullName, { fullName = it }, label = { Text(if (companyMode) f.applicantName else t.fullName) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    DialCodePicker(dial, language) { dial = it }
+                    DialCodePicker(dial, t.language) { dial = it }
                     OutlinedTextField(
                         localPhone, { localPhone = it.filter { c -> c.isDigit() || c in " -+()" } },
                         label = { Text(t.phone) }, singleLine = true,

@@ -67,9 +67,15 @@ class ComplianceTest {
             """{"code":"eula","doc_no":16,"version":"V1.0","effective_on":"2026-12-04","title_zh":"终端用户许可协议","title_en":"EULA",
                "audience":"end_user","required_for":["company_admin","driver"],"body_zh":"正文","body_en":null}""",
         )
-        assertEquals("正文", doc.body(AppLanguage.EN))
-        assertFalse(doc.hasTranslation(AppLanguage.EN))
-        assertEquals("EULA", doc.title(AppLanguage.EN))
+        assertEquals("正文", doc.body(LegalLanguage.EN))
+        assertEquals("正文", doc.body(LegalLanguage.MS))
+        assertFalse(doc.hasTranslation(LegalLanguage.EN))
+        assertEquals("EULA", doc.title(LegalLanguage.EN))
+        assertEquals("EULA", doc.title(LegalLanguage.MS))     // 没有马来文标题时用英文
+        val full = doc.copy(bodyEn = "Body", bodyMs = "Isi", titleMs = "Perjanjian")
+        assertEquals("Isi", full.body(LegalLanguage.MS))
+        assertEquals("Perjanjian", full.title(LegalLanguage.MS))
+        assertEquals("正文", full.body(LegalLanguage.ZH))
 
         val entry = json.decodeFromString<AuditEntry>(
             """{"id":5,"at":"2026-12-04T10:00:00Z","actor_id":null,"actor_name":null,"entity":"vehicles","entity_id":"JAA 1",
@@ -77,6 +83,16 @@ class ComplianceTest {
         )
         assertEquals(listOf("color", "seats"), entry.changedFields)
         assertEquals("color: null → 黑；seats: 7 → 8", entry.changeSummary())
+    }
+
+    @Test
+    fun legalLanguageFollowsSystem() {
+        assertEquals(LegalLanguage.ZH, LegalLanguage.resolve("zh", AppLanguage.ZH))
+        assertEquals(LegalLanguage.MS, LegalLanguage.resolve("ms", AppLanguage.EN))
+        assertEquals(LegalLanguage.EN, LegalLanguage.resolve("en", AppLanguage.EN))
+        assertEquals(LegalLanguage.EN, LegalLanguage.resolve("fr", AppLanguage.EN))
+        assertEquals(LegalLanguage.ZH, LegalLanguage.resolve("ms", AppLanguage.ZH))   // 用户手动选中文界面
+        assertEquals("dark", Json.encodeToString(ThemePreference.serializer(), ThemePreference.DARK).trim('"'))
     }
 
     @Test

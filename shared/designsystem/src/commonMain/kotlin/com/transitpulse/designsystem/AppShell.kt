@@ -14,6 +14,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.isSystemInDarkTheme
+import com.transitpulse.core.model.LegalLanguage
+import com.transitpulse.core.model.ThemePreference
 import com.transitpulse.core.i18n.compliance
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -62,7 +65,8 @@ fun TransitPulseAppShell(
     content: @Composable (profile: Profile, session: SessionController) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val systemLanguage = remember { AppLanguage.fromSystem(Locale.current.language) }
+    val systemTag = Locale.current.language
+    val systemLanguage = remember { AppLanguage.fromSystem(systemTag) }
     val session: SessionController? = if (SupabaseConfig.Default.isConfigured) {
         val auth: AuthRepository = koinInject()
         remember(role) { SessionController(auth = auth, scope = scope, requiredRole = role, initialLanguage = systemLanguage) }
@@ -70,8 +74,14 @@ fun TransitPulseAppShell(
     val state = session?.state?.collectAsState()?.value
     val t = stringsFor(state?.language ?: systemLanguage)
 
-    CompositionLocalProvider(LocalStrings provides t) {
-        TransitPulseTheme {
+    // 主题：默认跟随系统；登录后按用户在设置里的选择
+    val darkTheme = when (state?.profile?.preferredTheme) {
+        ThemePreference.LIGHT -> false
+        ThemePreference.DARK -> true
+        null -> isSystemInDarkTheme()
+    }
+    CompositionLocalProvider(LocalStrings provides t, LocalLegalLanguage provides LegalLanguage.resolve(systemTag, t.language)) {
+        TransitPulseTheme(darkTheme = darkTheme) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 UpdatePrompt(buildInfo)
                 if (session == null || state == null) {
@@ -87,8 +97,6 @@ fun TransitPulseAppShell(
                         allowSignUp = allowSignUp,
                         loading = state.loading,
                         error = state.error,
-                        language = state.language,
-                        onLanguageChange = session::setLanguage,
                         onSignIn = session::signIn,
                         onSignUp = session::signUp,
                         onSignUpCompany = if (role == UserRole.ADMIN) session::signUpCompany else null,
@@ -129,8 +137,21 @@ fun SettingsDialog(session: SessionController, showCurrency: Boolean, onDismiss:
         title = { Text(t.settings) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val c = t.compliance
+                val profile = state.profile
                 Text(t.languageLabel, style = MaterialTheme.typography.titleSmall)
-                LanguageSwitch(state.language, session::setLanguage)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = profile?.preferredLanguage == null, onClick = { session.setLanguage(null) }, label = { Text(c.followSystem) })
+                    AppLanguage.entries.forEach { lang ->
+                        FilterChip(selected = profile?.preferredLanguage == lang, onClick = { session.setLanguage(lang) }, label = { Text(lang.nativeName()) })
+                    }
+                }
+                Text(c.theme, style = MaterialTheme.typography.titleSmall)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = profile?.preferredTheme == null, onClick = { session.setTheme(null) }, label = { Text(c.followSystem) })
+                    FilterChip(selected = profile?.preferredTheme == ThemePreference.LIGHT, onClick = { session.setTheme(ThemePreference.LIGHT) }, label = { Text(c.themeLight) })
+                    FilterChip(selected = profile?.preferredTheme == ThemePreference.DARK, onClick = { session.setTheme(ThemePreference.DARK) }, label = { Text(c.themeDark) })
+                }
                 if (showCurrency) {
                     Text(t.displayCurrency, style = MaterialTheme.typography.titleSmall)
                     val current = state.profile?.preferredCurrency

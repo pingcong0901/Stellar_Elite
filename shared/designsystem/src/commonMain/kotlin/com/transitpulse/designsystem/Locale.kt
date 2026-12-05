@@ -7,10 +7,14 @@ import com.transitpulse.core.i18n.Strings
 import com.transitpulse.core.i18n.ZhStrings
 import com.transitpulse.core.model.Currency
 import com.transitpulse.core.model.ExchangeRates
+import com.transitpulse.core.model.LegalLanguage
 import com.transitpulse.core.model.formatMoney
 
 /** 当前界面文案，由 [TransitPulseAppShell] 按用户语言提供。 */
 val LocalStrings = staticCompositionLocalOf<Strings> { ZhStrings }
+
+/** 政策 / 协议 / 手册的显示语言（跟随系统语言，见 [LegalLanguage.resolve]）。 */
+val LocalLegalLanguage = staticCompositionLocalOf { LegalLanguage.ZH }
 
 /** 金额显示设置：参考币种（null 表示不换算）+ 汇率。 */
 data class MoneyDisplay(val displayCurrency: Currency? = null, val rates: ExchangeRates = ExchangeRates.Empty)

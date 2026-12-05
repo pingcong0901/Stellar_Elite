@@ -93,6 +93,7 @@ fun LegalDocumentDialog(code: String, onDismiss: () -> Unit) {
     val repo: ComplianceRepository = koinInject()
     val t = strings
     val c = t.compliance
+    val legal = LocalLegalLanguage.current
     var doc by remember(code) { mutableStateOf<LegalDocument?>(null) }
     var error by remember(code) { mutableStateOf<String?>(null) }
     LaunchedEffect(code) {
@@ -102,7 +103,7 @@ fun LegalDocumentDialog(code: String, onDismiss: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(doc?.let { "${it.docNo}. ${it.title(t.language)}" } ?: t.loading) },
+        title = { Text(doc?.let { "${it.docNo}. ${it.title(legal)}" } ?: t.loading) },
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val d = doc
@@ -111,8 +112,8 @@ fun LegalDocumentDialog(code: String, onDismiss: () -> Unit) {
                     d == null -> CircularProgressIndicator()
                     else -> {
                         Text(c.versionLine(d.version, d.effectiveOn), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (!d.hasTranslation(t.language)) Text(c.englishPending, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
-                        MarkdownText(d.body(t.language))
+                        if (!d.hasTranslation(legal)) Text(c.translationPending, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                        MarkdownText(d.body(legal))
                     }
                 }
             }
@@ -145,6 +146,7 @@ fun CompanyDocumentDialog(title: String, body: String, onDismiss: () -> Unit) {
 fun ConsentCheckbox(codes: List<String>, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val repo: ComplianceRepository = koinInject()
     val t = strings
+    val legal = LocalLegalLanguage.current
     var titles by remember { mutableStateOf<Map<String, LegalDocument>>(emptyMap()) }
     var viewing by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { runCatching { repo.legalIndex() }.onSuccess { list -> titles = list.associateBy { it.code } } }
@@ -155,7 +157,7 @@ fun ConsentCheckbox(codes: List<String>, checked: Boolean, onCheckedChange: (Boo
             codes.forEach { code ->
                 val doc = titles[code]
                 Text(
-                    "《" + (doc?.title(t.language) ?: code) + "》",
+                    "《" + (doc?.title(legal) ?: code) + "》",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                     textDecoration = TextDecoration.Underline,
@@ -181,6 +183,7 @@ fun LegalGate(profile: Profile, onSignOut: () -> Unit, content: @Composable () -
     val scope = rememberCoroutineScope()
     val t = strings
     val c = t.compliance
+    val legal = LocalLegalLanguage.current
     var checked by remember(profile.id) { mutableStateOf(false) }
     var pending by remember(profile.id) { mutableStateOf<List<PendingLegalDocument>>(emptyList()) }
     var saving by remember { mutableStateOf(false) }
@@ -200,7 +203,7 @@ fun LegalGate(profile: Profile, onSignOut: () -> Unit, content: @Composable () -
                     Text(c.gateBody, style = MaterialTheme.typography.bodySmall)
                     pending.forEach { doc ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${doc.docNo}. ${doc.title(t.language)}（${doc.version}）", modifier = Modifier.weight(1f))
+                            Text("${doc.docNo}. ${doc.title(legal)}（${doc.version}）", modifier = Modifier.weight(1f))
                             TextButton(onClick = { viewing = doc.code }) { Text(c.view) }
                         }
                     }
@@ -233,6 +236,7 @@ fun LegalCenterDialog(profile: Profile?, onDismiss: () -> Unit) {
     val uri = LocalUriHandler.current
     val t = strings
     val c = t.compliance
+    val legal = LocalLegalLanguage.current
     var index by remember { mutableStateOf<List<LegalDocument>>(emptyList()) }
     var companyDocs by remember { mutableStateOf<List<CompanyDocument>>(emptyList()) }
     var viewing by remember { mutableStateOf<String?>(null) }
@@ -289,7 +293,7 @@ fun LegalCenterDialog(profile: Profile?, onDismiss: () -> Unit) {
                     Text(c.audience(audience), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
                     docs.forEach { d ->
                         Text(
-                            "${d.docNo}. ${d.title(t.language)}",
+                            "${d.docNo}. ${d.title(legal)}",
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.fillMaxWidth().clickable { viewing = d.code }.padding(vertical = 6.dp),
                         )

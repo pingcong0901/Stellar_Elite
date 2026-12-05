@@ -27,7 +27,7 @@ class ComplianceRepository(private val supabase: SupabaseClient) {
     /** 文件目录（不含正文）。 */
     suspend fun legalIndex(): List<LegalDocument> =
         supabase.from(Db.LEGAL_DOCUMENTS)
-            .select(Columns.list("code", "doc_no", "version", "effective_on", "title_zh", "title_en", "audience", "required_for")) {
+            .select(Columns.list("code", "doc_no", "version", "effective_on", "title_zh", "title_en", "title_ms", "audience", "required_for")) {
                 order("doc_no", SortOrder.ASCENDING)
             }.decodeList()
 

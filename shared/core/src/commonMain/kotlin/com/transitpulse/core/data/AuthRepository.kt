@@ -4,6 +4,7 @@ import com.transitpulse.core.model.AppLanguage
 import com.transitpulse.core.model.CompanyApplication
 import com.transitpulse.core.model.Currency
 import com.transitpulse.core.model.Profile
+import com.transitpulse.core.model.ThemePreference
 import com.transitpulse.core.model.UserRole
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
@@ -49,7 +50,7 @@ class AuthRepository(private val supabase: SupabaseClient) {
                 put("full_name", fullName)
                 put("phone", phoneE164)
                 put("role", role.name.lowercase())
-                put("language", language.code)
+                // 不保存语言：界面默认跟随系统语言，用户可在设置里手动指定
                 companyCode?.takeIf { it.isNotBlank() }?.let { put("company_code", it.trim()) }
                 if (legalAccepted) put("legal_accepted", true)
             }
@@ -73,7 +74,7 @@ class AuthRepository(private val supabase: SupabaseClient) {
                 put("full_name", fullName)
                 put("phone", phoneE164)
                 put("role", "company")
-                put("language", language.code)
+                // 不保存语言：界面默认跟随系统语言，用户可在设置里手动指定
                 put("company_name_zh", application.nameZh.trim())
                 put("company_name_en", application.nameEn.trim())
                 put("company_short", application.shortCode.trim().uppercase())
@@ -93,6 +94,20 @@ class AuthRepository(private val supabase: SupabaseClient) {
         supabase.from(Db.PROFILES).update({
             language?.let { set("preferred_language", it.code) }
             currency?.let { set("preferred_currency", it.dbValue()) }
+        }) { filter { eq("id", uid) } }
+    }
+
+    /** 清除语言偏好：界面跟随系统语言。 */
+    suspend fun clearLanguage() {
+        val uid = currentUserId ?: return
+        supabase.from(Db.PROFILES).update({ setToNull("preferred_language") }) { filter { eq("id", uid) } }
+    }
+
+    /** 主题：null = 跟随系统。 */
+    suspend fun updateTheme(theme: ThemePreference?) {
+        val uid = currentUserId ?: return
+        supabase.from(Db.PROFILES).update({
+            if (theme == null) setToNull("preferred_theme") else set("preferred_theme", theme.dbValue())
         }) { filter { eq("id", uid) } }
     }
 

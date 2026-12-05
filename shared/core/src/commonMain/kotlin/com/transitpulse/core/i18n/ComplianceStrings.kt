@@ -25,7 +25,13 @@ class ComplianceStrings private constructor(val language: AppLanguage) {
     val declineSignOut = tr("不同意，退出登录", "Decline and sign out")
     val view = tr("查看", "View")
     fun versionLine(version: String, date: String) = tr("版本 $version · 生效日期 $date", "Version $version · Effective $date")
-    val englishPending = tr("", "The English version is being prepared. The Chinese text below is the governing version.")
+    val translationPending = tr("该语言版本暂未提供，以下显示其他语言版本。", "This language version is not available yet; another language version is shown below.")
+
+    // ---------- 设置：语言与主题 ----------
+    val followSystem = tr("跟随系统", "System")
+    val theme = tr("主题", "Theme")
+    val themeLight = tr("浅色", "Light")
+    val themeDark = tr("深色", "Dark")
 
     // ---------- 协议中心 ----------
     val legalCenter = tr("协议与联系我们", "Policies & contact")

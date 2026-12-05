@@ -8,6 +8,7 @@ import com.transitpulse.core.model.AppLanguage
 import com.transitpulse.core.model.CompanyApplication
 import com.transitpulse.core.model.Currency
 import com.transitpulse.core.model.Profile
+import com.transitpulse.core.model.ThemePreference
 import com.transitpulse.core.model.UserRole
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,13 +38,15 @@ class SessionController(
     private val requiredRole: UserRole,
     initialLanguage: AppLanguage = AppLanguage.ZH,
 ) {
+    /** 系统语言：没有手动指定语言时使用。 */
+    private val systemLanguage = initialLanguage
     private val _state = MutableStateFlow(SessionState(language = initialLanguage))
     val state: StateFlow<SessionState> = _state.asStateFlow()
 
     init {
         scope.launch {
             auth.isSignedIn.collect { signedIn ->
-                if (signedIn) loadProfile() else _state.update { SessionState(checking = false, language = it.language) }
+                if (signedIn) loadProfile() else _state.update { SessionState(checking = false, language = systemLanguage) }
             }
         }
     }
@@ -57,10 +60,19 @@ class SessionController(
     fun signUpCompany(email: String, password: String, fullName: String, phoneE164: String, application: CompanyApplication) =
         run { auth.signUpCompany(email, password, fullName, phoneE164, _state.value.language, application, legalAccepted = true) }
 
-    /** 切换语言：立即生效，已登录时同步保存到资料。 */
-    fun setLanguage(language: AppLanguage) {
-        _state.update { it.copy(language = language, profile = it.profile?.copy(preferredLanguage = language)) }
-        if (_state.value.profile != null) scope.launch { runCatching { auth.updatePreferences(language = language) } }
+    /** 切换语言：null = 跟随系统。立即生效，已登录时同步保存到资料。 */
+    fun setLanguage(language: AppLanguage?) {
+        _state.update { it.copy(language = language ?: systemLanguage, profile = it.profile?.copy(preferredLanguage = language)) }
+        if (_state.value.profile != null) scope.launch {
+            runCatching { if (language != null) auth.updatePreferences(language = language) else auth.clearLanguage() }
+        }
+    }
+
+    /** 主题：null = 跟随系统。 */
+    fun setTheme(theme: ThemePreference?) {
+        val profile = _state.value.profile ?: return
+        _state.update { it.copy(profile = profile.copy(preferredTheme = theme)) }
+        scope.launch { runCatching { auth.updateTheme(theme) } }
     }
 
     /** 设置参考币种（订单金额旁显示换算）；传 null 表示不换算。 */
@@ -82,10 +94,10 @@ class SessionController(
             profile == null -> _state.update { it.copy(checking = false, loading = false, profile = null) }
             profile.role != requiredRole -> {
                 auth.signOut()
-                _state.update { SessionState(checking = false, language = it.language, error = it.strings.wrongRole(profile.role)) }
+                _state.update { SessionState(checking = false, language = systemLanguage, error = it.strings.wrongRole(profile.role)) }
             }
             else -> _state.update {
-                it.copy(checking = false, loading = false, profile = profile, error = null, language = profile.preferredLanguage ?: it.language)
+                it.copy(checking = false, loading = false, profile = profile, error = null, language = profile.preferredLanguage ?: systemLanguage)
             }
         }
     }

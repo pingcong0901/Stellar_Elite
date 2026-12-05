@@ -56,7 +56,30 @@ object UrlText {
     private const val HEX = "0123456789ABCDEF"
 }
 
-/** public.legal_documents：平台政策全文（Markdown 子集）。 */
+/**
+ * 政策文件的显示语言：跟随系统语言。中文系统 → 中文；马来文系统 → 马来文；其他 → 英文。
+ * 用户在设置里把界面改成中文 / 英文时，以界面语言为准（马来文系统下选英文界面仍显示马来文）。
+ */
+enum class LegalLanguage {
+    ZH, EN, MS;
+
+    companion object {
+        fun resolve(systemLanguageTag: String, uiLanguage: AppLanguage): LegalLanguage = when {
+            uiLanguage == AppLanguage.ZH -> ZH
+            systemLanguageTag.lowercase().let { it.startsWith("ms") || it.startsWith("id") } -> MS
+            else -> EN
+        }
+    }
+}
+
+/** 界面主题：null（数据库）= 跟随系统。 */
+@Serializable
+enum class ThemePreference {
+    @SerialName("light") LIGHT,
+    @SerialName("dark") DARK,
+}
+
+/** public.legal_documents：平台政策全文（Markdown 子集），中 / 英 / 马来三语。 */
 @Serializable
 data class LegalDocument(
     val code: String,
@@ -69,13 +92,27 @@ data class LegalDocument(
     @SerialName("required_for") val requiredFor: List<String> = emptyList(),
     @SerialName("body_zh") val bodyZh: String = "",
     @SerialName("body_en") val bodyEn: String? = null,
+    @SerialName("title_ms") val titleMs: String? = null,
+    @SerialName("body_ms") val bodyMs: String? = null,
 ) {
-    fun title(lang: AppLanguage) = if (lang == AppLanguage.ZH) titleZh else titleEn
+    fun title(lang: LegalLanguage) = when (lang) {
+        LegalLanguage.ZH -> titleZh
+        LegalLanguage.EN -> titleEn
+        LegalLanguage.MS -> titleMs ?: titleEn
+    }
 
-    /** 英文版未提供时返回中文正文。 */
-    fun body(lang: AppLanguage) = if (lang == AppLanguage.EN && !bodyEn.isNullOrBlank()) bodyEn else bodyZh
+    /** 某语言译文缺失时依次退回英文、中文。 */
+    fun body(lang: LegalLanguage): String = when (lang) {
+        LegalLanguage.ZH -> bodyZh
+        LegalLanguage.EN -> bodyEn?.takeIf { it.isNotBlank() } ?: bodyZh
+        LegalLanguage.MS -> bodyMs?.takeIf { it.isNotBlank() } ?: bodyEn?.takeIf { it.isNotBlank() } ?: bodyZh
+    }
 
-    fun hasTranslation(lang: AppLanguage) = lang == AppLanguage.ZH || !bodyEn.isNullOrBlank()
+    fun hasTranslation(lang: LegalLanguage) = when (lang) {
+        LegalLanguage.ZH -> true
+        LegalLanguage.EN -> !bodyEn.isNullOrBlank()
+        LegalLanguage.MS -> !bodyMs.isNullOrBlank()
+    }
 }
 
 /** RPC pending_legal_documents：当前账号还需要同意的文件。 */
@@ -86,8 +123,13 @@ data class PendingLegalDocument(
     val version: String,
     @SerialName("title_zh") val titleZh: String,
     @SerialName("title_en") val titleEn: String,
+    @SerialName("title_ms") val titleMs: String? = null,
 ) {
-    fun title(lang: AppLanguage) = if (lang == AppLanguage.ZH) titleZh else titleEn
+    fun title(lang: LegalLanguage) = when (lang) {
+        LegalLanguage.ZH -> titleZh
+        LegalLanguage.EN -> titleEn
+        LegalLanguage.MS -> titleMs ?: titleEn
+    }
 }
 
 /** 注册时需要同意的文件（与数据库 required_for 一致，仅用于注册页显示链接；以数据库记录为准）。 */

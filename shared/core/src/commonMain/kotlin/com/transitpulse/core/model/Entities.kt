@@ -15,6 +15,8 @@ data class Profile(
     @SerialName("avatar_url") val avatarUrl: String? = null,
     @SerialName("preferred_language") val preferredLanguage: AppLanguage? = null,
     @SerialName("preferred_currency") val preferredCurrency: Currency? = null,
+    /** 界面主题；null = 跟随系统。 */
+    @SerialName("preferred_theme") val preferredTheme: ThemePreference? = null,
     /** 所属运营公司：司机、公司管理员有值；乘客、平台管理员为空。 */
     @SerialName("company_id") val companyId: String? = null,
     @SerialName("created_at") val createdAt: Instant? = null,
