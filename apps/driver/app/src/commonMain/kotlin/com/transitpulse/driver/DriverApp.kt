@@ -99,7 +99,14 @@ import com.transitpulse.designsystem.ExpiryChips
 import com.transitpulse.designsystem.TripRecordFields
 import com.transitpulse.designsystem.PrimaryButton
 import com.transitpulse.designsystem.SettingsButton
-import com.transitpulse.designsystem.VerificationNotice
+import com.transitpulse.designsystem.AccessGatePrompts
+import com.transitpulse.designsystem.AlertAction
+import com.transitpulse.designsystem.PlatformAlert
+import com.transitpulse.designsystem.LocalAccessGate
+import com.transitpulse.designsystem.rememberAccessGate
+import com.transitpulse.core.data.VerificationRepository
+import com.transitpulse.core.model.MyVerificationStatus
+import androidx.compose.runtime.CompositionLocalProvider
 import com.transitpulse.designsystem.strings
 import com.transitpulse.designsystem.StatusChip
 import com.transitpulse.designsystem.TransitPulseAppShell
@@ -133,6 +140,19 @@ private fun DriverHome(profile: Profile, session: SessionController) {
     val state by model.state.collectAsState()
     LaunchedEffect(Unit) { model.refresh() }
 
+    // 认证状态：未完成时点功能会弹窗引导去认证（页面本身照常显示）
+    val verificationRepo: VerificationRepository = koinInject()
+    var myStatus by remember { mutableStateOf<MyVerificationStatus?>(null) }
+    var statusKey by remember { mutableIntStateOf(0) }
+    LaunchedEffect(statusKey, state.driver?.verificationStatus) { runCatching { verificationRepo.myStatus() }.onSuccess { myStatus = it } }
+    var verifyOpen by remember { mutableStateOf<VerificationEntry?>(null) }
+    val gate = rememberAccessGate(
+        verified = state.company != null && state.driver?.verificationStatus == DriverVerificationStatus.APPROVED &&
+            myStatus?.frozen != true && myStatus?.kycValid != false,
+        entitlements = null, canSubscribe = false, driver = true,
+        onVerify = { verifyOpen = VerificationEntry.KYC },
+    )
+
     // 上班期间持续上报位置（只在前台）；下班即停止
     var locationDenied by remember { mutableStateOf(false) }
     LocationUpdates(
@@ -151,15 +171,19 @@ private fun DriverHome(profile: Profile, session: SessionController) {
         TabItem(DriverTab.FINANCE.name, w.tabFinance, TabIcons.Finance, symbol = "creditcard.fill"),
         TabItem(DriverTab.ME.name, w.tabMe, TabIcons.Me, symbol = "person.crop.circle.fill"),
     )
-    BottomTabScaffold(tabs, tab.name, { tab = DriverTab.valueOf(it); if (it == DriverTab.MESSAGES.name) messagesKey++ }) {
-        when (tab) {
-            DriverTab.HOME -> DriverHomeTab(profile, state, model, locationDenied) { tab = DriverTab.ORDERS }
-            DriverTab.MESSAGES -> MessagesScreen(onChanged = { messagesKey++ })
-            DriverTab.ORDERS -> DriverOrdersTab(state, model)
-            DriverTab.FINANCE -> DriverFinanceTab(state, model)
-            DriverTab.ME -> DriverMeTab(profile, session, state, model)
+    CompositionLocalProvider(LocalAccessGate provides gate) {
+        BottomTabScaffold(tabs, tab.name, { tab = DriverTab.valueOf(it); if (it == DriverTab.MESSAGES.name) messagesKey++ }) {
+            when (tab) {
+                DriverTab.HOME -> DriverHomeTab(state, model, locationDenied) { tab = DriverTab.ORDERS }
+                DriverTab.MESSAGES -> MessagesScreen(onChanged = { messagesKey++ })
+                DriverTab.ORDERS -> DriverOrdersTab(state, model)
+                DriverTab.FINANCE -> DriverFinanceTab(state, model)
+                DriverTab.ME -> DriverMeTab(profile, session, state, model)
+            }
         }
     }
+    AccessGatePrompts(gate)
+    verifyOpen?.let { VerificationEntryDialog(it, profile) { verifyOpen = null; statusKey++; model.refresh() } }
 }
 
 // ---------------------------------------------------------------------
@@ -167,27 +191,18 @@ private fun DriverHome(profile: Profile, session: SessionController) {
 // ---------------------------------------------------------------------
 
 @Composable
-private fun DriverHomeTab(profile: Profile, state: DriverHomeState, model: DriverHomeModel, locationDenied: Boolean, openOrders: () -> Unit) {
+private fun DriverHomeTab(state: DriverHomeState, model: DriverHomeModel, locationDenied: Boolean, openOrders: () -> Unit) {
     val t = strings
     val f = t.fleet
     val w = t.workspace
     val driver = state.driver
     val company = state.company
     val approved = company != null && driver?.verificationStatus == DriverVerificationStatus.APPROVED
+    Column(Modifier.fillMaxSize()) {
+    PageHeader(w.tabHome)
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(profile.fullName ?: t.driverDefaultName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    company?.let { Text(t.myCompany(it.name(t.language)), style = MaterialTheme.typography.bodySmall) }
-                    if (company != null) driver?.let { VerificationChip(it.verificationStatus) }
-                }
-                TextButton(onClick = model::refresh, enabled = !state.loading) { Text(t.refresh) }
-            }
-        }
-        item { VerificationNotice(profile, company) }
         item { ErrorText(state.error) }
-        if (approved) item { DutyCard(state, locationDenied, model) }
+        item { DutyCard(state, locationDenied, model) }
         if (company != null) item { EmergencyButton() }
         driver?.let { d -> item { ExpiryChips(d.documents().map { (doc, date) -> f.driverDoc(doc) to date }, onlyWarnings = true) } }
 
@@ -195,7 +210,6 @@ private fun DriverHomeTab(profile: Profile, state: DriverHomeState, model: Drive
             item { JoinCompanyCard(state.loading, changing = false, onJoin = model::joinCompany) }
         } else if (company != null) {
             if (!company.serviceActive) item { Text(t.companyPaused, color = MaterialTheme.colorScheme.error) }
-            if (driver != null && !approved) item { Text(t.awaitingVerification, color = MaterialTheme.colorScheme.secondary) }
         }
         if (company != null && state.shifts.isNotEmpty()) {
             item { Text(w.mySchedule, style = MaterialTheme.typography.titleMedium) }
@@ -225,6 +239,7 @@ private fun DriverHomeTab(profile: Profile, state: DriverHomeState, model: Drive
         }
         item { BottomBarSpacer() }
     }
+    }
 }
 
 @Composable
@@ -240,7 +255,11 @@ private fun DutyCard(state: DriverHomeState, locationDenied: Boolean, model: Dri
                     Text(if (state.onDuty) w.onDuty else w.offDuty, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     if (state.onDuty && state.sharingLocation) Text("● " + w.locationSharing, color = BrandColors.Success, style = MaterialTheme.typography.labelMedium)
                 }
-                Switch(checked = state.onDuty, enabled = !state.loading, onCheckedChange = { model.setDuty(it) })
+                val gate = LocalAccessGate.current
+                // 下班随时可以；上班要先完成认证
+                Switch(checked = state.onDuty, enabled = !state.loading, onCheckedChange = { on ->
+                    if (on) gate.run { model.setDuty(true) } else model.setDuty(false)
+                })
             }
             Text(w.dutyHint, style = MaterialTheme.typography.bodySmall)
             if (state.onDuty && locationDenied) Text(w.locationDenied, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -259,7 +278,7 @@ private fun DriverOrdersTab(state: DriverHomeState, model: DriverHomeModel) {
     val w = t.workspace
     var showHistory by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        PageHeader(w.tabOrders) { TextButton(onClick = model::refresh, enabled = !state.loading) { Text(t.refresh) } }
+        PageHeader(w.tabOrders)
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = !showHistory, onClick = { showHistory = false }, label = { Text("${f.myJobs} ${state.jobs.size}") })
             FilterChip(selected = showHistory, onClick = { showHistory = true }, label = { Text(w.historyOrders) })
@@ -384,7 +403,9 @@ private fun DriverMeTab(profile: Profile, session: SessionController, state: Dri
     verify?.let { VerificationEntryDialog(it, profile) { verify = null }; return }
     if (settings) SettingsDialog(session, showCurrency = false) { settings = false }
     val company = state.company
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize()) {
+    PageHeader(w.tabMe)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(profile.fullName ?: t.driverDefaultName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -407,11 +428,21 @@ private fun DriverMeTab(profile: Profile, session: SessionController, state: Dri
             MenuRow(t.settings) { settings = true }
             HorizontalDivider(); MenuRow(t.compliance.legalCenter) { legal = true }
         }
-        OutlinedButton(onClick = {
-            if (state.onDuty) model.setDuty(false)
-            session.signOut()
-        }, modifier = Modifier.fillMaxWidth()) { Text(t.signOut) }
+        var confirmSignOut by remember { mutableStateOf(false) }
+        OutlinedButton(onClick = { confirmSignOut = true }, modifier = Modifier.fillMaxWidth()) { Text(t.signOut) }
+        if (confirmSignOut) PlatformAlert(
+            title = t.signOut, message = w.signOutConfirm,
+            actions = listOf(
+                AlertAction(t.fleet.cancel, AlertAction.Style.CANCEL),
+                AlertAction(t.signOut, AlertAction.Style.DESTRUCTIVE) {
+                    if (state.onDuty) model.setDuty(false)
+                    session.signOut()
+                },
+            ),
+            onDismiss = { confirmSignOut = false },
+        )
         BottomBarSpacer()
+    }
     }
 }
 

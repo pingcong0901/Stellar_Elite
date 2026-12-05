@@ -43,6 +43,7 @@ import com.transitpulse.designsystem.FormField
 import com.transitpulse.designsystem.color
 import com.transitpulse.designsystem.dateText
 import com.transitpulse.designsystem.dateInput
+import com.transitpulse.designsystem.LocalAccessGate
 import com.transitpulse.designsystem.decimalInput
 import com.transitpulse.designsystem.digitsInput
 import com.transitpulse.designsystem.parseLocalDateTime
@@ -71,17 +72,17 @@ private sealed interface BookingDialog {
 
 @Composable
 internal fun BookingsPanel(state: AdminState, model: AdminModel) {
+    val gate = LocalAccessGate.current
     val t = strings
     val f = t.fleet
     val manage = !state.isPlatform   // 平台只读：不参与派单与履约
     var dialog by remember { mutableStateOf<BookingDialog?>(null) }
 
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (manage) OutlinedButton(onClick = { dialog = BookingDialog.Edit(null) }, enabled = !state.loading) { Text("+ ${f.newBooking}") }
+        if (manage) OutlinedButton(onClick = { gate.run { dialog = BookingDialog.Edit(null) } }, enabled = !state.loading) { Text("+ ${f.newBooking}") }
         Period.entries.filter { it != Period.THIS_YEAR }.forEach { p ->
             FilterChip(selected = state.bookingPeriod == p, onClick = { model.loadBookings(p) }, label = { Text(f.period(p)) })
         }
-        TextButton(onClick = { model.loadBookings() }, enabled = !state.loading) { Text(t.refresh) }
         ExportButton({ exportName(state, "bookings", state.bookingPeriod) }) { bookingsTable(state, t) }
     }
     val counts = state.bookings.groupingBy { it.status }.eachCount()
@@ -122,12 +123,13 @@ internal fun BookingsPanel(state: AdminState, model: AdminModel) {
 
 @Composable
 private fun BookingActions(order: Order, loading: Boolean, model: AdminModel, open: (BookingDialog) -> Unit) {
+    val gate = LocalAccessGate.current
     val t = strings
     val f = t.fleet
     val s = order.status
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         when (s) {
-            OrderStatus.PENDING -> OutlinedButton(onClick = { open(BookingDialog.Dispatch(order)) }, enabled = !loading) { Text(f.dispatch) }
+            OrderStatus.PENDING -> OutlinedButton(onClick = { gate.run { open(BookingDialog.Dispatch(order)) } }, enabled = !loading) { Text(f.dispatch) }
             OrderStatus.ASSIGNED -> {
                 OutlinedButton(onClick = { open(BookingDialog.Dispatch(order)) }, enabled = !loading) { Text(f.reassign) }
                 TextButton(onClick = { model.unassign(order) }, enabled = !loading) { Text(f.unassign) }

@@ -233,6 +233,24 @@ class WorkspaceStrings private constructor(val language: AppLanguage) {
     val upgradeToUse = tr("升级或加购后可用", "Upgrade or add on to use")
     val noAddonsForTier = tr("此套餐已包含全部模块，无需加购", "This plan already includes every module")
 
+    // 功能入口拦截弹窗
+    val notVerifiedTitle = tr("尚未完成认证", "Verification required")
+    val notVerifiedCompany = tr("完成企业资料与 KYC 认证、并通过平台审核后即可使用此功能。", "Complete your company profile and KYC, and pass platform review, to use this feature.")
+    val notVerifiedDriver = tr("完成 KYC 认证并经公司审核后即可使用此功能。", "Complete KYC and get approved by your company to use this feature.")
+    val goVerify = tr("去认证", "Verify now")
+    val later = tr("稍后", "Later")
+    val signOutConfirm = tr("确定要退出登录吗？", "Sign out of this account?")
+    val gotIt = tr("知道了", "OK")
+    val featureLockedTitle = tr("当前套餐未包含此功能", "Not included in your plan")
+    fun featureIncludedIn(feature: String, tier: String?) =
+        if (tier == null) tr("「$feature」暂未开放。", "\"$feature\" isn't available yet.")
+        else tr("「$feature」包含在 $tier 及以上套餐。", "\"$feature\" is included in $tier and above.")
+    fun featureAddable(price: Int) = tr("也可在当前套餐单独加购（RM$price / 月）。", "You can also add it to your current plan (RM$price / month).")
+    fun yourPlan(tier: String) = tr("你目前的套餐：$tier", "Your plan: $tier")
+    val askOwnerToUpgrade = tr("请联系企业老板升级套餐或加购。", "Ask the company owner to upgrade or add it on.")
+    val goSubscribe = tr("去订阅", "View plans")
+    val upgradeOrAddon = tr("升级或加购", "Upgrade or add on")
+
     // 忘记密码 / 邮箱确认
     val forgotPassword = tr("忘记密码？", "Forgot password?")
     val resetPasswordTitle = tr("重置密码", "Reset password")

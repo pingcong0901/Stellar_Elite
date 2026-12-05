@@ -1,5 +1,14 @@
 package com.transitpulse.admin
 
+import com.transitpulse.designsystem.AlertAction
+import com.transitpulse.designsystem.PlatformAlert
+import com.transitpulse.designsystem.AccessGatePrompts
+import com.transitpulse.designsystem.rememberAccessGate
+import com.transitpulse.designsystem.LocalAccessGate
+import com.transitpulse.core.model.Feature
+import com.transitpulse.core.model.VerificationStatus
+import com.transitpulse.core.model.MyVerificationStatus
+import com.transitpulse.core.data.VerificationRepository
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -131,19 +140,47 @@ internal fun CompanyWorkspace(profile: Profile, session: SessionController, stat
     )
     val company = state.myCompany ?: return
     val active = company.status == CompanyStatus.ACTIVE
-    CompositionLocalProvider(LocalEntitlements provides entitlements) {
+    // 认证状态：决定点功能时是否弹“尚未完成认证”
+    val verificationRepo: VerificationRepository = koinInject()
+    var myStatus by remember { mutableStateOf<MyVerificationStatus?>(null) }
+    var statusKey by remember { mutableIntStateOf(0) }
+    LaunchedEffect(statusKey, company.status) { runCatching { verificationRepo.myStatus() }.onSuccess { myStatus = it } }
+    val verified = active && myStatus?.frozen != true && myStatus?.companyVerificationOk != false
+    val verifyEntry = when {
+        !profile.isCompanyOwner -> VerificationEntry.KYC
+        myStatus?.companyProfileStatus != VerificationStatus.VERIFIED -> VerificationEntry.COMPANY_PROFILE
+        myStatus?.kycValid != true -> VerificationEntry.KYC
+        else -> VerificationEntry.COMPANY_PROFILE
+    }
+    var verifyOpen by remember { mutableStateOf<VerificationEntry?>(null) }
+    val gate = rememberAccessGate(
+        verified = verified, entitlements = entitlements, canSubscribe = profile.isCompanyOwner,
+        onVerify = { verifyOpen = verifyEntry }, onSubscribe = { sub = SubPage.SUBSCRIPTION },
+    )
+    // 二级页面入口：资料、订阅、日志随时可看；其余功能要先完成认证，套餐模块还要看订阅
+    val open: (SubPage) -> Unit = { p ->
+        when (p) {
+            SubPage.COMPANY, SubPage.SUBSCRIPTION, SubPage.AUDIT -> sub = p
+            SubPage.SCHEDULE -> gate.run(Feature.DRIVER_SCHEDULE) { sub = p }
+            SubPage.EXPENSES -> gate.run(Feature.FINANCE_LEDGER) { sub = p }
+            else -> gate.run { sub = p }
+        }
+    }
+    CompositionLocalProvider(LocalEntitlements provides entitlements, LocalAccessGate provides gate) {
         BottomTabScaffold(tabs, tab.name, { tab = WsTab.valueOf(it); sub = null; if (it == WsTab.MESSAGES.name) messagesKey++ }) {
             val page = sub
             if (page != null) {
                 SubPageScreen(page, profile, company, state, model) { sub = null; entKey++ }
             } else when (tab) {
-                WsTab.HOME -> HomeTab(profile, state, model, entitlements, open = { sub = it }, openOrders = { tab = WsTab.ORDERS })
+                WsTab.HOME -> HomeTab(profile, state, model, entitlements, open = open, openOrders = { tab = WsTab.ORDERS })
                 WsTab.MESSAGES -> MessagesScreen(onChanged = { messagesKey++ })
-                WsTab.ORDERS -> OrdersTab(state, model, active)
-                WsTab.LOCATION -> LocationTab(active)
-                WsTab.ME -> MeTab(profile, session, company, open = { sub = it })
+                WsTab.ORDERS -> OrdersTab(state, model)
+                WsTab.LOCATION -> LocationTab()
+                WsTab.ME -> MeTab(profile, session, company, open = open)
             }
         }
+        AccessGatePrompts(gate)
+        verifyOpen?.let { VerificationEntryDialog(it, profile) { verifyOpen = null; statusKey++; model.loadCompanies() } }
     }
 }
 
@@ -211,26 +248,18 @@ private fun HomeTab(
     val w = t.workspace
     val f = t.fleet
     var alerts by remember { mutableStateOf<List<ExpiryAlert>>(emptyList()) }
+    // 自动刷新：每 30 秒更新今日概况、提醒
     LaunchedEffect(Unit) {
-        model.loadHome()
-        runCatching { messages.alerts() }.onSuccess { alerts = it }
-    }
-    val company = state.myCompany
-    val today = state.homeToday
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(company?.name(t.language).orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(listOfNotNull(profile.fullName, t.compliance.companyRole(profile.companyRole).ifBlank { null }).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TextButton(onClick = { model.loadHome() }, enabled = !state.loading) { Text(t.refresh) }
-            }
+        while (true) {
+            model.loadHome()
+            runCatching { messages.alerts() }.onSuccess { alerts = it }
+            delay(30_000)
         }
-        if (company != null && company.status != CompanyStatus.ACTIVE) {
-            item { ApplicationStatusCard(profile, company) }
-        } else item { VerificationNotice(profile, company) }
+    }
+    val today = state.homeToday
+    Column(Modifier.fillMaxSize()) {
+    PageHeader(w.tabHome)
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { ErrorText(state.error) }
         item { Text(w.todayOverview, style = MaterialTheme.typography.titleMedium) }
         item {
@@ -298,33 +327,6 @@ private fun HomeTab(
         }
         item { BottomBarSpacer() }
     }
-}
-
-/** 入驻审核中 / 被退回：首页顶部的申请进度与认证清单（页面照常显示，只限制操作）。 */
-@Composable
-private fun ApplicationStatusCard(profile: Profile, company: Company) {
-    val f = strings.fleet
-    val rejected = company.status == CompanyStatus.REJECTED
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (rejected) f.rejectedTitle else f.pendingTitle, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                StatusChip(f.companyStatus(company.status), if (rejected) BrandColors.Danger else BrandColors.Warning)
-            }
-            if (rejected) company.rejectReason?.let { Text(f.rejectReason(it), color = MaterialTheme.colorScheme.error) }
-            else Text(f.pendingBody, style = MaterialTheme.typography.bodySmall)
-            Text(strings.workspace.restrictedUntilApproved, style = MaterialTheme.typography.bodySmall, color = BrandColors.Warning)
-        }
-    }
-    Spacer(Modifier.size(8.dp))
-    ApplicationChecklist(profile, company.id, refreshKey = company)
-}
-
-/** 未开通时各页顶部的提示：可以浏览，派车等操作要等审核通过。 */
-@Composable
-private fun RestrictedNotice() {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = BrandColors.Warning.copy(alpha = 0.15f))) {
-        Text(strings.workspace.restrictedUntilApproved, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
     }
 }
 
@@ -333,13 +335,16 @@ private fun RestrictedNotice() {
 // ---------------------------------------------------------------------
 
 @Composable
-private fun OrdersTab(state: AdminState, model: AdminModel, active: Boolean) {
-    LaunchedEffect(Unit) { model.loadBookings(); model.loadFleet() }
+private fun OrdersTab(state: AdminState, model: AdminModel) {
+    LaunchedEffect(Unit) {
+        model.loadFleet()
+        // 订单每 30 秒自动刷新
+        while (true) { model.loadBookings(); delay(30_000) }
+    }
     Column(Modifier.fillMaxSize()) {
         PageHeader(strings.workspace.tabOrders)
         // 订单、司机、车辆等列表自带滚动：整体让出悬浮底部栏的高度
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = LocalBottomBarInset.current).widthIn(max = 1100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (!active) RestrictedNotice()
             ErrorText(state.error)
             BookingsPanel(state, model)
         }
@@ -351,7 +356,7 @@ private fun OrdersTab(state: AdminState, model: AdminModel, active: Boolean) {
 // ---------------------------------------------------------------------
 
 @Composable
-private fun LocationTab(active: Boolean) {
+private fun LocationTab() {
     val repo: LocationRepository = koinInject()
     val uri = LocalUriHandler.current
     val t = strings
@@ -375,22 +380,16 @@ private fun LocationTab(active: Boolean) {
             listOfNotNull(d.plateNumber, d.orderNo, d.orderStatus?.let { t.status(it) }).joinToString(" · "),
             busy = d.onlineStatus == DriverOnlineStatus.BUSY)
     }
-    var showMap by remember { mutableStateOf(true) }
     var labels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Column(Modifier.fillMaxSize()) {
-        PageHeader(w.locationTitle) {
-            TextButton(onClick = { showMap = !showMap }) { Text(if (showMap) w.hideMap else w.showMap) }
-            TextButton(onClick = { tick++ }) { Text(t.refresh) }
-        }
+        PageHeader(w.locationTitle)
+        // 地图常驻（没有司机时显示吉隆坡）；位置每 20 秒自动刷新
         var mapAvailable by remember { mutableStateOf(true) }
-        if (showMap && active) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(320.dp).clip(RoundedCornerShape(16.dp))) {
-                mapAvailable = DriverMap(pins, tick, dark, Modifier.fillMaxSize()) { labels = it }
-            }
+        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(340.dp).clip(RoundedCornerShape(16.dp))) {
+            mapAvailable = DriverMap(pins, 0, dark, Modifier.fillMaxSize()) { labels = it }
         }
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp).widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!active) item { RestrictedNotice() }
             item { Text(w.locationHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp)) }
             if (!mapAvailable) item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
@@ -460,7 +459,9 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
     if (legal) { LegalCenterDialog(profile) { legal = false }; return }
     verify?.let { VerificationEntryDialog(it, profile) { verify = null }; return }
     if (settings) SettingsDialog(session, showCurrency = false) { settings = false }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize()) {
+    PageHeader(w.tabMe)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp).widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(profile.fullName ?: t.adminDefaultName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -490,8 +491,13 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
             MenuRow(t.settings) { settings = true }
             HorizontalDivider(); MenuRow(t.compliance.legalCenter) { legal = true }
         }
-        OutlinedButton(onClick = session::signOut, modifier = Modifier.fillMaxWidth()) { Text(t.signOut) }
+        var confirmSignOut by remember { mutableStateOf(false) }
+        OutlinedButton(onClick = { confirmSignOut = true }, modifier = Modifier.fillMaxWidth()) { Text(t.signOut) }
+        if (confirmSignOut) PlatformAlert(t.signOut, w.signOutConfirm,
+            listOf(AlertAction(f.cancel, AlertAction.Style.CANCEL), AlertAction(t.signOut, AlertAction.Style.DESTRUCTIVE) { session.signOut() }),
+        ) { confirmSignOut = false }
         BottomBarSpacer()
+    }
     }
 }
 

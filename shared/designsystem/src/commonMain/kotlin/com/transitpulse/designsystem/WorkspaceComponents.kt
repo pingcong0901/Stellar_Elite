@@ -1,5 +1,6 @@
 package com.transitpulse.designsystem
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -169,10 +170,12 @@ fun BottomTabScaffold(tabs: List<TabItem>, selected: String, onSelect: (String) 
 /** 页面标题栏：标题 + 右侧操作；[onBack] 不为空时显示返回。 */
 @Composable
 fun PageHeader(title: String, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) TextButton(onClick = onBack) { Text("‹ " + strings.workspace.back) }
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        actions()
+    // 标题始终居中（iOS 导航栏风格）；返回在左、操作在右
+    Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 8.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 96.dp))
+        if (onBack != null) TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) { Text("‹ " + strings.workspace.back) }
+        Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) { actions() }
     }
 }
 
