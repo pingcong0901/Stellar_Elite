@@ -56,7 +56,7 @@ import org.koin.compose.koinInject
 /** 客户端（乘客）根界面，Android / iOS / 桌面预览共用。 */
 @Composable
 fun PassengerApp(buildInfo: AppBuildInfo? = null) {
-    TransitPulseAppShell(buildInfo = buildInfo, role = UserRole.PASSENGER, appTitle = { it.appName }, appSubtitle = { it.passengerTagline }) { profile, session ->
+    TransitPulseAppShell(buildInfo = buildInfo, role = UserRole.PASSENGER) { profile, session ->
         PassengerHome(profile, session)
     }
 }

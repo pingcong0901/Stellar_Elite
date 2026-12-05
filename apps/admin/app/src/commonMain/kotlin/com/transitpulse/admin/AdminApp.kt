@@ -74,7 +74,7 @@ import org.koin.compose.koinInject
 /** 后台端根界面，所有平台共用。平台管理员（途脉）与运输公司管理员看到的标签页不同。 */
 @Composable
 fun AdminApp(buildInfo: AppBuildInfo? = null) {
-    TransitPulseAppShell(buildInfo = buildInfo, role = UserRole.ADMIN, appTitle = { it.adminTitle }, appSubtitle = { it.fleet.positioning }) { profile, session ->
+    TransitPulseAppShell(buildInfo = buildInfo, role = UserRole.ADMIN) { profile, session ->
         AdminHome(profile, session)
     }
 }

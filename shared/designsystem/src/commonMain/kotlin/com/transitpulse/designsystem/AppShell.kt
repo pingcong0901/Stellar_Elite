@@ -56,8 +56,6 @@ import org.koin.compose.koinInject
 @Composable
 fun TransitPulseAppShell(
     role: UserRole,
-    appTitle: (Strings) -> String,
-    appSubtitle: (Strings) -> String,
     /** 后台端的注册入口是“运输公司入驻注册”。 */
     allowSignUp: Boolean = true,
     /** 传入则启动时检查新版本（Android / 后台桌面版）；iOS 与开发预览传 null。 */
@@ -92,8 +90,6 @@ fun TransitPulseAppShell(
                 when {
                     state.checking -> LoadingScreen()
                     profile == null -> AuthScreen(
-                        title = appTitle(t),
-                        subtitle = appSubtitle(t),
                         allowSignUp = allowSignUp,
                         loading = state.loading,
                         error = state.error,

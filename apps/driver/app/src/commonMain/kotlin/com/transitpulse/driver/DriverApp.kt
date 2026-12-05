@@ -68,7 +68,7 @@ import org.koin.compose.koinInject
 /** 司机端根界面，Android / iOS / 桌面预览共用。 */
 @Composable
 fun DriverApp(buildInfo: AppBuildInfo? = null) {
-    TransitPulseAppShell(buildInfo = buildInfo, role = UserRole.DRIVER, appTitle = { it.driverTitle }, appSubtitle = { it.driverTagline }) { profile, session ->
+    TransitPulseAppShell(buildInfo = buildInfo, role = UserRole.DRIVER) { profile, session ->
         DriverHome(profile, session)
     }
 }

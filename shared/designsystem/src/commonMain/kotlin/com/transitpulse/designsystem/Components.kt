@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -69,15 +70,13 @@ fun ErrorText(message: String?) {
 }
 
 /**
- * 三端共用的邮箱登录/注册页。只负责 UI，登录逻辑由各端通过回调注入。
+ * 三端共用的邮箱登录/注册页：只有 Logo、居中的“登录 / 注册”标题和软件定位免责声明。只负责 UI，登录逻辑由各端通过回调注入。
  * 注册需填国际手机号（区号 + 本地号码，提交前转成 E.164）。
  * @param allowSignUp 是否显示注册入口。
  * @param onSignUpCompany 后台端传入：注册入口变成“运输公司入驻注册”，需要同时填写公司资料。
  */
 @Composable
 fun AuthScreen(
-    title: String,
-    subtitle: String,
     allowSignUp: Boolean,
     loading: Boolean,
     error: String?,
@@ -111,8 +110,11 @@ fun AuthScreen(
                 contentDescription = t.appName,
                 modifier = Modifier.size(120.dp).align(Alignment.CenterHorizontally),
             )
-            Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                if (signUpMode) t.signUp else t.signIn,
+                style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
             if (signUpMode && companyMode) {
                 Text(f.companySignUp, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(f.companySignUpHint, style = MaterialTheme.typography.bodySmall)
@@ -169,7 +171,7 @@ fun AuthScreen(
                     Text(if (signUpMode) t.toSignIn else if (companyMode) f.companySignUp else t.toSignUp)
                 }
             }
-            if (companyMode) Text(f.disclaimer, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(f.disclaimer, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
     }
 }
