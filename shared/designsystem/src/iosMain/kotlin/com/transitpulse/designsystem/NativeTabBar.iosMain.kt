@@ -13,7 +13,10 @@ import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import kotlinx.cinterop.ExperimentalForeignApi
+import platform.UIKit.UIBlurEffect
+import platform.UIKit.UIBlurEffectStyle
 import platform.UIKit.UIColor
+import platform.UIKit.UITabBarAppearance
 import platform.UIKit.UIDevice
 import platform.UIKit.UIImage
 import platform.UIKit.UITabBar
@@ -57,6 +60,17 @@ actual fun NativeTabBar(tabs: List<TabItem>, selected: String, onSelect: (String
             UITabBar().apply {
                 delegate = holder.delegate
                 translucent = true
+                if (iosMajor < 26) {
+                    // iOS 26 起系统自动绘制悬浮玻璃胶囊；更早的系统手动做成同样的胶囊：毛玻璃 + 圆角
+                    val look = UITabBarAppearance().apply {
+                        configureWithTransparentBackground()
+                        backgroundEffect = UIBlurEffect.effectWithStyle(UIBlurEffectStyle.UIBlurEffectStyleSystemChromeMaterial)
+                    }
+                    standardAppearance = look
+                    scrollEdgeAppearance = look
+                    layer.cornerRadius = nativeTabBarHeight / 2.0
+                    layer.masksToBounds = true
+                }
             }
         },
         update = { bar ->

@@ -132,9 +132,11 @@ fun BottomTabScaffold(tabs: List<TabItem>, selected: String, onSelect: (String) 
     if (hasNativeTabBar) {
         val bottom = WindowInsets.systemBars.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
         Box(Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalBottomBarInset provides nativeTabBarHeight.dp + bottom) { content() }
+            CompositionLocalProvider(LocalBottomBarInset provides nativeTabBarHeight.dp + bottom + 4.dp) { content() }
             NativeTabBar(tabs, selected, onSelect,
-                Modifier.align(Alignment.BottomCenter).padding(bottom = bottom).fillMaxWidth().height(nativeTabBarHeight.dp))
+                // 胶囊合并式：五个标签合在一个悬浮胶囊里，左右留边、离底部手势条一点距离
+                Modifier.align(Alignment.BottomCenter).padding(start = 20.dp, end = 20.dp, bottom = bottom + 4.dp)
+                    .widthIn(max = 520.dp).fillMaxWidth().height(nativeTabBarHeight.dp))
         }
         return
     }
