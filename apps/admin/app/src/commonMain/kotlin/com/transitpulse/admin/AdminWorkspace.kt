@@ -6,6 +6,7 @@ import com.transitpulse.designsystem.AccessGatePrompts
 import com.transitpulse.designsystem.rememberAccessGate
 import com.transitpulse.designsystem.LocalAccessGate
 import com.transitpulse.core.model.Feature
+import com.transitpulse.core.i18n.advanced
 import com.transitpulse.core.model.VerificationStatus
 import com.transitpulse.core.model.MyVerificationStatus
 import com.transitpulse.core.data.VerificationRepository
@@ -118,7 +119,7 @@ import kotlin.time.Clock
 private enum class WsTab { HOME, MESSAGES, ORDERS, LOCATION, ME }
 
 /** 首页或“我”打开的二级页面。 */
-private enum class SubPage { DRIVERS, VEHICLES, REPORTS, FARES, AUDIT, COMPANY, SUBSCRIPTION, SCHEDULE, EXPENSES }
+private enum class SubPage { DRIVERS, VEHICLES, REPORTS, FARES, AUDIT, COMPANY, SUBSCRIPTION, SCHEDULE, EXPENSES, DEPARTMENTS, BRANCHES, FINANCE, API }
 
 @Composable
 internal fun CompanyWorkspace(profile: Profile, session: SessionController, state: AdminState, model: AdminModel) {
@@ -163,6 +164,10 @@ internal fun CompanyWorkspace(profile: Profile, session: SessionController, stat
             SubPage.COMPANY, SubPage.SUBSCRIPTION, SubPage.AUDIT -> sub = p
             SubPage.SCHEDULE -> gate.run(Feature.DRIVER_SCHEDULE) { sub = p }
             SubPage.EXPENSES -> gate.run(Feature.FINANCE_LEDGER) { sub = p }
+            SubPage.DEPARTMENTS -> gate.run(Feature.DEPARTMENTS) { sub = p }
+            SubPage.BRANCHES -> gate.run(Feature.BRANCHES) { sub = p }
+            SubPage.FINANCE -> gate.run(Feature.ADVANCED_FINANCE) { sub = p }
+            SubPage.API -> gate.run(Feature.API) { sub = p }
             else -> gate.run { sub = p }
         }
     }
@@ -194,7 +199,7 @@ private fun SubPageScreen(page: SubPage, profile: Profile, company: Company, sta
     }
     LaunchedEffect(page) {
         when (page) {
-            SubPage.DRIVERS, SubPage.VEHICLES, SubPage.SCHEDULE, SubPage.EXPENSES -> model.loadFleet()
+            SubPage.DRIVERS, SubPage.VEHICLES, SubPage.SCHEDULE, SubPage.EXPENSES, SubPage.DEPARTMENTS, SubPage.BRANCHES -> model.loadFleet()
             SubPage.REPORTS -> model.loadReport()
             SubPage.FARES -> model.loadFares()
             else -> {}
@@ -210,6 +215,10 @@ private fun SubPageScreen(page: SubPage, profile: Profile, company: Company, sta
         SubPage.SUBSCRIPTION -> t.workspace.subscription
         SubPage.SCHEDULE -> t.workspace.schedule
         SubPage.EXPENSES -> t.workspace.expenses
+        SubPage.DEPARTMENTS -> t.advanced.departments
+        SubPage.BRANCHES -> t.advanced.branches
+        SubPage.FINANCE -> t.advanced.advancedFinance
+        SubPage.API -> t.advanced.apiIntegration
     }
     Column(Modifier.fillMaxSize()) {
         PageHeader(title, onBack)
@@ -226,6 +235,10 @@ private fun SubPageScreen(page: SubPage, profile: Profile, company: Company, sta
                 SubPage.SUBSCRIPTION -> {}
                 SubPage.SCHEDULE -> SchedulePanel(state)
                 SubPage.EXPENSES -> ExpensesPanel(state)
+                SubPage.DEPARTMENTS -> OrgPanel(OrgKind.DEPARTMENT, state, profile.isCompanyOwner)
+                SubPage.BRANCHES -> OrgPanel(OrgKind.BRANCH, state, profile.isCompanyOwner)
+                SubPage.FINANCE -> AdvancedFinancePanel(state)
+                SubPage.API -> ApiKeysPanel()
             }
         }
     }
@@ -302,8 +315,12 @@ private fun HomeTab(
                 w.schedule to { open(SubPage.SCHEDULE) },
                 w.expenses to { open(SubPage.EXPENSES) },
                 t.tabFares to { open(SubPage.FARES) },
+                t.advanced.advancedFinance to { open(SubPage.FINANCE) },
+                t.advanced.departments to { open(SubPage.DEPARTMENTS) },
+                t.advanced.branches to { open(SubPage.BRANCHES) },
                 t.compliance.tabAudit to { open(SubPage.AUDIT) },
                 if (profile.isCompanyOwner) w.subscription to { open(SubPage.SUBSCRIPTION) } else null,
+                if (profile.isCompanyOwner) t.advanced.apiIntegration to { open(SubPage.API) } else null,
             ))
         }
         if (alerts.isNotEmpty()) {
@@ -473,6 +490,9 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
         MenuGroup(w.companyCenter) {
             MenuRow(t.compliance.tabCompany) { open(SubPage.COMPANY) }
             if (profile.isCompanyOwner) { HorizontalDivider(); MenuRow(w.subscription) { open(SubPage.SUBSCRIPTION) } }
+            HorizontalDivider(); MenuRow(t.advanced.departments) { open(SubPage.DEPARTMENTS) }
+            HorizontalDivider(); MenuRow(t.advanced.branches) { open(SubPage.BRANCHES) }
+            if (profile.isCompanyOwner) { HorizontalDivider(); MenuRow(t.advanced.apiIntegration) { open(SubPage.API) } }
             HorizontalDivider(); MenuRow(t.compliance.tabAudit) { open(SubPage.AUDIT) }
         }
         MenuGroup(w.fleetCenter) {
@@ -482,6 +502,7 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
             HorizontalDivider(); MenuRow(t.tabFares) { open(SubPage.FARES) }
             HorizontalDivider(); MenuRow(w.schedule) { open(SubPage.SCHEDULE) }
             HorizontalDivider(); MenuRow(w.expenses) { open(SubPage.EXPENSES) }
+            HorizontalDivider(); MenuRow(t.advanced.advancedFinance) { open(SubPage.FINANCE) }
         }
         val entries = VerificationEntry.forProfile(profile)
         if (entries.isNotEmpty()) MenuGroup(t.verification.sectionTitle) {
@@ -490,6 +511,14 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
         MenuGroup(w.settingsAndHelp) {
             MenuRow(t.settings) { settings = true }
             HorizontalDivider(); MenuRow(t.compliance.legalCenter) { legal = true }
+        }
+        if (LocalEntitlements.current?.has(Feature.PRIORITY_SUPPORT) == true) {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = BrandColors.Success.copy(alpha = 0.12f))) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("★ " + t.advanced.prioritySupport, fontWeight = FontWeight.SemiBold)
+                    Text(t.advanced.prioritySupportHint, style = MaterialTheme.typography.bodySmall)
+                }
+            }
         }
         var confirmSignOut by remember { mutableStateOf(false) }
         OutlinedButton(onClick = { confirmSignOut = true }, modifier = Modifier.fillMaxWidth()) { Text(t.signOut) }

@@ -355,7 +355,11 @@ private fun CompanyCard(company: Company, state: AdminState, model: AdminModel) 
                 StatusChip(t.subscriptionState(s), s.chipColor())
                 if (company.cancelAtPeriodEnd) StatusChip(t.compliance.cancelledChip, BrandColors.Warning)
             }
-            Text(t.subscriptionUntil(company.endDate()) + " · " + t.workspace.tierName(company.tier), style = MaterialTheme.typography.bodySmall)
+            Text(t.subscriptionUntil(company.endDate()) + " · " + t.workspace.tierName(company.tier) +
+                // 套餐含优先技术支持：平台处理该公司的问题时优先
+                (if (com.transitpulse.core.model.Feature.PRIORITY_SUPPORT in company.tier.features)
+                    " · ★ " + com.transitpulse.core.i18n.AdvancedStrings.of(t.language).priorityBadge else ""),
+                style = MaterialTheme.typography.bodySmall)
             Text(t.compliance.customerChannelTitle + "：" + t.compliance.customerChannel(company.customerChannel), style = MaterialTheme.typography.bodySmall)
             Text(t.operatorInfo(company.licenseNo, company.contactPhone), style = MaterialTheme.typography.bodySmall)
             Text(t.joinCodeLabel(company.joinCode), style = MaterialTheme.typography.bodySmall)

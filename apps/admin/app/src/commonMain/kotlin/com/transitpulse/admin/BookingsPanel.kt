@@ -47,6 +47,10 @@ import com.transitpulse.designsystem.LocalAccessGate
 import com.transitpulse.designsystem.decimalInput
 import com.transitpulse.designsystem.digitsInput
 import com.transitpulse.designsystem.parseLocalDateTime
+import com.transitpulse.core.data.AdvancedRepository
+import com.transitpulse.core.i18n.advanced
+import com.transitpulse.designsystem.ChoiceField
+import org.koin.compose.koinInject
 import com.transitpulse.designsystem.shortText
 import com.transitpulse.designsystem.strings
 import com.transitpulse.designsystem.timeText
@@ -173,6 +177,9 @@ private fun BookingEditDialog(order: Order?, state: AdminState, model: AdminMode
     var crossBorder by remember { mutableStateOf(init?.crossBorder ?: false) }
     var price by remember { mutableStateOf(init?.agreedPrice?.toString().orEmpty()) }
     var note by remember { mutableStateOf(init?.passengerNote.orEmpty()) }
+    val orgData = rememberOrg()
+    val advanced: AdvancedRepository = koinInject()
+    var branchId by remember { mutableStateOf(order?.branchId) }
     var internal by remember { mutableStateOf(init?.internalNote.orEmpty()) }
     val scheduled = parseLocalDateTime(date, time)
     val currency = state.cities.firstOrNull { it.code == city }?.currency?.name.orEmpty()
@@ -207,6 +214,10 @@ private fun BookingEditDialog(order: Order?, state: AdminState, model: AdminMode
                     if (order == null || order.status == OrderStatus.PENDING) city = it
                 }
                 ChipRow(VehicleClass.entries, cls, { t.vehicleClass(it) }) { cls = it }
+                if (orgData.branches.isNotEmpty()) {
+                    ChoiceField(t.advanced.branch, listOf<Pair<String?, String>>(null to t.advanced.unassigned) + orgData.branches.map { it.id to it.name },
+                        branchId) { branchId = it }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     FormField("${f.agreedPrice} $currency", price, { price = it.decimalInput() }, Modifier.weight(1f), KeyboardType.Decimal)
                     FormField(f.charterHours, hours, { hours = it.decimalInput() }, Modifier.weight(1f), KeyboardType.Decimal)
@@ -230,7 +241,9 @@ private fun BookingEditDialog(order: Order?, state: AdminState, model: AdminMode
                     charterHours = hours.toDoubleOrNull(), crossBorder = crossBorder, agreedPrice = price.toDoubleOrNull(),
                     passengerNote = note.trim().ifEmpty { null }, internalNote = internal.trim().ifEmpty { null },
                 )
-                model.saveBooking(order?.id, input, onDismiss)
+                model.saveBooking(order?.id, input, onDismiss) { saved ->
+                    if (branchId != saved.branchId && orgData.branches.isNotEmpty()) advanced.setBookingBranch(saved.id, branchId)
+                }
             }) { Text(t.save) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(t.close) } },

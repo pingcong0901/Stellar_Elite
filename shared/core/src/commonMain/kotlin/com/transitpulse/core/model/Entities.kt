@@ -52,6 +52,8 @@ data class Driver(
     @SerialName("joined_on") val joinedOn: LocalDate? = null,
     @SerialName("emergency_contact") val emergencyContact: String? = null,
     @SerialName("hr_note") val hrNote: String? = null,
+    @SerialName("department_id") val departmentId: String? = null,
+    @SerialName("branch_id") val branchId: String? = null,
 )
 
 /** public.vehicles：公司车队里的车辆；[driverId] 为常用司机（可为空）。 */
@@ -76,6 +78,8 @@ data class Vehicle(
     @SerialName("inspection_expiry") val inspectionExpiry: LocalDate? = null,
     @SerialName("odometer_km") val odometerKm: Int? = null,
     val note: String? = null,
+    @SerialName("department_id") val departmentId: String? = null,
+    @SerialName("branch_id") val branchId: String? = null,
 ) {
     /** 各项证件到期日（用于到期提醒）。 */
     fun documents(): List<Pair<VehicleDocument, LocalDate?>> = listOf(
@@ -101,6 +105,7 @@ data class Order(
     val status: OrderStatus,
     /** 承运公司（运营方）。 */
     @SerialName("company_id") val companyId: String,
+    @SerialName("branch_id") val branchId: String? = null,
     @SerialName("city_code") val cityCode: String,
     /** 计价币种 = 城市币种（吉隆坡 MYR、新加坡 SGD）。 */
     val currency: Currency,

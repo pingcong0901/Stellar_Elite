@@ -62,6 +62,8 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import com.transitpulse.core.data.StaffRepository
+import androidx.compose.foundation.clickable
+import com.transitpulse.core.i18n.advanced
 import com.transitpulse.core.model.CompanyRole
 import com.transitpulse.core.model.ManagerInvite
 import com.transitpulse.core.model.StaffMember
@@ -413,10 +415,16 @@ private fun StaffCard() {
     var error by remember { mutableStateOf<String?>(null) }
     var copiedCode by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<StaffMember?>(null) }
+    // 管理者权限（进阶权限 / 分行范围）
+    val advanced: com.transitpulse.core.data.AdvancedRepository = koinInject()
+    var access by remember { mutableStateOf<List<com.transitpulse.core.model.ManagerAccess>>(emptyList()) }
+    var editingAccess by remember { mutableStateOf<StaffMember?>(null) }
+    val org = rememberOrg()
 
     suspend fun reload() {
         staff = repo.staff()
         invites = repo.invites()
+        access = runCatching { advanced.managerAccess() }.getOrDefault(emptyList())
     }
     fun act(block: suspend () -> Unit) = scope.launch {
         busy = true; error = null
@@ -439,9 +447,16 @@ private fun StaffCard() {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (member.companyRole == CompanyRole.MANAGER) {
+                            val acc = access.firstOrNull { it.userId == member.id }
+                            Text(t.advanced.permissionSummary(acc?.permissionKeys?.size, org.branchName(acc?.branchId)),
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable { editingAccess = member })
+                        }
                     }
                     StatusChip(c.companyRole(member.companyRole), if (member.companyRole == CompanyRole.OWNER) BrandColors.Success else BrandColors.Sky)
                     if (member.companyRole == CompanyRole.MANAGER) {
+                        TextButton(onClick = { editingAccess = member }, enabled = !busy) { Text(t.advanced.permissions) }
                         TextButton(onClick = { removing = member }, enabled = !busy) { Text(c.removeManager, color = MaterialTheme.colorScheme.error) }
                     }
                 }
@@ -470,6 +485,11 @@ private fun StaffCard() {
         }
     }
 
+    editingAccess?.let { m ->
+        ManagerAccessDialog(m, access.firstOrNull { it.userId == m.id }, org.branches, onDismiss = { editingAccess = null }) {
+            scope.launch { runCatching { reload() } }
+        }
+    }
     removing?.let { member ->
         AlertDialog(
             onDismissRequest = { removing = null },

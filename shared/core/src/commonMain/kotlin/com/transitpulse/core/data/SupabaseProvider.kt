@@ -45,6 +45,10 @@ internal object Db {
     const val VEHICLE_MAINTENANCE = "vehicle_maintenance"
     const val DRIVER_SHIFTS = "driver_shifts"
     const val COMPANY_EXPENSES = "company_expenses"
+    const val DEPARTMENTS = "departments"
+    const val BRANCHES = "branches"
+    const val MANAGER_ACCESS = "manager_access"
+    const val COMPANY_API_KEYS = "company_api_keys"
     const val LEGAL_DOCUMENTS = "legal_documents"
     const val COMPANY_DOCUMENTS = "company_documents"
 

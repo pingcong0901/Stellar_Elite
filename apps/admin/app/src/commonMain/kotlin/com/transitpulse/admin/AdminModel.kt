@@ -156,8 +156,8 @@ class AdminModel(
 
     fun setBookingFilter(filter: OrderStatus?) = _state.update { it.copy(bookingFilter = filter) }
 
-    fun saveBooking(orderId: String?, input: BookingInput, onDone: () -> Unit) = launchCatching {
-        fleet.saveBooking(orderId, null, input)
+    fun saveBooking(orderId: String?, input: BookingInput, onDone: () -> Unit, afterSave: suspend (Order) -> Unit = {}) = launchCatching {
+        afterSave(fleet.saveBooking(orderId, null, input))
         onDone()
         refreshBookings()
     }
@@ -215,16 +215,17 @@ class AdminModel(
         loadFleetNow()
     }
 
-    fun saveDriverHr(driverId: String, hr: DriverHrUpdate, onDone: () -> Unit) = launchCatching {
+    fun saveDriverHr(driverId: String, hr: DriverHrUpdate, onDone: () -> Unit, afterSave: suspend () -> Unit = {}) = launchCatching {
         fleet.updateDriverHr(driverId, hr)
+        afterSave()
         onDone()
         loadFleetNow()
     }
 
     // ---------- 车辆车队 ----------
 
-    fun saveVehicle(form: FleetRepository.VehicleForm, onDone: () -> Unit) = launchCatching {
-        fleet.saveVehicle(form)
+    fun saveVehicle(form: FleetRepository.VehicleForm, onDone: () -> Unit, afterSave: suspend (Vehicle) -> Unit = {}) = launchCatching {
+        afterSave(fleet.saveVehicle(form))
         onDone()
         loadFleetNow()
     }

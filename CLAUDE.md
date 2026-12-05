@@ -51,5 +51,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/supabase_stub.sql \
   -f supabase/migrations/20261212000000_addon_scope.sql \
   -f supabase/tests/addon_scope_test.sql \
   -f supabase/migrations/20261213000000_schedule_expenses.sql \
-  -f supabase/tests/schedule_expenses_test.sql   # 数据库测试（空 Postgres 16）
+  -f supabase/tests/schedule_expenses_test.sql \
+  -f supabase/migrations/20261214000000_advanced_modules.sql \
+  -f supabase/tests/advanced_modules_test.sql   # 数据库测试（空 Postgres 16）
 ```

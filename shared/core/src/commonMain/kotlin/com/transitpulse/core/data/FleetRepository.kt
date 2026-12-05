@@ -55,6 +55,19 @@ class FleetRepository(private val supabase: SupabaseClient) {
             limit(limit)
         }.decodeList()
 
+    /** 对账用：某客户已完成但未收清的订单（[customerName] 为空时取没有填写客户名的订单）。 */
+    suspend fun unpaidCompleted(customerName: String?, currency: String): List<Order> =
+        supabase.from(Db.ORDERS).select {
+            filter {
+                eq("status", OrderStatus.COMPLETED.dbValue())
+                neq("payment_status", "paid")
+                eq("currency", currency)
+                if (customerName == null) exact("customer_name", null) else ilike("customer_name", customerName.trim())
+            }
+            order("completed_at", SortOrder.ASCENDING)
+            limit(500)
+        }.decodeList()
+
     /** 新建（[orderId] 为空）或整单修改。平台管理员新建时需传 [companyId]。 */
     suspend fun saveBooking(orderId: String?, companyId: String?, input: BookingInput): Order =
         supabase.postgrest.rpc(Db.RPC_SAVE_BOOKING, SaveBookingParams(orderId, companyId, input)).decodeAs()

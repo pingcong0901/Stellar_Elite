@@ -1,6 +1,12 @@
 package com.transitpulse.admin
 
 import com.transitpulse.core.i18n.workspace
+import com.transitpulse.core.i18n.advanced
+import com.transitpulse.designsystem.LocalAccessGate
+import androidx.compose.runtime.mutableIntStateOf
+import com.transitpulse.core.model.OrgAssignment
+import com.transitpulse.core.data.AdvancedRepository
+import org.koin.compose.koinInject
 import com.transitpulse.core.model.Feature
 import com.transitpulse.designsystem.LocalEntitlements
 import com.transitpulse.designsystem.allows
@@ -176,6 +182,10 @@ private fun DriverHrDialog(driver: AdminDriverRow, model: AdminModel, onDismiss:
     var joined by remember { mutableStateOf(driver.joinedOn?.toString().orEmpty()) }
     var emergency by remember { mutableStateOf(driver.emergencyContact.orEmpty()) }
     var note by remember { mutableStateOf(driver.hrNote.orEmpty()) }
+    val originalOrg = OrgAssignment(driver.departmentId, driver.branchId)
+    var org by remember { mutableStateOf(originalOrg) }
+    val orgData = rememberOrg()
+    val advanced: AdvancedRepository = koinInject()
     val datesOk = listOf(licenseExpiry, psvExpiry, joined).all { it.isValidDateOrBlank() }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -192,6 +202,7 @@ private fun DriverHrDialog(driver: AdminDriverRow, model: AdminModel, onDismiss:
                 DateField(f.licenseExpiry, licenseExpiry) { licenseExpiry = it }
                 DateField(f.psvExpiry, psvExpiry) { psvExpiry = it }
                 DateField(f.joinedOn, joined) { joined = it }
+                OrgAssignFields(orgData, org) { org = it }
                 FormField(f.emergencyContact, emergency, { emergency = it })
                 FormField(f.hrNote, note, { note = it }, singleLine = false)
             }
@@ -203,7 +214,7 @@ private fun DriverHrDialog(driver: AdminDriverRow, model: AdminModel, onDismiss:
                     licenseNumber = licenseNo.trim().ifEmpty { null }, licenseClass = licenseClass.trim().ifEmpty { null },
                     licenseExpiry = parseDateOrNull(licenseExpiry), psvExpiry = parseDateOrNull(psvExpiry), joinedOn = parseDateOrNull(joined),
                     emergencyContact = emergency.trim().ifEmpty { null }, hrNote = note.trim().ifEmpty { null },
-                ), onDismiss)
+                ), onDismiss) { if (org != originalOrg) advanced.assignDriver(driver.id, org) }
             }) { Text(t.save) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
@@ -299,6 +310,10 @@ private fun VehicleDialog(vehicle: Vehicle?, state: AdminState, model: AdminMode
     var inspection by remember { mutableStateOf(vehicle?.inspectionExpiry?.toString().orEmpty()) }
     var odometer by remember { mutableStateOf(vehicle?.odometerKm?.toString().orEmpty()) }
     var note by remember { mutableStateOf(vehicle?.note.orEmpty()) }
+    val originalOrg = OrgAssignment(vehicle?.departmentId, vehicle?.branchId)
+    var org by remember { mutableStateOf(originalOrg) }
+    val orgData = rememberOrg()
+    val advanced: AdvancedRepository = koinInject()
     val datesOk = listOf(roadTax, insurance, permit, inspection).all { it.isValidDateOrBlank() }
     val drivers = state.drivers.filter { it.employmentStatus != EmploymentStatus.RESIGNED }
     AlertDialog(
@@ -318,6 +333,7 @@ private fun VehicleDialog(vehicle: Vehicle?, state: AdminState, model: AdminMode
                 }
                 ChipRow(VehicleClass.entries, cls, { t.vehicleClass(it) }) { cls = it }
                 ChipRow(FleetStatus.entries, status, { f.fleetStatus(it) }) { status = it }
+                OrgAssignFields(orgData, org) { org = it }
                 Text(f.defaultDriver, style = MaterialTheme.typography.titleSmall)
                 ChipRow(listOf<String?>(null) + drivers.map { it.id }, driverId, { id -> id?.let { state.driverName(it) ?: t.unnamed } ?: f.none }) { driverId = it }
                 DateField(f.expiryField(f.vehicleDoc(com.transitpulse.core.model.VehicleDocument.ROAD_TAX)), roadTax) { roadTax = it }
@@ -338,7 +354,7 @@ private fun VehicleDialog(vehicle: Vehicle?, state: AdminState, model: AdminMode
                     roadTaxExpiry = parseDateOrNull(roadTax), insuranceExpiry = parseDateOrNull(insurance),
                     permitNo = permitNo.trim().ifEmpty { null }, permitExpiry = parseDateOrNull(permit),
                     inspectionExpiry = parseDateOrNull(inspection), odometerKm = odometer.toIntOrNull(), note = note.trim().ifEmpty { null },
-                ), onDismiss)
+                ), onDismiss) { saved -> if (org != originalOrg) advanced.assignVehicle(saved.id, org) }
             }) { Text(t.save) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
@@ -414,17 +430,28 @@ private fun MaintenanceDialog(vehicle: Vehicle, state: AdminState, model: AdminM
 internal fun ReportsPanel(state: AdminState, model: AdminModel) {
     val t = strings
     val f = t.fleet
+    val a = t.advanced
+    val gate = LocalAccessGate.current
+    // 0 = 概览（基础）、1 = 趋势（进阶报表）、2 = 多维分析（多维报表）
+    var view by remember { mutableIntStateOf(0) }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(view == 0, { view = 0 }, label = { Text(f.tabReports) })
+        FilterChip(view == 1, { gate.run(Feature.ADVANCED_REPORTS) { view = 1 } }, label = { Text(a.trend) })
+        FilterChip(view == 2, { gate.run(Feature.MULTI_REPORTS) { view = 2 } }, label = { Text(a.multiReport) })
+    }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(Period.TODAY, Period.PAST_7, Period.THIS_MONTH, Period.LAST_MONTH, Period.THIS_YEAR).forEach { p ->
             FilterChip(selected = state.reportPeriod == p, onClick = { model.loadReport(p) }, label = { Text(f.period(p)) })
         }
-        TextButton(onClick = { model.loadReport() }, enabled = !state.loading) { Text(t.refresh) }
-        ExportButton({ exportName(state, "report", state.reportPeriod) }) { reportTable(state.report, t) }
+        if (view == 0) ExportButton({ exportName(state, "report", state.reportPeriod) }) { reportTable(state.report, t) }
     }
+    if (view == 1) { Column(Modifier.verticalScroll(rememberScrollState())) { TrendSection(state) }; return }
+    if (view == 2) { Column(Modifier.verticalScroll(rememberScrollState())) { PivotSection(state) }; return }
     Text(f.reportHint, style = MaterialTheme.typography.bodySmall)
     val rows = state.report
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (rows.isEmpty()) item { Text(if (state.loading) t.loading else f.noReport) }
+        if (rows.isNotEmpty()) item(key = "compare") { PeriodComparison(state) }
         rows.filter { it.dimension == ReportRow.TOTAL }.forEach { total ->
             item(key = "total-${total.currency}") { TotalCard(total) }
         }

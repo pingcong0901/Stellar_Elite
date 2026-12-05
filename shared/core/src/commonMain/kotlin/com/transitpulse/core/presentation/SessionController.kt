@@ -150,6 +150,11 @@ fun Throwable.toUserMessage(strings: Strings = ZhStrings): String {
         "feature_driver_schedule" in msg -> strings.workspace.lockedFeature(com.transitpulse.core.model.Feature.DRIVER_SCHEDULE)
         "feature_finance_ledger" in msg -> strings.workspace.lockedFeature(com.transitpulse.core.model.Feature.FINANCE_LEDGER)
         "shift_overlap" in msg -> strings.workspace.shiftOverlapLocal
+        "no_permission" in msg -> com.transitpulse.core.i18n.AdvancedStrings.of(strings.language).noPermission
+        "branch_scope" in msg -> com.transitpulse.core.i18n.AdvancedStrings.of(strings.language).branchScopeError
+        Regex("feature_([a-z_]+)").find(msg) != null ->
+            com.transitpulse.core.model.Feature.fromDb(Regex("feature_([a-z_]+)").find(msg)!!.groupValues[1])
+                ?.let { strings.workspace.lockedFeature(it) } ?: strings.serverMessage(msg.lineSequence().first().take(120))
         msg.isBlank() -> strings.genericError
         else -> strings.serverMessage(msg.lineSequence().first().take(120))
     }

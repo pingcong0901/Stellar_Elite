@@ -96,6 +96,8 @@ data class AdminDriverRow(
     @SerialName("joined_on") val joinedOn: LocalDate? = null,
     @SerialName("emergency_contact") val emergencyContact: String? = null,
     @SerialName("hr_note") val hrNote: String? = null,
+    @SerialName("department_id") val departmentId: String? = null,
+    @SerialName("branch_id") val branchId: String? = null,
 ) {
     val name: String? get() = profile?.fullName
 
