@@ -132,11 +132,18 @@ fun BottomTabScaffold(tabs: List<TabItem>, selected: String, onSelect: (String) 
     if (hasNativeTabBar) {
         val bottom = WindowInsets.systemBars.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
         Box(Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalBottomBarInset provides nativeTabBarHeight.dp + bottom + 4.dp) { content() }
-            NativeTabBar(tabs, selected, onSelect,
-                // 胶囊合并式：五个标签合在一个悬浮胶囊里，左右留边、离底部手势条一点距离
-                Modifier.align(Alignment.BottomCenter).padding(start = 20.dp, end = 20.dp, bottom = bottom + 4.dp)
-                    .widthIn(max = 520.dp).fillMaxWidth().height(nativeTabBarHeight.dp))
+            if (nativeTabBarExtendsToBottom) {
+                // iOS 26：系统液态玻璃胶囊（胶囊合并式），视图铺到屏幕底边，由系统决定胶囊位置
+                CompositionLocalProvider(LocalBottomBarInset provides nativeTabBarHeight.dp + bottom + 16.dp) { content() }
+                NativeTabBar(tabs, selected, onSelect,
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(nativeTabBarHeight.dp + bottom))
+            } else {
+                // iOS 15–25：毛玻璃圆角胶囊，左右留边、悬浮在底部手势条上方
+                CompositionLocalProvider(LocalBottomBarInset provides nativeTabBarHeight.dp + bottom + 4.dp) { content() }
+                NativeTabBar(tabs, selected, onSelect,
+                    Modifier.align(Alignment.BottomCenter).padding(start = 20.dp, end = 20.dp, bottom = bottom + 4.dp)
+                        .widthIn(max = 520.dp).fillMaxWidth().height(nativeTabBarHeight.dp))
+            }
         }
         return
     }

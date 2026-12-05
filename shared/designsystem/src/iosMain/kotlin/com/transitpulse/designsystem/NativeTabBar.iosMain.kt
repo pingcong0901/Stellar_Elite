@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
+import androidx.compose.ui.viewinterop.UIKitInteropSafeAreaInsetsPolicy
 import androidx.compose.ui.viewinterop.UIKitView
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.UIKit.UIBlurEffect
@@ -29,8 +30,9 @@ private val iosMajor: Int = UIDevice.currentDevice.systemVersion.substringBefore
 
 actual val hasNativeTabBar: Boolean = true
 
-/** iOS 26 起底部栏为悬浮玻璃胶囊，略高于传统 49pt。 */
-actual val nativeTabBarHeight: Int = if (iosMajor >= 26) 62 else 49
+actual val nativeTabBarHeight: Int = 49
+
+actual val nativeTabBarExtendsToBottom: Boolean = iosMajor >= 26
 
 private class TabBarDelegate : NSObject(), UITabBarDelegateProtocol {
     var onSelect: (Int) -> Unit = {}
@@ -96,6 +98,12 @@ actual fun NativeTabBar(tabs: List<TabItem>, selected: String, onSelect: (String
         },
         modifier = modifier,
         // 放在 Compose 内容之上，玻璃效果才能透出下面滚动的内容
-        properties = UIKitInteropProperties(interactionMode = UIKitInteropInteractionMode.NonCooperative, isNativeAccessibilityEnabled = true, placedAsOverlay = true),
+        properties = UIKitInteropProperties(
+            interactionMode = UIKitInteropInteractionMode.NonCooperative,
+            isNativeAccessibilityEnabled = true,
+            placedAsOverlay = true,
+            // 把系统底部安全区交给 UITabBar，它才会像系统标准底部栏一样排版（图标 + 文字、胶囊尺寸与位置）
+            safeAreaInsetsPolicy = UIKitInteropSafeAreaInsetsPolicy.Inherit,
+        ),
     )
 }
