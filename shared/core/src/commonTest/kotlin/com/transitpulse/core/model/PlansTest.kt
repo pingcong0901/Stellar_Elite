@@ -66,4 +66,19 @@ class PlansTest {
         assertEquals("https://www.google.com/maps/dir/?api=1&destination=KLIA%20T1", NavigationLinks.googleMaps("KLIA T1"))
         assertTrue(NavigationLinks.waze("吉隆坡").startsWith("https://waze.com/ul?q=%E5%90%89"))
     }
+
+    @Test
+    fun addonScopeFollowsPriceTable() {
+        assertEquals(listOf(Feature.FINANCE_LEDGER, Feature.MAINTENANCE, Feature.ADVANCED_REPORTS), Tier.STARTER.addonOptions)
+        assertEquals(listOf(Feature.ADVANCED_FINANCE, Feature.BRANCHES), Tier.BUSINESS.addonOptions)
+        assertEquals(listOf(Feature.BRANCHES), Tier.PROFESSIONAL.addonOptions)
+        assertTrue(Tier.ENTERPRISE.addonOptions.isEmpty())
+        // 套餐可加购项与已含项不重叠
+        Tier.entries.forEach { t -> assertTrue(t.addonOptions.none { it in t.features }, t.name) }
+        // 入门版不能加购多分行，不计费；换到商务版后自动去掉已含的维修保养
+        val s = SubscriptionSelection(Tier.STARTER, addons = setOf(Feature.MAINTENANCE, Feature.BRANCHES))
+        assertEquals(129.0 + 29, s.monthlyFee)
+        assertEquals(setOf(Feature.BRANCHES), s.withTier(Tier.BUSINESS).addons)
+        assertEquals(setOf(Feature.BRANCHES), SubscriptionSelection(Tier.BUSINESS, addons = setOf(Feature.BRANCHES)).withTier(Tier.PROFESSIONAL).addons)
+    }
 }

@@ -496,27 +496,30 @@ fun PlanPickerDialog(
             FilterChip(selected = !s.yearly, onClick = { s = s.copy(yearly = false) }, label = { Text(w.monthly) })
             FilterChip(selected = s.yearly, onClick = { s = s.copy(yearly = true) }, label = { Text("${w.yearly} · ${w.yearlyHint}") })
         }
-        Tier.entries.forEach { tier -> TierCard(tier, s.yearly, s.tier == tier) { s = s.copy(tier = tier) } }
+        Tier.entries.forEach { tier -> TierCard(tier, s.yearly, s.tier == tier) { s = s.withTier(tier) } }
         SectionTitle(w.extras)
         Stepper(w.vehicles, s.extraVehicles, ExtraPrice.VEHICLE) { s = s.copy(extraVehicles = it) }
         Stepper(w.managers, s.extraManagers, ExtraPrice.MANAGER) { s = s.copy(extraManagers = it) }
         Stepper(w.drivers, s.extraDrivers, ExtraPrice.DRIVER) { s = s.copy(extraDrivers = it) }
         SectionTitle(w.addonsTitle)
-        Feature.addons.forEach { f ->
-            val included = f in s.tier.features
+        // 只列出本套餐可加购的模块；已含的显示“套餐已含”
+        val included = Feature.addons.filter { it in s.tier.features }
+        if (s.tier.addonOptions.isEmpty()) Text(w.noAddonsForTier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        s.tier.addonOptions.forEach { f ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(w.featureName(f))
-                    Text(if (included) w.includedInPlan else "RM${f.addonPrice} ${w.perMonth}", style = MaterialTheme.typography.labelSmall,
-                        color = if (included) BrandColors.Success else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("RM${f.addonPrice} ${w.perMonth}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 FilterChip(
-                    selected = included || f in s.addons, enabled = !included,
+                    selected = f in s.addons,
                     onClick = { s = s.copy(addons = if (f in s.addons) s.addons - f else s.addons + f) },
-                    label = { Text(if (included || f in s.addons) "✓" else "+") },
+                    label = { Text(if (f in s.addons) "✓" else "+") },
                 )
             }
         }
+        if (included.isNotEmpty()) Text(w.includedInPlan + "：" + included.joinToString("、") { w.featureName(it) },
+            style = MaterialTheme.typography.labelSmall, color = BrandColors.Success)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { SelectionSummary(s) }
         }

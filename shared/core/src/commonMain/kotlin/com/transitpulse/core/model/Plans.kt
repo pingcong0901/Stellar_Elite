@@ -29,6 +29,15 @@ enum class Tier(val vehicles: Int, val managers: Int, val drivers: Int, val mont
             ENTERPRISE -> PROFESSIONAL.features + setOf(Feature.BRANCHES, Feature.API)
         }
 
+    /** 可单独加购的模块（与迁移 tier_addon_options 同步；套餐已含的不在其中）。 */
+    val addonOptions: List<Feature>
+        get() = when (this) {
+            STARTER -> listOf(Feature.FINANCE_LEDGER, Feature.MAINTENANCE, Feature.ADVANCED_REPORTS)
+            BUSINESS -> listOf(Feature.ADVANCED_FINANCE, Feature.BRANCHES)
+            PROFESSIONAL -> listOf(Feature.BRANCHES)
+            ENTERPRISE -> emptyList()
+        }
+
     /** 包含该功能的最低套餐。 */
     companion object {
         fun lowestWith(feature: Feature): Tier? = entries.firstOrNull { feature in it.features }
@@ -77,8 +86,11 @@ data class SubscriptionSelection(
     val addons: Set<Feature> = emptySet(),
     val customMonthlyFee: Double? = null,
 ) {
-    /** 套餐已含的模块不计费。 */
-    val chargedAddons get() = addons.filter { it.isAddon && it !in tier.features }
+    /** 只计入该套餐可加购、且套餐未含的模块。 */
+    val chargedAddons get() = addons.filter { it in tier.addonOptions }
+
+    /** 换套餐时去掉新套餐不能加购（或已含）的模块。 */
+    fun withTier(newTier: Tier) = copy(tier = newTier, addons = addons.filter { it in newTier.addonOptions }.toSet())
 
     val monthlyFee: Double
         get() = (customMonthlyFee ?: tier.monthlyFee.toDouble()) +
@@ -100,7 +112,7 @@ data class SubscriptionSelection(
         put("extra_vehicles", kotlinx.serialization.json.JsonPrimitive(extraVehicles))
         put("extra_managers", kotlinx.serialization.json.JsonPrimitive(extraManagers))
         put("extra_drivers", kotlinx.serialization.json.JsonPrimitive(extraDrivers))
-        put("addons", kotlinx.serialization.json.JsonArray(addons.filter { it.isAddon }.map { kotlinx.serialization.json.JsonPrimitive(it.dbValue) }))
+        put("addons", kotlinx.serialization.json.JsonArray(chargedAddons.map { kotlinx.serialization.json.JsonPrimitive(it.dbValue) }))
     }
 }
 

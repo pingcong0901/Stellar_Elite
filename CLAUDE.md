@@ -16,7 +16,7 @@
 - 界面语言与主题默认跟随系统（登录 / 注册页没有语言切换）；用户可在设置里手动选择语言、浅色 / 深色主题（存在 `profiles.preferred_language` / `preferred_theme`，为空即跟随系统）。
 - 客户端（乘客端）只能以“企业专属入口”（`companies.customer_channel = 'invite_only'`，平台开通）方式开放：不得做公开的企业列表、推荐或撮合，以免被认定为需要牌照的中介平台。
 - 认证：老板的企业资料（含 K_BIS_INFO）、所有人的 KYC、车辆认证由数据库函数自动检测（`company_profile_issues` / `kyc_issues` / `vehicle_issues`），证件存私有 bucket `verification`；过期或未通过即冻结（`company_verification_ok`、`actor_frozen()`、`assign_booking` 校验）。证件识别与地图搜索走 Edge Functions（`supabase/functions`，密钥 `GOOGLE_CLOUD_API_KEY` 只放在 Supabase Secrets）。
-- 套餐：`companies.tier`（starter / business / professional / enterprise）+ 增购配额 + 加购模块（`addons`）；配额与模块由数据库强制（`company_limits`、`company_has_feature`、配额触发器），价格与功能表在迁移 `tier_quota` / `tier_features` 与 `Plans.kt` 两处同步修改；付款线下，平台用 `apply_subscription()` 开通。
+- 套餐：`companies.tier`（starter / business / professional / enterprise）+ 增购配额 + 加购模块（`addons`）；配额与模块由数据库强制（`company_limits`、`company_has_feature`、配额触发器），价格、功能表与可加购范围在迁移 `tier_quota` / `tier_features` / `tier_addon_options` 与 `Plans.kt` 两处同步修改；付款线下，平台用 `apply_subscription()` 开通。
 - 站内讯息由触发器写入 `notifications`（客户端只读）；司机位置只在上班时通过 `report_location()` 上报，下班清除，平台管理员不看司机位置。
 - 依赖版本统一在 `gradle/libs.versions.toml` 中管理。
 - iOS 工程在 `apps/*/iosApp`（XcodeGen 的 `project.yml`，`.xcodeproj` 不入库）；推送后 `.github/workflows/ios.yml` 上传 TestFlight。
@@ -47,5 +47,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/supabase_stub.sql \
   -f supabase/migrations/20261210000000_verification.sql \
   -f supabase/tests/verification_test.sql \
   -f supabase/migrations/20261211000000_plans_messages_location.sql \
-  -f supabase/tests/plans_messages_location_test.sql   # 数据库测试（空 Postgres 16）
+  -f supabase/tests/plans_messages_location_test.sql \
+  -f supabase/migrations/20261212000000_addon_scope.sql \
+  -f supabase/tests/addon_scope_test.sql   # 数据库测试（空 Postgres 16）
 ```

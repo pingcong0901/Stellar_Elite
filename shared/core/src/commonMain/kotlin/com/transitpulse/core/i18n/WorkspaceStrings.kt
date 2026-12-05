@@ -126,6 +126,7 @@ class WorkspaceStrings private constructor(val language: AppLanguage) {
     val enterpriseQuote = tr("年费按实际需求制定", "Annual fee by quotation")
     val custom = tr("定制", "Custom")
     val upgradeToUse = tr("升级或加购后可用", "Upgrade or add on to use")
+    val noAddonsForTier = tr("此套餐已包含全部模块，无需加购", "This plan already includes every module")
     fun lockedFeature(f: Feature): String {
         val tier = Tier.lowestWith(f)?.let(::tierName).orEmpty()
         return tr("$tier 功能", "$tier feature") + (f.addonPrice?.let { tr(" · 也可单独加购 RM$it / 月", " · or add on for RM$it / month") } ?: "")
