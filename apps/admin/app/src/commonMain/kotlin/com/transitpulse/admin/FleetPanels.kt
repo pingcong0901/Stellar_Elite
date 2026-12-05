@@ -1,5 +1,10 @@
 package com.transitpulse.admin
 
+import com.transitpulse.core.i18n.workspace
+import com.transitpulse.core.model.Feature
+import com.transitpulse.designsystem.LocalEntitlements
+import com.transitpulse.designsystem.allows
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -254,7 +259,12 @@ internal fun VehiclesPanel(state: AdminState, model: AdminModel) {
                     ExpiryChips(v.docs(f))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(onClick = { editing = v }, enabled = !state.loading) { Text(t.edit) }
-                        TextButton(onClick = { maintenanceOf = v; model.loadMaintenance(v.id) }) { Text(f.maintenance) }
+                        if (LocalEntitlements.current.allows(Feature.MAINTENANCE)) {
+                            TextButton(onClick = { maintenanceOf = v; model.loadMaintenance(v.id) }) { Text(f.maintenance) }
+                        } else {
+                            Text("🔒 " + strings.workspace.lockedFeature(Feature.MAINTENANCE), style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.align(Alignment.CenterVertically))
+                        }
                     }
                 }
             }

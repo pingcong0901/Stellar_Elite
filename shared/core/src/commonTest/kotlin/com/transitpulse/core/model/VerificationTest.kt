@@ -167,6 +167,105 @@ class VerificationTest {
         assertEquals("LEVEL 8, UNIT 8-1", form.address.unit)
     }
 
+    private fun assertStellar(p: DocumentParsers.ParsedCompany) {
+        assertEquals("STELLAR ELITE ENTERPRISE", p.nameEn)
+        assertEquals("202603215560", p.ssmNo)
+        assertEquals(LocalDate(2026, 3, 12), p.businessStartDate)
+        assertEquals(LocalDate(2026, 8, 14), p.registrationDate)
+        assertEquals(LocalDate(2027, 8, 13), p.registrationExpiryDate)
+        val a = assertNotNull(p.address)
+        assertEquals("NO1603", a.unit)
+        assertEquals("JALAN SRI PUTRI 4/6", a.street)
+        assertEquals("TAMAN PUTRI", a.garden)
+        assertEquals("81000", a.postcode)
+        assertEquals("KULAI", a.city)
+        assertEquals("JOHOR", a.state)
+        assertEquals("MALAYSIA", a.country)
+    }
+
+    private val ssmHeader = """
+        SURUHANJAYA SYARIKAT MALAYSIA
+        COMPANIES COMMISSION OF MALAYSIA
+        SUNGGUHPUN SEGALA USAHA TELAH DIAMBIL UNTUK MEMASTIKAN MAKLUMAT YANG DIBERI ADALAH BETUL DAN
+        KEMASKINI PENDAFTAR PERNIAGAAN TIDAK BOLEH DIPERTANGGUNGKAN BAGI SEBARANG KERUGIAN KERANA MAKLUMAT
+        YANG TERSILAP ATAU TERTINGGAL
+        ** MAKLUMAT PERNIAGAAN **
+    """.trimIndent()
+    private val ssmFooter = """
+        ** JENIS PERNIAGAAN **
+        RETAIL SALE OF COMPUTERS, COMPUTER EQUIPMENT OF PRODUCT OVER THE INTERNET SUCH AS KEYBOARD, EARPHONE,
+        MOUSE
+        ** MAKLUMAT CAWANGAN **
+        *** TIADA CAWANGAN ***
+        UserID : EZBIZ Tarikh :Sat Aug 15 13:32:22 MYT 2026 1 / 2
+    """.trimIndent()
+
+    @Test
+    fun parsesSsmBusinessInfoSameLine() {
+        assertStellar(DocumentParsers.parseKbis(ssmHeader + "\n" + """
+            NAMA PERNIAGAAN : STELLAR ELITE ENTERPRISE
+            NO PENDAFTARAN : 202603215560 (003879535-K)
+            ALAMAT UTAMA PERNIAGAAN : NO1603, JALAN SRI PUTRI 4/6, TAMAN PUTRI
+            81000 KULAI
+            JOHOR
+            BENTUK PERNIAGAAN : PEMILIKAN TUNGGAL
+            TARIKH MULA BERNIAGA : 12-03-2026
+            TARIKH  PENDAFTARAN : 14-08-2026
+            TARIKH LUPUT  PENDAFTARAN : 13-08-2027
+            STATUS : AKTIF
+        """.trimIndent() + "\n" + ssmFooter))
+    }
+
+    @Test
+    fun parsesSsmBusinessInfoColumns() {
+        // Vision 常把两栏表格读成“先全部标签、再全部值”
+        assertStellar(DocumentParsers.parseKbis(ssmHeader + "\n" + """
+            NAMA PERNIAGAAN
+            NO PENDAFTARAN
+            ALAMAT UTAMA PERNIAGAAN
+            BENTUK PERNIAGAAN
+            TARIKH MULA BERNIAGA
+            TARIKH PENDAFTARAN
+            TARIKH LUPUT PENDAFTARAN
+            STATUS
+            : STELLAR ELITE ENTERPRISE
+            : 202603215560 (003879535-K)
+            : NO1603, JALAN SRI PUTRI 4/6, TAMAN PUTRI
+            81000 KULAI
+            JOHOR
+            : PEMILIKAN TUNGGAL
+            : 12-03-2026
+            : 14-08-2026
+            : 13-08-2027
+            : AKTIF
+        """.trimIndent() + "\n" + ssmFooter))
+    }
+
+    @Test
+    fun parsesSsmBusinessInfoWithoutColons() {
+        // 冒号被单独识别、值没有冒号前缀时，靠号码 / 邮编 / 日期大小兜底
+        assertStellar(DocumentParsers.parseKbis(ssmHeader + "\n" + """
+            NAMA PERNIAGAAN
+            NO PENDAFTARAN
+            ALAMAT UTAMA PERNIAGAAN
+            BENTUK PERNIAGAAN
+            TARIKH MULA BERNIAGA
+            TARIKH PENDAFTARAN
+            TARIKH LUPUT PENDAFTARAN
+            STATUS
+            STELLAR ELITE ENTERPRISE
+            202603215560 (003879535-K)
+            NO1603, JALAN SRI PUTRI 4/6, TAMAN PUTRI
+            81000 KULAI
+            JOHOR
+            PEMILIKAN TUNGGAL
+            12-03-2026
+            14-08-2026
+            13-08-2027
+            AKTIF
+        """.trimIndent() + "\n" + ssmFooter))
+    }
+
     @Test
     fun placeComponentsToAddress() {
         val details = Json.decodeFromString<PlaceDetails>("""

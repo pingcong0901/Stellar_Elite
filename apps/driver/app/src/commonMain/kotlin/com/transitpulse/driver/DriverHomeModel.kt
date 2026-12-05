@@ -4,9 +4,11 @@ import com.transitpulse.core.data.AuthRepository
 import com.transitpulse.core.data.CompanyRepository
 import com.transitpulse.core.data.DriverRepository
 import com.transitpulse.core.data.FleetRepository
+import com.transitpulse.core.data.LocationRepository
 import com.transitpulse.core.data.OrderRepository
 import com.transitpulse.core.i18n.Strings
 import com.transitpulse.core.model.Driver
+import com.transitpulse.core.model.DriverOnlineStatus
 import com.transitpulse.core.model.Order
 import com.transitpulse.core.model.OrderStatus
 import com.transitpulse.core.model.PublicCompany
@@ -34,6 +36,12 @@ data class DriverHomeState(
     val jobs: List<Order> = emptyList(),
     /** 最近 7 天完成的任务。 */
     val recent: List<Order> = emptyList(),
+    /** 已结束的任务（完成 / 取消），订单页与财务页用。 */
+    val history: List<Order> = emptyList(),
+    /** 上班中（online / busy）。 */
+    val onDuty: Boolean = false,
+    /** 最近一次位置上报成功。 */
+    val sharingLocation: Boolean = false,
     /** 所属运营公司；为空表示还没加入任何公司。 */
     val company: PublicCompany? = null,
     /** 资料已加载（区分“未加入公司”和“还在加载”）。 */
@@ -50,6 +58,7 @@ class DriverHomeModel(
     private val fleet: FleetRepository,
     private val auth: AuthRepository,
     private val companies: CompanyRepository,
+    private val location: LocationRepository,
     private val scope: CoroutineScope,
     private val strings: () -> Strings,
 ) {
@@ -63,13 +72,18 @@ class DriverHomeModel(
         val companyId = auth.currentProfile()?.companyId
         val company = companyId?.let { id -> companies.publicCompanies().firstOrNull { it.id == id } }
         val driver = drivers.myDriverProfile()
-        val all = driver?.let { orders.myJobs(it.id) }.orEmpty()
+        val all = driver?.let { orders.myJobs(it.id, limit = 500) }.orEmpty()
         val weekAgo = Clock.System.now() - 7.days
         val jobs = all.filter { !it.status.isTerminal }
         val recent = all.filter { it.status == OrderStatus.COMPLETED && (it.actualEndAt ?: it.updatedAt ?: weekAgo) >= weekAgo }
             .sortedByDescending { it.actualEndAt ?: it.updatedAt }
         val vehicles = fleet.vehicles(null)
-        _state.update { it.copy(driver = driver, vehicles = vehicles, jobs = jobs, recent = recent, company = company, loaded = true) }
+        val history = all.filter { it.status.isTerminal }.sortedByDescending { it.actualEndAt ?: it.updatedAt ?: it.scheduledAt }
+        val onDuty = driver?.onlineStatus?.let { it != DriverOnlineStatus.OFFLINE } ?: false
+        _state.update {
+            it.copy(driver = driver, vehicles = vehicles, jobs = jobs, recent = recent, history = history, company = company,
+                onDuty = onDuty, sharingLocation = it.sharingLocation && onDuty, loaded = true)
+        }
         startPolling()
     }
 
@@ -88,6 +102,21 @@ class DriverHomeModel(
     fun saveTrip(order: Order, record: TripRecordInput) = launchCatching {
         fleet.saveTripRecord(order.id, record)
         refreshNow()
+    }
+
+    /** 上班 / 下班：下班时数据库触发器会清除位置。 */
+    fun setDuty(on: Boolean) = launchCatching {
+        drivers.setOnlineStatus(if (on) DriverOnlineStatus.ONLINE else DriverOnlineStatus.OFFLINE)
+        _state.update { it.copy(onDuty = on, sharingLocation = false) }
+    }
+
+    /** 上班时上报位置；未上班、被冻结时数据库返回 false。 */
+    fun reportLocation(lat: Double, lng: Double, accuracy: Float?, speed: Float?, heading: Float?) {
+        if (!_state.value.onDuty) return
+        scope.launch {
+            val ok = runCatching { location.report(lat, lng, accuracy, speed, heading) }.getOrDefault(false)
+            _state.update { it.copy(sharingLocation = ok) }
+        }
     }
 
     /** 每 30 秒刷新一次任务列表（调度新派、改派、取消都会反映出来）。 */

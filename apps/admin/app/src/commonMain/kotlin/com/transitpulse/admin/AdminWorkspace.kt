@@ -1,0 +1,531 @@
+package com.transitpulse.admin
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.transitpulse.core.data.LocationRepository
+import com.transitpulse.core.data.MessageRepository
+import com.transitpulse.core.data.SubscriptionRepository
+import com.transitpulse.core.i18n.compliance
+import com.transitpulse.core.i18n.fleet
+import com.transitpulse.core.i18n.verification
+import com.transitpulse.core.i18n.workspace
+import com.transitpulse.core.model.Company
+import com.transitpulse.core.model.Currency
+import com.transitpulse.core.model.DriverLocation
+import com.transitpulse.core.model.DriverOnlineStatus
+import com.transitpulse.core.model.Entitlements
+import com.transitpulse.core.model.ExpiryAlert
+import com.transitpulse.core.model.OrderStatus
+import com.transitpulse.core.model.Profile
+import com.transitpulse.core.model.RequestStatus
+import com.transitpulse.core.model.SubscriptionRequest
+import com.transitpulse.core.model.SubscriptionSelection
+import com.transitpulse.core.model.Tier
+import com.transitpulse.core.model.formatMoney
+import com.transitpulse.core.presentation.SessionController
+import com.transitpulse.core.presentation.toUserMessage
+import com.transitpulse.designsystem.AlertRow
+import com.transitpulse.designsystem.BottomTabScaffold
+import com.transitpulse.designsystem.BrandColors
+import com.transitpulse.designsystem.ErrorText
+import com.transitpulse.designsystem.FormField
+import com.transitpulse.designsystem.FullScreenDialog
+import com.transitpulse.designsystem.LegalCenterDialog
+import com.transitpulse.designsystem.LocalEntitlements
+import com.transitpulse.designsystem.MenuGroup
+import com.transitpulse.designsystem.MenuRow
+import com.transitpulse.designsystem.MessagesScreen
+import com.transitpulse.designsystem.OrderCard
+import com.transitpulse.designsystem.PageHeader
+import com.transitpulse.designsystem.PlanPickerDialog
+import com.transitpulse.designsystem.PrimaryButton
+import com.transitpulse.designsystem.SectionTitle
+import com.transitpulse.designsystem.SelectionSummary
+import com.transitpulse.designsystem.SettingsDialog
+import com.transitpulse.designsystem.ShortcutRow
+import com.transitpulse.designsystem.StatTile
+import com.transitpulse.designsystem.StatusChip
+import com.transitpulse.designsystem.SubscriptionScreen
+import com.transitpulse.designsystem.TabIcons
+import com.transitpulse.designsystem.TabItem
+import com.transitpulse.designsystem.UsageRow
+import com.transitpulse.designsystem.VerificationEntry
+import com.transitpulse.designsystem.VerificationEntryDialog
+import com.transitpulse.designsystem.VerificationNotice
+import com.transitpulse.designsystem.rememberUnreadCount
+import com.transitpulse.designsystem.rm
+import com.transitpulse.designsystem.strings
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+import kotlin.time.Clock
+
+// =====================================================================
+// 运输公司后台：底部五页（首页 / 讯息 / 订单 / 定位 / 我）
+// =====================================================================
+
+private enum class WsTab { HOME, MESSAGES, ORDERS, LOCATION, ME }
+
+/** 首页或“我”打开的二级页面。 */
+private enum class SubPage { DRIVERS, VEHICLES, REPORTS, FARES, AUDIT, COMPANY, SUBSCRIPTION }
+
+@Composable
+internal fun CompanyWorkspace(profile: Profile, session: SessionController, state: AdminState, model: AdminModel) {
+    val subRepo: SubscriptionRepository = koinInject()
+    val w = strings.workspace
+    var entitlements by remember { mutableStateOf<Entitlements?>(null) }
+    var entKey by remember { mutableIntStateOf(0) }
+    LaunchedEffect(entKey) { runCatching { subRepo.entitlements() }.onSuccess { entitlements = it } }
+    var tab by remember { mutableStateOf(WsTab.HOME) }
+    var sub by remember { mutableStateOf<SubPage?>(null) }
+    var messagesKey by remember { mutableIntStateOf(0) }
+    val unread = rememberUnreadCount(messagesKey)
+    val tabs = listOf(
+        TabItem(WsTab.HOME.name, w.tabHome, TabIcons.Home),
+        TabItem(WsTab.MESSAGES.name, w.tabMessages, TabIcons.Messages, unread),
+        TabItem(WsTab.ORDERS.name, w.tabOrders, TabIcons.Orders, state.homeToday.count { it.status == OrderStatus.PENDING }),
+        TabItem(WsTab.LOCATION.name, w.tabLocation, TabIcons.Location),
+        TabItem(WsTab.ME.name, w.tabMe, TabIcons.Me),
+    )
+    val company = state.myCompany ?: return
+    CompositionLocalProvider(LocalEntitlements provides entitlements) {
+        BottomTabScaffold(tabs, tab.name, { tab = WsTab.valueOf(it); sub = null; if (it == WsTab.MESSAGES.name) messagesKey++ }) {
+            val page = sub
+            if (page != null) {
+                SubPageScreen(page, profile, company, state, model) { sub = null; entKey++ }
+            } else when (tab) {
+                WsTab.HOME -> HomeTab(profile, state, model, entitlements, open = { sub = it }, openOrders = { tab = WsTab.ORDERS })
+                WsTab.MESSAGES -> MessagesScreen(onChanged = { messagesKey++ })
+                WsTab.ORDERS -> OrdersTab(state, model)
+                WsTab.LOCATION -> LocationTab()
+                WsTab.ME -> MeTab(profile, session, company, open = { sub = it })
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubPageScreen(page: SubPage, profile: Profile, company: Company, state: AdminState, model: AdminModel, onBack: () -> Unit) {
+    val t = strings
+    val f = t.fleet
+    if (page == SubPage.SUBSCRIPTION) {
+        SubscriptionScreen(profile.isCompanyOwner, onBack)
+        return
+    }
+    LaunchedEffect(page) {
+        when (page) {
+            SubPage.DRIVERS, SubPage.VEHICLES -> model.loadFleet()
+            SubPage.REPORTS -> model.loadReport()
+            SubPage.FARES -> model.loadFares()
+            else -> {}
+        }
+    }
+    val title = when (page) {
+        SubPage.DRIVERS -> f.tabDrivers
+        SubPage.VEHICLES -> f.tabVehicles
+        SubPage.REPORTS -> f.tabReports
+        SubPage.FARES -> t.tabFares
+        SubPage.AUDIT -> t.compliance.tabAudit
+        SubPage.COMPANY -> t.workspace.companyCenter
+        SubPage.SUBSCRIPTION -> t.workspace.subscription
+    }
+    Column(Modifier.fillMaxSize()) {
+        PageHeader(title, onBack)
+        Column(Modifier.padding(horizontal = 16.dp).widthIn(max = 1100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ErrorText(state.error)
+            when (page) {
+                SubPage.DRIVERS -> DriversPanel(state, model)
+                SubPage.VEHICLES -> VehiclesPanel(state, model)
+                SubPage.REPORTS -> ReportsPanel(state, model)
+                SubPage.FARES -> FaresPanel(state, model)
+                SubPage.AUDIT -> AuditList(company.id)
+                SubPage.COMPANY -> Column(Modifier.verticalScroll(rememberScrollState())) { CompanyPanel(company, model, profile.isCompanyOwner) }
+                SubPage.SUBSCRIPTION -> {}
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 首页
+// ---------------------------------------------------------------------
+
+private fun money(amount: Double, currency: String) =
+    Currency.entries.firstOrNull { it.name == currency }?.let { formatMoney(amount, it) } ?: "$currency $amount"
+
+@Composable
+private fun HomeTab(
+    profile: Profile, state: AdminState, model: AdminModel, entitlements: Entitlements?,
+    open: (SubPage) -> Unit, openOrders: () -> Unit,
+) {
+    val messages: MessageRepository = koinInject()
+    val t = strings
+    val w = t.workspace
+    val f = t.fleet
+    var alerts by remember { mutableStateOf<List<ExpiryAlert>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        model.loadHome()
+        runCatching { messages.alerts() }.onSuccess { alerts = it }
+    }
+    val company = state.myCompany
+    val today = state.homeToday
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(company?.name(t.language).orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(listOfNotNull(profile.fullName, t.compliance.companyRole(profile.companyRole).ifBlank { null }).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = { model.loadHome() }, enabled = !state.loading) { Text(t.refresh) }
+            }
+        }
+        item { VerificationNotice(profile, company) }
+        item { ErrorText(state.error) }
+        item { Text(w.todayOverview, style = MaterialTheme.typography.titleMedium) }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatTile(w.todayOrders, today.count { it.status != OrderStatus.CANCELLED }.toString(), Modifier.weight(1f), openOrders)
+                StatTile(w.awaitingDispatch, today.count { it.status == OrderStatus.PENDING }.toString(), Modifier.weight(1f), openOrders)
+                StatTile(w.ongoing, today.count { !it.status.isTerminal && it.status != OrderStatus.PENDING && it.driverId != null }.toString(),
+                    Modifier.weight(1f), openOrders)
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val revenue = state.homeMonth.joinToString("\n") { money(it.revenue, it.currency) }.ifBlank { "—" }
+                StatTile(w.monthRevenue, revenue, Modifier.weight(2f)) { open(SubPage.REPORTS) }
+                val onDuty = state.drivers.count { it.onlineStatus != DriverOnlineStatus.OFFLINE }
+                StatTile(w.onDutyDrivers, "$onDuty / ${state.drivers.size}", Modifier.weight(1f)) { open(SubPage.DRIVERS) }
+            }
+        }
+        entitlements?.let { e ->
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("${w.currentPlan}：${w.tierName(e.tier)}", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            if (profile.isCompanyOwner) TextButton(onClick = { open(SubPage.SUBSCRIPTION) }) { Text(w.changePlan) }
+                        }
+                        UsageRow(w.vehicles, e.vehiclesUsed, e.vehicleLimit)
+                        UsageRow(w.drivers, e.driversUsed, e.driverLimit)
+                        UsageRow(w.managers, e.managersUsed, e.managerLimit)
+                    }
+                }
+            }
+        }
+        item { Text(w.quickEntries, style = MaterialTheme.typography.titleMedium) }
+        item {
+            ShortcutRow(listOfNotNull(
+                f.tabDrivers to { open(SubPage.DRIVERS) },
+                f.tabVehicles to { open(SubPage.VEHICLES) },
+                f.tabReports to { open(SubPage.REPORTS) },
+                t.tabFares to { open(SubPage.FARES) },
+                t.compliance.tabAudit to { open(SubPage.AUDIT) },
+                if (profile.isCompanyOwner) w.subscription to { open(SubPage.SUBSCRIPTION) } else null,
+            ))
+        }
+        if (alerts.isNotEmpty()) {
+            item { Text(w.alertsTitle, style = MaterialTheme.typography.titleMedium) }
+            items(alerts.take(5), key = { "a-" + it.kind + it.refId + it.dueOn }) { AlertRow(it) }
+        }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(w.upcoming, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                TextButton(onClick = openOrders) { Text(w.viewAll) }
+            }
+        }
+        val next = (today + state.upcoming).distinctBy { it.id }.filter { !it.status.isTerminal }
+            .sortedBy { it.scheduledAt ?: it.createdAt }.take(5)
+        if (next.isEmpty()) item { Text(w.noUpcoming, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        items(next, key = { it.id }) { o ->
+            OrderCard(o) {
+                Text(listOfNotNull(state.driverName(o.driverId), state.plate(o.vehicleId)).joinToString(" · ").ifBlank { f.toDispatch },
+                    style = MaterialTheme.typography.bodySmall, color = if (o.driverId == null) BrandColors.Orange else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item { Spacer(Modifier.size(16.dp)) }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 订单
+// ---------------------------------------------------------------------
+
+@Composable
+private fun OrdersTab(state: AdminState, model: AdminModel) {
+    LaunchedEffect(Unit) { model.loadBookings(); model.loadFleet() }
+    Column(Modifier.fillMaxSize()) {
+        PageHeader(strings.workspace.tabOrders)
+        Column(Modifier.padding(horizontal = 16.dp).widthIn(max = 1100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ErrorText(state.error)
+            BookingsPanel(state, model)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 定位：在班司机位置（只本公司；每 20 秒刷新）
+// ---------------------------------------------------------------------
+
+@Composable
+private fun LocationTab() {
+    val repo: LocationRepository = koinInject()
+    val uri = LocalUriHandler.current
+    val t = strings
+    val w = t.workspace
+    var rows by remember { mutableStateOf<List<DriverLocation>>(emptyList()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var loaded by remember { mutableStateOf(false) }
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(tick) {
+        while (true) {
+            runCatching { repo.companyDrivers() }
+                .onSuccess { rows = it; error = null }
+                .onFailure { error = it.toUserMessage(t) }
+            loaded = true
+            delay(20_000)
+        }
+    }
+    val sorted = rows.sortedWith(compareBy<DriverLocation> { it.onlineStatus == DriverOnlineStatus.OFFLINE }.thenBy { it.fullName.orEmpty() })
+    Column(Modifier.fillMaxSize()) {
+        PageHeader(w.locationTitle) { TextButton(onClick = { tick++ }) { Text(t.refresh) } }
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp).widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { Text(w.locationHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                    Text(w.mapPending, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
+                }
+            }
+            item { ErrorText(error) }
+            if (loaded && rows.isEmpty()) item { Text(w.noDrivers, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            items(sorted, key = { it.driverId }) { d -> DriverLocationCard(d) { url -> uri.openUri(url) } }
+            item { Spacer(Modifier.size(16.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun DriverLocationCard(d: DriverLocation, openUrl: (String) -> Unit) {
+    val t = strings
+    val w = t.workspace
+    val (label, color) = when (d.onlineStatus) {
+        DriverOnlineStatus.ONLINE -> w.onDuty to BrandColors.Success
+        DriverOnlineStatus.BUSY -> w.onTrip to BrandColors.Royal
+        DriverOnlineStatus.OFFLINE -> w.offDuty to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(d.fullName ?: t.unnamed, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                d.plateNumber?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
+                StatusChip(label, color)
+            }
+            d.orderNo?.let { no ->
+                Text(listOfNotNull(no, d.orderStatus?.let { t.status(it) }).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                listOfNotNull(d.pickupAddress, d.dropoffAddress?.takeIf { it.isNotBlank() }).joinToString(" → ").takeIf { it.isNotBlank() }
+                    ?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            if (d.hasLocation) {
+                val minutes = d.locatedAt?.let { (Clock.System.now().toEpochMilliseconds() - it.toEpochMilliseconds()) / 60_000 }
+                Text(listOfNotNull(
+                    minutes?.let { "${w.lastSeen} ${w.minutesAgo(it)}" },
+                    d.speedKmh?.let { "${it.toInt()} km/h" },
+                    d.accuracy?.let { "±${it.toInt()} m" },
+                ).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    d.mapsUrl()?.let { url -> OutlinedButton(onClick = { openUrl(url) }) { Text(w.openInMaps) } }
+                    d.phone?.let { p -> TextButton(onClick = { openUrl("tel:$p") }) { Text(p) } }
+                }
+            } else {
+                Text(w.noLocation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                d.phone?.let { p -> TextButton(onClick = { openUrl("tel:$p") }) { Text(p) } }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 我
+// ---------------------------------------------------------------------
+
+@Composable
+private fun MeTab(profile: Profile, session: SessionController, company: Company, open: (SubPage) -> Unit) {
+    val t = strings
+    val w = t.workspace
+    val f = t.fleet
+    var settings by remember { mutableStateOf(false) }
+    var legal by remember { mutableStateOf(false) }
+    var verify by remember { mutableStateOf<VerificationEntry?>(null) }
+    if (legal) { LegalCenterDialog(profile) { legal = false }; return }
+    verify?.let { VerificationEntryDialog(it, profile) { verify = null }; return }
+    if (settings) SettingsDialog(session, showCurrency = false) { settings = false }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(profile.fullName ?: t.adminDefaultName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(listOfNotNull(company.name(t.language), t.compliance.companyRole(profile.companyRole).ifBlank { null }).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall)
+                profile.phone?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+        MenuGroup(w.companyCenter) {
+            MenuRow(t.compliance.tabCompany) { open(SubPage.COMPANY) }
+            if (profile.isCompanyOwner) { HorizontalDivider(); MenuRow(w.subscription) { open(SubPage.SUBSCRIPTION) } }
+            HorizontalDivider(); MenuRow(t.compliance.tabAudit) { open(SubPage.AUDIT) }
+        }
+        MenuGroup(w.fleetCenter) {
+            MenuRow(f.tabDrivers) { open(SubPage.DRIVERS) }
+            HorizontalDivider(); MenuRow(f.tabVehicles) { open(SubPage.VEHICLES) }
+            HorizontalDivider(); MenuRow(f.tabReports) { open(SubPage.REPORTS) }
+            HorizontalDivider(); MenuRow(t.tabFares) { open(SubPage.FARES) }
+        }
+        val entries = VerificationEntry.forProfile(profile)
+        if (entries.isNotEmpty()) MenuGroup(t.verification.sectionTitle) {
+            entries.forEachIndexed { i, e -> if (i > 0) HorizontalDivider(); MenuRow(e.label(t.verification)) { verify = e } }
+        }
+        MenuGroup(w.settingsAndHelp) {
+            MenuRow(t.settings) { settings = true }
+            HorizontalDivider(); MenuRow(t.compliance.legalCenter) { legal = true }
+        }
+        OutlinedButton(onClick = session::signOut, modifier = Modifier.fillMaxWidth()) { Text(t.signOut) }
+        Spacer(Modifier.size(16.dp))
+    }
+}
+
+// =====================================================================
+// 平台：套餐申请与每家公司的套餐设置
+// =====================================================================
+
+/** 平台：待处理的套餐申请列表。 */
+@Composable
+internal fun PlanRequestsPanel(state: AdminState, model: AdminModel) {
+    val repo: SubscriptionRepository = koinInject()
+    val t = strings
+    val w = t.workspace
+    var requests by remember { mutableStateOf<List<SubscriptionRequest>>(emptyList()) }
+    var reload by remember { mutableIntStateOf(0) }
+    var editing by remember { mutableStateOf<Pair<Company, SubscriptionRequest?>?>(null) }
+    LaunchedEffect(reload) { runCatching { repo.requests(pendingOnly = true) }.onSuccess { requests = it } }
+    editing?.let { (c, r) ->
+        PlatformPlanDialog(c, r, onDismiss = { editing = null }) { editing = null; reload++; model.loadCompanies() }
+    }
+    if (requests.isEmpty()) return
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = BrandColors.SkyLight)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("${w.pendingPlanRequests}（${requests.size}）", fontWeight = FontWeight.SemiBold, color = BrandColors.Ink)
+            requests.forEach { r ->
+                val c = state.companies.firstOrNull { it.id == r.companyId }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(c?.name(t.language) ?: r.companyId.take(8), color = BrandColors.Ink, fontWeight = FontWeight.SemiBold)
+                        Text("${w.tierName(r.tier)} · ${if (r.yearly) w.yearly else w.monthly} · ${rm(r.monthlyFee)}${w.perMonth}",
+                            style = MaterialTheme.typography.bodySmall, color = BrandColors.Ink)
+                    }
+                    if (c != null) OutlinedButton(onClick = { editing = c to r }) { Text(w.planSettings) }
+                }
+            }
+        }
+    }
+}
+
+/** 平台：查看某公司用量，确认收款后开通 / 调整套餐，或退回申请。 */
+@Composable
+internal fun PlatformPlanDialog(company: Company, request: SubscriptionRequest?, onDismiss: () -> Unit, onDone: () -> Unit) {
+    val repo: SubscriptionRepository = koinInject()
+    val scope = rememberCoroutineScope()
+    val t = strings
+    val w = t.workspace
+    var ent by remember { mutableStateOf<Entitlements?>(null) }
+    var pending by remember { mutableStateOf(request) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var months by remember { mutableStateOf("") }
+    var customFee by remember { mutableStateOf("") }
+    var rejectNote by remember { mutableStateOf("") }
+    var initial by remember { mutableStateOf<SubscriptionSelection?>(null) }
+    LaunchedEffect(company.id) {
+        runCatching {
+            ent = repo.entitlements(company.id)
+            if (pending == null) pending = repo.requests(company.id, pendingOnly = true).firstOrNull()
+        }.onFailure { error = it.toUserMessage(t) }
+        initial = pending?.selection() ?: ent?.selection() ?: SubscriptionSelection()
+    }
+    fun act(block: suspend () -> Unit) = scope.launch {
+        busy = true; error = null
+        runCatching { block() }.onSuccess { onDone() }.onFailure { error = it.toUserMessage(t) }
+        busy = false
+    }
+    val start = initial
+    if (start == null) {
+        FullScreenDialog(w.planSettings, onDismiss) { ErrorText(error); Text(t.loading) }
+        return
+    }
+    PlanPickerDialog(
+        initial = start,
+        title = "${w.planSettings} · ${company.name(t.language)}",
+        confirmLabel = if ((months.toIntOrNull() ?: 0) > 0) w.applyPlan else w.saveWithoutExtend,
+        showNote = false,
+        onDismiss = onDismiss,
+        extraContent = {
+            ErrorText(error)
+            ent?.let { e ->
+                SectionTitle(w.usage)
+                Text("${w.currentPlan}：${w.tierName(e.tier)} · ${rm(e.monthlyFee)}${w.perMonth}", style = MaterialTheme.typography.bodySmall)
+                UsageRow(w.vehicles, e.vehiclesUsed, e.vehicleLimit)
+                UsageRow(w.managers, e.managersUsed, e.managerLimit)
+                UsageRow(w.drivers, e.driversUsed, e.driverLimit)
+            }
+            pending?.takeIf { it.status == RequestStatus.PENDING }?.let { r ->
+                SectionTitle(w.pendingRequest)
+                SelectionSummary(r.selection())
+                r.note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(rejectNote, { rejectNote = it.take(300) }, label = { Text(w.rejectReason) }, singleLine = true, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { act { repo.rejectRequest(r.id, rejectNote.trim()) } }, enabled = !busy && rejectNote.isNotBlank()) { Text(w.rejectRequest) }
+                }
+            }
+            SectionTitle(w.planSettings)
+            FormField(w.extendMonths, months, { v -> months = v.filter { it.isDigit() }.take(2) })
+            FormField(w.customFee, customFee, { v -> customFee = v.filter { it.isDigit() || it == '.' }.take(9) })
+        },
+    ) { selection, _ ->
+        if (busy) return@PlanPickerDialog
+        val fee = customFee.toDoubleOrNull()?.takeIf { selection.tier == Tier.ENTERPRISE }
+        act { repo.apply(company.id, selection, months.toIntOrNull() ?: 0, pending?.takeIf { it.status == RequestStatus.PENDING }?.id, fee) }
+    }
+}

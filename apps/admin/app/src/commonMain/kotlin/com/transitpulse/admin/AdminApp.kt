@@ -70,6 +70,7 @@ import com.transitpulse.designsystem.ApplicationChecklist
 import com.transitpulse.designsystem.PlatformVerificationDialog
 import com.transitpulse.designsystem.VerificationNotice
 import com.transitpulse.core.i18n.verification
+import com.transitpulse.core.i18n.workspace
 import com.transitpulse.designsystem.StatusChip
 import com.transitpulse.designsystem.TransitPulseAppShell
 import com.transitpulse.designsystem.color
@@ -102,6 +103,11 @@ private fun AdminHome(profile: Profile, session: SessionController) {
     LaunchedEffect(Unit) { model.loadBasics() }
 
     val myCompany = state.myCompany
+    // 已开通的运输公司：底部五页（首页 / 讯息 / 订单 / 定位 / 我）
+    if (!state.isPlatform && myCompany != null && myCompany.status == CompanyStatus.ACTIVE) {
+        CompanyWorkspace(profile, session, state, model)
+        return
+    }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -249,6 +255,7 @@ private fun CompaniesPanel(state: AdminState, model: AdminModel) {
     val t = strings
     val f = t.fleet
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { PlanRequestsPanel(state, model) }
         item { Text(f.applications, style = MaterialTheme.typography.titleMedium) }
         if (state.pendingApplications.isEmpty()) item { Text(f.noApplications, style = MaterialTheme.typography.bodySmall) }
         items(state.pendingApplications, key = { "app-" + it.id }) { company -> ApplicationCard(company, state.loading, model) }
@@ -339,6 +346,8 @@ private fun CompanyCard(company: Company, state: AdminState, model: AdminModel) 
     var showAudit by remember(company.id) { mutableStateOf(false) }
     var showDocs by remember(company.id) { mutableStateOf(false) }
     var showVerify by remember(company.id) { mutableStateOf(false) }
+    var showPlan by remember(company.id) { mutableStateOf(false) }
+    if (showPlan) PlatformPlanDialog(company, null, onDismiss = { showPlan = false }) { showPlan = false; model.loadCompanies() }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -346,11 +355,12 @@ private fun CompanyCard(company: Company, state: AdminState, model: AdminModel) 
                 StatusChip(t.subscriptionState(s), s.chipColor())
                 if (company.cancelAtPeriodEnd) StatusChip(t.compliance.cancelledChip, BrandColors.Warning)
             }
-            Text(t.subscriptionUntil(company.endDate()), style = MaterialTheme.typography.bodySmall)
+            Text(t.subscriptionUntil(company.endDate()) + " · " + t.workspace.tierName(company.tier), style = MaterialTheme.typography.bodySmall)
             Text(t.compliance.customerChannelTitle + "：" + t.compliance.customerChannel(company.customerChannel), style = MaterialTheme.typography.bodySmall)
             Text(t.operatorInfo(company.licenseNo, company.contactPhone), style = MaterialTheme.typography.bodySmall)
             Text(t.joinCodeLabel(company.joinCode), style = MaterialTheme.typography.bodySmall)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { showPlan = true }, enabled = !loading) { Text(t.workspace.planSettings) }
                 OutlinedButton(onClick = { model.extend(company.id, 1) }, enabled = !loading) { Text(t.extendMonth) }
                 OutlinedButton(onClick = { model.extend(company.id, 12) }, enabled = !loading) { Text(t.extendYear) }
                 if (company.suspended) {
@@ -389,7 +399,7 @@ private fun CompanyCard(company: Company, state: AdminState, model: AdminModel) 
 // ---------------------------------------------------------------------
 
 @Composable
-private fun FaresPanel(state: AdminState, model: AdminModel) {
+internal fun FaresPanel(state: AdminState, model: AdminModel) {
     val t = strings
     val companyId = state.fareCompanyId
     if (state.isPlatform && state.companies.size > 1) {

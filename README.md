@@ -93,7 +93,9 @@ psql -v ON_ERROR_STOP=1 \
   -f supabase/migrations/20261209000000_company_roles.sql \
   -f supabase/tests/company_roles_test.sql \
   -f supabase/migrations/20261210000000_verification.sql \
-  -f supabase/tests/verification_test.sql
+  -f supabase/tests/verification_test.sql \
+  -f supabase/migrations/20261211000000_plans_messages_location.sql \
+  -f supabase/tests/plans_messages_location_test.sql
 
 # 连真实 Supabase 的端到端联调（会注册临时的 qa.*@stellarelite.test 公司与司机，需要一个平台管理员账号；跑完自动删除测试公司）
 STELLAR_LIVE_TEST=1 STELLAR_ADMIN_EMAIL=你的管理员邮箱 STELLAR_ADMIN_PASSWORD=密码 \

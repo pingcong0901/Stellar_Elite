@@ -5,6 +5,9 @@ import com.transitpulse.core.data.CompanyRepository
 import com.transitpulse.core.data.ComplianceRepository
 import com.transitpulse.core.data.StaffRepository
 import com.transitpulse.core.data.VerificationRepository
+import com.transitpulse.core.data.SubscriptionRepository
+import com.transitpulse.core.data.MessageRepository
+import com.transitpulse.core.data.LocationRepository
 import com.transitpulse.core.data.DriverRepository
 import com.transitpulse.core.data.FleetRepository
 import com.transitpulse.core.data.OrderRepository
@@ -34,4 +37,7 @@ fun coreModule(config: SupabaseConfig = SupabaseConfig.Default): Module = module
     single { ComplianceRepository(get()) }
     single { StaffRepository(get()) }
     single { VerificationRepository(get()) }
+    single { SubscriptionRepository(get()) }
+    single { MessageRepository(get()) }
+    single { LocationRepository(get()) }
 }

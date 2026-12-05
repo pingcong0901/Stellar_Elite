@@ -1,5 +1,10 @@
 package com.transitpulse.admin
 
+import com.transitpulse.core.i18n.workspace
+import com.transitpulse.core.model.Feature
+import com.transitpulse.designsystem.LocalEntitlements
+import com.transitpulse.designsystem.allows
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -335,6 +340,13 @@ internal fun ExportButton(fileName: () -> String, content: () -> String?) {
     val exporter = rememberFileExporter()
     val c = strings.compliance
     var message by remember { mutableStateOf<String?>(null) }
+    if (!LocalEntitlements.current.allows(Feature.EXCEL_EXPORT)) {
+        // 入门版不含导出：显示锁定提示（数据库无法拦截本地导出，这里仅是界面层的套餐区分）
+        val w = strings.workspace
+        OutlinedButton(onClick = { message = w.lockedFeature(Feature.EXCEL_EXPORT) }) { Text("🔒 " + w.featureName(Feature.EXCEL_EXPORT)) }
+        message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        return
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = {
             val csv = content()

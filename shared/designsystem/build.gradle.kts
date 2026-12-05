@@ -38,6 +38,10 @@ kotlin {
             // 拍照 / 相册 / 文件选择（证件上传）
             implementation(libs.filekit.dialogs.compose)
         }
+        androidMain.dependencies {
+            // 定位权限请求
+            implementation(libs.androidx.activity.compose)
+        }
     }
 }
 

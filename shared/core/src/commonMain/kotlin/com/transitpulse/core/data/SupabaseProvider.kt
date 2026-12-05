@@ -85,6 +85,20 @@ internal object Db {
     const val RPC_SUBMIT_VEHICLE = "submit_vehicle_verification"
     const val RPC_REVIEW_VEHICLE = "review_vehicle"
     const val RPC_REGISTER_DOCUMENT = "register_verification_document"
+
+    // 套餐、讯息、位置
+    const val SUBSCRIPTION_REQUESTS = "subscription_requests"
+    const val NOTIFICATIONS = "notifications"
+    const val RPC_COMPANY_ENTITLEMENTS = "company_entitlements"
+    const val RPC_REQUEST_SUBSCRIPTION = "request_subscription_change"
+    const val RPC_CANCEL_SUBSCRIPTION_REQUEST = "cancel_subscription_request"
+    const val RPC_APPLY_SUBSCRIPTION = "apply_subscription"
+    const val RPC_REJECT_SUBSCRIPTION_REQUEST = "reject_subscription_request"
+    const val RPC_MY_ALERTS = "my_alerts"
+    const val RPC_UNREAD_COUNT = "unread_notification_count"
+    const val RPC_MARK_READ = "mark_notifications_read"
+    const val RPC_REPORT_LOCATION = "report_location"
+    const val RPC_DRIVER_LOCATIONS = "company_driver_locations"
 }
 
 /**

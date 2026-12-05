@@ -87,6 +87,9 @@ data class AdminState(
     val fareCompanyId: String? = null,
     val fares: List<FareRule> = emptyList(),
     val companiesLoaded: Boolean = false,
+    // ---- 首页 ----
+    val homeToday: List<Order> = emptyList(),
+    val homeMonth: List<ReportRow> = emptyList(),
     val error: String? = null,
 ) {
     /** 公司管理员所属公司。 */
@@ -241,6 +244,19 @@ class AdminModel(
         record.id?.let { fleet.deleteMaintenance(it) }
         val list = fleet.maintenance(record.vehicleId)
         _state.update { it.copy(maintenance = it.maintenance + (record.vehicleId to list)) }
+    }
+
+    // ---------- 首页 ----------
+
+    /** 首页概览：今日订单、本月营收（按币种合计）、司机在班情况。 */
+    fun loadHome() = launchCatching {
+        val id = companyId ?: return@launchCatching
+        val (from, to) = Period.TODAY.range()
+        val today = fleet.bookings(id, from, to)
+        val (mFrom, mTo) = Period.THIS_MONTH.range()
+        val month = fleet.report(id, mFrom, mTo).filter { it.dimension == "total" }
+        _state.update { it.copy(homeToday = today, homeMonth = month) }
+        loadFleetNow()
     }
 
     // ---------- 报表 ----------

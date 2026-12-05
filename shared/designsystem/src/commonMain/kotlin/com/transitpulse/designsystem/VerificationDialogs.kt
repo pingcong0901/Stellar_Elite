@@ -73,6 +73,7 @@ fun KycDialog(profile: Profile, onDismiss: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var rawText by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(profile.id) {
         runCatching {
@@ -88,7 +89,7 @@ fun KycDialog(profile: Profile, onDismiss: () -> Unit) {
             val doc = repo.upload(kind, profile.id, null, file.bytes, file.extension, file.mime)
             docs = docs.filter { it.kind != kind } + doc
             notice = v.recognizing
-            val text = recognizeText(repo, doc, { notice = it }, v)
+            val text = recognizeText(repo, doc, { notice = it }, v).also { rawText = it }
             if (text != null) {
                 val parsed = DocumentParsers.parseIdentity(text)
                 if (parsed != null) {
@@ -117,6 +118,7 @@ fun KycDialog(profile: Profile, onDismiss: () -> Unit) {
         }
         kinds.forEach { kind -> DocumentUploadRow(kind, docs.firstOrNull { it.kind == kind }, busy, { upload(kind, it) }) }
         notice?.let { Text(it, color = BrandColors.Success, style = MaterialTheme.typography.bodySmall) }
+        RecognizedText(rawText)
         ErrorText(error)
 
         FilteredField(v.fullName, form.fullName, { form = form.copy(fullName = it) }, InputRules::idName, v.fullNameRule)
@@ -169,6 +171,7 @@ fun CompanyProfileDialog(companyId: String, onDismiss: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var rawText by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(companyId) {
         runCatching {
@@ -184,7 +187,7 @@ fun CompanyProfileDialog(companyId: String, onDismiss: () -> Unit) {
             val doc = repo.upload(DocumentKind.K_BIS_INFO, companyId, companyId, file.bytes, file.extension, file.mime)
             docs = listOf(doc)
             notice = v.recognizing
-            recognizeText(repo, doc, { notice = it }, v)?.let { text ->
+            recognizeText(repo, doc, { notice = it }, v).also { rawText = it }?.let { text ->
                 form = form.fillFrom(DocumentParsers.parseKbis(text)); notice = v.recognized
             }
         }.onFailure { error = it.toUserMessage(t); notice = null }
@@ -199,6 +202,7 @@ fun CompanyProfileDialog(companyId: String, onDismiss: () -> Unit) {
         Text(v.kbisHint, style = MaterialTheme.typography.bodySmall)
         DocumentUploadRow(DocumentKind.K_BIS_INFO, docs.firstOrNull(), busy, ::upload)
         notice?.let { Text(it, color = BrandColors.Success, style = MaterialTheme.typography.bodySmall) }
+        RecognizedText(rawText)
         ErrorText(error)
 
         FilteredField(v.companyNameZh, form.nameZh, { form = form.copy(nameZh = it.take(100)) })
@@ -290,6 +294,7 @@ private fun VehicleEditor(companyId: String, initial: VehicleVerification?, onDi
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var rawText by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(vehicle?.id) { vehicle?.id?.let { id -> runCatching { docs = repo.documents("vehicle", id) } } }
 
     fun submit() = scope.launch {
@@ -307,7 +312,7 @@ private fun VehicleEditor(companyId: String, initial: VehicleVerification?, onDi
             val doc = repo.upload(kind, id, companyId, file.bytes, file.extension, file.mime)
             docs = docs.filter { it.kind != kind } + doc
             notice = v.recognizing
-            recognizeText(repo, doc, { notice = it }, v)?.let { text ->
+            recognizeText(repo, doc, { notice = it }, v).also { rawText = it }?.let { text ->
                 val parsed = when (kind) {
                     DocumentKind.ROAD_TAX -> DocumentParsers.parseRoadTax(text)
                     DocumentKind.INSURANCE -> DocumentParsers.parseInsurance(text)
@@ -330,6 +335,7 @@ private fun VehicleEditor(companyId: String, initial: VehicleVerification?, onDi
             DocumentUploadRow(kind, docs.firstOrNull { it.kind == kind }, busy, { upload(kind, it) }, enabled = vehicle != null)
         }
         notice?.let { Text(it, color = BrandColors.Success, style = MaterialTheme.typography.bodySmall) }
+        RecognizedText(rawText)
         ErrorText(error)
 
         FilteredField(v.plateNumber, form.plateNumber, { form = form.copy(plateNumber = it) }, InputRules::plate)
@@ -648,5 +654,22 @@ fun ApplicationChecklist(profile: Profile, companyId: String, refreshKey: Any? =
     when (open) {
         "company" -> CompanyProfileDialog(companyId) { open = null; reload++ }
         "kyc" -> KycDialog(profile) { open = null; reload++ }
+    }
+}
+
+
+/** 识别原文（可展开）：方便看出是没识别到，还是提取错了。 */
+@Composable
+private fun RecognizedText(text: String?) {
+    if (text.isNullOrBlank()) return
+    val v = strings.verification
+    var open by remember { mutableStateOf(false) }
+    TextButton(onClick = { open = !open }) { Text(if (open) v.hideRecognizedText else v.showRecognizedText) }
+    if (open) {
+        Card(Modifier.fillMaxWidth()) {
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp))
+            }
+        }
     }
 }

@@ -29,6 +29,8 @@ class VerificationStrings private constructor(val language: AppLanguage) {
     val checklistReady = tr("资料已自动检测通过，等待平台审核。", "All items passed the automatic checks. Waiting for platform review.")
     val checklistMissing = tr("请先完成未通过的项目，平台才能审核。", "Finish the incomplete items so the platform can review.")
     val fill = tr("填写", "Fill in")
+    val showRecognizedText = tr("查看识别原文", "Show recognised text")
+    val hideRecognizedText = tr("收起识别原文", "Hide recognised text")
     fun status(s: VerificationStatus?) = when (s) {
         VerificationStatus.VERIFIED -> tr("已通过", "Verified")
         VerificationStatus.REJECTED -> tr("已退回", "Returned")

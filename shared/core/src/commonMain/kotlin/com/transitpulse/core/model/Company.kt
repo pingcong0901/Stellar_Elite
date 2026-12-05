@@ -54,6 +54,8 @@ data class Company(
     @SerialName("cancel_requested_at") val cancelRequestedAt: Instant? = null,
     /** 客户端入口（预留，默认未开放；只有平台能改）。 */
     @SerialName("customer_channel") val customerChannel: CustomerChannel = CustomerChannel.OFF,
+    /** 套餐（配额与功能模块），见 [Tier]。 */
+    val tier: Tier = Tier.BUSINESS,
 ) {
     fun name(lang: AppLanguage) = if (lang == AppLanguage.ZH) nameZh else nameEn
 

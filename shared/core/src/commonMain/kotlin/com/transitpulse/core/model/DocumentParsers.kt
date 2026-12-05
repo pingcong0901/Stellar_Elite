@@ -88,6 +88,8 @@ object DocumentParsers {
     )
     private val gardenWords = Regex("""\b(TAMAN|TMN|KAMPUNG|KG|BANDAR|BDR|DESA|PANGSAPURI|APARTMENT|TAMAN PERINDUSTRIAN|SEKSYEN|SECTION)\b""")
     private val postcodeLine = Regex("""\b(\d{5,6})\b\s*(.*)""")
+    private val streetWords = Regex("""\b(JALAN|JLN|LORONG|LRG|PERSIARAN|LEBUH|LEBUHRAYA|LINTANG|LENGKOK|ROAD|RD|STREET|ST|AVENUE|AVE)\b""")
+    private val gardenStart = Regex("""^(TAMAN|TMN|KAMPUNG|KG|BANDAR|BDR|DESA|PANGSAPURI|APARTMENT|SEKSYEN|SECTION)\b""")
 
     /**
      * 地址行（从上到下）拆成门牌、街道、花园、市 / 镇、州、邮编。
@@ -111,10 +113,23 @@ object DocumentParsers {
                 state = city.substringAfter(',').trim(); city = city.substringBefore(',').trim()
             }
         }
-        val garden = before.lastOrNull { gardenWords.containsMatchIn(it) }.orEmpty()
-        val others = before.filter { it != garden }
-        val unit = if (others.size >= 2) others.first() else ""
-        val street = (if (others.size >= 2) others.drop(1) else others).joinToString(", ")
+        // 逗号拆开后按“门牌 → 街道（JALAN…）→ 花园（TAMAN…）”归类；没有街道关键字时按行位置
+        val tokens = before.flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }
+        val firstStreet = tokens.indexOfFirst { streetWords.containsMatchIn(it) && !gardenStart.containsMatchIn(it) }
+        var unit: String
+        var street: String
+        val garden: String
+        if (firstStreet >= 0) {
+            val gardens = tokens.drop(firstStreet).filter { gardenStart.containsMatchIn(it) }
+            garden = gardens.joinToString(", ")
+            unit = tokens.take(firstStreet).joinToString(", ")
+            street = tokens.drop(firstStreet).filter { it !in gardens }.joinToString(", ")
+        } else {
+            garden = before.lastOrNull { gardenWords.containsMatchIn(it) }.orEmpty()
+            val others = before.filter { it != garden }
+            unit = if (others.size >= 2) others.first() else ""
+            street = (if (others.size >= 2) others.drop(1) else others).joinToString(", ")
+        }
         return PlaceAddress(unit = unit, street = street, garden = garden, city = city, state = state, postcode = postcode)
     }
 
@@ -276,31 +291,109 @@ object DocumentParsers {
 
     private val ssmNumber = Regex("""\b(19|20)\d{2}\s?\d{2}\s?\d{6}\b""")
 
-    fun parseKbis(text: String): ParsedCompany {
-        val ls = lines(text)
-        val ssm = ssmNumber.find(text)?.value?.filter { it.isDigit() }
-        val name = valueAfter(ls, "COMPANY NAME", "BUSINESS NAME", "NAMA SYARIKAT", "NAMA PERNIAGAAN", "NAME")
-            ?.substringBefore('(')?.let(InputRules::companyNameEn)?.trim()?.uppercase()?.ifBlank { null }
-        val addressStart = ls.indexOfFirst { line ->
-            val u = line.uppercase(); u.contains("ADDRESS") || u.contains("ALAMAT")
+    private enum class KbisField { NAME, REG_NO, ADDRESS, FORM, START, REG_DATE, EXPIRY, STATUS, OTHER }
+
+    /** 标签关键字（马来文 SSM “MAKLUMAT PERNIAGAAN”、英文公司资料）；长的放前面，避免“TARIKH PENDAFTARAN”误配。 */
+    private val kbisLabels = listOf(
+        KbisField.EXPIRY to listOf("TARIKH LUPUT PENDAFTARAN", "TARIKH LUPUT", "TARIKH TAMAT", "EXPIRY DATE", "EXPIRED DATE", "DATE OF EXPIRY"),
+        KbisField.START to listOf("TARIKH MULA BERNIAGA", "TARIKH MULA", "COMMENCEMENT DATE", "DATE OF COMMENCEMENT", "BUSINESS START DATE", "START DATE"),
+        KbisField.REG_DATE to listOf("TARIKH PENDAFTARAN", "REGISTRATION DATE", "DATE OF REGISTRATION", "INCORPORATION DATE", "DATE OF INCORPORATION"),
+        KbisField.NAME to listOf("NAMA PERNIAGAAN", "NAMA SYARIKAT", "COMPANY NAME", "BUSINESS NAME", "NAME OF BUSINESS", "NAME OF COMPANY"),
+        KbisField.REG_NO to listOf("NO PENDAFTARAN", "NO. PENDAFTARAN", "REGISTRATION NO", "REGISTRATION NUMBER", "COMPANY NO", "BUSINESS REGISTRATION NO"),
+        KbisField.ADDRESS to listOf("ALAMAT UTAMA PERNIAGAAN", "ALAMAT PERNIAGAAN", "ALAMAT BERDAFTAR", "ALAMAT", "BUSINESS ADDRESS", "REGISTERED ADDRESS", "ADDRESS"),
+        KbisField.FORM to listOf("BENTUK PERNIAGAAN", "BUSINESS TYPE", "TYPE OF BUSINESS", "COMPANY TYPE"),
+        KbisField.STATUS to listOf("STATUS"),
+    )
+
+    /** 该行以哪个标签开头；返回标签与标签后面的内容（去掉冒号）。 */
+    private fun kbisLabel(line: String): Pair<KbisField, String>? {
+        val u = line.uppercase().replace(Regex("\\s+"), " ").trim()
+        for ((field, keys) in kbisLabels) for (k in keys) {
+            if (u.startsWith(k)) return field to u.removePrefix(k).trimStart(' ', ':', '：', '.', '-').trim()
         }
-        val address = if (addressStart >= 0) {
-            val first = ls[addressStart].substringAfter(':', "").trim()
-            val following = ls.drop(addressStart + 1).take(6)
-            val block = (listOf(first).filter { it.isNotEmpty() } + following)
+        return null
+    }
+
+    private fun isSectionHeader(line: String) = line.trimStart().startsWith("*") || line.uppercase().contains("MAKLUMAT ")
+
+    /**
+     * SSM 企业注册资料（K_BIS_INFO）。OCR 有两种输出：
+     * 1. 同行：“NAMA PERNIAGAAN : STELLAR ELITE ENTERPRISE”
+     * 2. 分栏：先列出全部标签，再列出以“:”开头的全部值（地址的续行不带冒号）
+     * 两种都按标签出现的顺序对应；最后用号码、日期大小等规律兜底。
+     */
+    fun parseKbis(text: String): ParsedCompany {
+        val ls = lines(text).map { it.replace(Regex("\\s+"), " ") }
+        val values = mutableMapOf<KbisField, MutableList<String>>()
+        val pendingLabels = ArrayDeque<KbisField>()
+        var current: KbisField? = null
+        for (line in ls) {
+            if (isSectionHeader(line)) { current = null; continue }
+            val label = kbisLabel(line)
+            if (label != null) {
+                val (field, rest) = label
+                if (rest.isNotEmpty()) { values.getOrPut(field) { mutableListOf() } += rest; current = field }
+                else { pendingLabels.addLast(field); current = field }
+                continue
+            }
+            val trimmed = line.trim()
+            if (trimmed == ":" || trimmed == "：") continue
+            if (trimmed.startsWith(":") || trimmed.startsWith("：")) {
+                // 分栏：值按标签顺序对应
+                val field = pendingLabels.removeFirstOrNull() ?: KbisField.OTHER
+                values.getOrPut(field) { mutableListOf() } += trimmed.drop(1).trim()
+                current = field
+                continue
+            }
+            // 不带冒号的行：标签下一行的值，或地址续行
+            val c = current
+            if (c != null && (c == KbisField.ADDRESS || values[c].isNullOrEmpty())) {
+                if (values[c].isNullOrEmpty()) pendingLabels.remove(c)
+                values.getOrPut(c) { mutableListOf() } += trimmed
+                if (c != KbisField.ADDRESS) current = null
+            } else current = null
+        }
+
+        val ssm = (values[KbisField.REG_NO]?.joinToString(" ") ?: text).let { ssmNumber.find(it)?.value ?: ssmNumber.find(text)?.value }
+            ?.filter { it.isDigit() }?.takeIf { it.length == 12 }
+        val name = values[KbisField.NAME]?.firstOrNull()
+            ?: ls.firstOrNull { companySuffix.containsMatchIn(it.uppercase()) && kbisLabel(it) == null }
+        val nameEn = name?.substringBefore('(')?.let(InputRules::companyNameEn)?.trim()?.uppercase()?.ifBlank { null }
+
+        // 地址：标签取到的行；取不到时用“邮编行”前一行 + 后一行（州）
+        val addressLines = values[KbisField.ADDRESS]?.takeIf { it.isNotEmpty() } ?: run {
+            val pc = ls.indexOfFirst { Regex("""^:?\s*\d{5}\s+[A-Z]""").containsMatchIn(it.uppercase()) }
+            if (pc > 0) listOfNotNull(ls[pc - 1].trimStart(':', ' '), ls[pc], ls.getOrNull(pc + 1)) else emptyList()
+        }
+        val address = addressLines.takeIf { it.isNotEmpty() }?.let { block ->
             val pc = block.indexOfFirst { Regex("""^\D*\d{5}\b""").containsMatchIn(it) }
-            val cut = if (pc >= 0) block.take(minOf(block.size, pc + 2)) else block.take(4)
-            splitAddress(cut).let { it.copy(country = "MALAYSIA") }
-        } else null
+            splitAddress(if (pc >= 0) block.take(minOf(block.size, pc + 2)) else block.take(4)).copy(country = "MALAYSIA")
+        }
+
+        fun dateOf(field: KbisField) = values[field]?.firstNotNullOfOrNull { dates(it).lastOrNull() }
+        var start = dateOf(KbisField.START)
+        var registered = dateOf(KbisField.REG_DATE)
+        var expiry = dateOf(KbisField.EXPIRY)
+        if (start == null || registered == null || expiry == null) {
+            // 兜底：正文里的日期（不含页脚打印时间），最晚 = 到期，最早 = 开始营业，其余 = 注册
+            val all = ls.filterNot { it.uppercase().startsWith("USERID") }.flatMap { dates(it) }.distinct().sorted()
+            if (all.size >= 3) {
+                expiry = expiry ?: all.last(); start = start ?: all.first(); registered = registered ?: all[all.size - 2]
+            } else if (all.size == 2) {
+                expiry = expiry ?: all.last(); registered = registered ?: all.first()
+            }
+        }
         return ParsedCompany(
-            nameEn = name,
-            ssmNo = ssm?.takeIf { it.length == 12 },
-            registrationDate = dateAfter(ls, "REGISTRATION DATE", "DATE OF REGISTRATION", "TARIKH PENDAFTARAN", "INCORPORATION DATE"),
-            registrationExpiryDate = dateAfter(ls, "EXPIRY DATE", "TARIKH LUPUT", "TARIKH TAMAT", "EXPIRED DATE"),
-            businessStartDate = dateAfter(ls, "COMMENCEMENT", "TARIKH MULA", "START DATE", "BUSINESS START"),
+            nameEn = nameEn,
+            ssmNo = ssm,
+            registrationDate = registered,
+            registrationExpiryDate = expiry,
+            businessStartDate = start,
             address = address,
         )
     }
+
+    private val companySuffix = Regex("""\b(ENTERPRISE|SDN\.? ?BHD|BERHAD|TRADING|RESOURCES|SERVICES|TRAVEL|TOURS|TRANSPORT|PLT)\b""")
 }
 
 // ---------------------------------------------------------------------

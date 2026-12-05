@@ -39,7 +39,9 @@ jobs:
             -f supabase/migrations/20261209000000_company_roles.sql \
             -f supabase/tests/company_roles_test.sql \
             -f supabase/migrations/20261210000000_verification.sql \
-            -f supabase/tests/verification_test.sql
+            -f supabase/tests/verification_test.sql \
+            -f supabase/migrations/20261211000000_plans_messages_location.sql \
+            -f supabase/tests/plans_messages_location_test.sql
 
   build:
     name: 编译三端 + 单元测试

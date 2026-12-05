@@ -1,0 +1,519 @@
+package com.transitpulse.designsystem
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.transitpulse.core.data.MessageRepository
+import com.transitpulse.core.data.SubscriptionRepository
+import com.transitpulse.core.i18n.workspace
+import com.transitpulse.core.model.AppNotification
+import com.transitpulse.core.model.Entitlements
+import com.transitpulse.core.model.ExpiryAlert
+import com.transitpulse.core.model.ExtraPrice
+import com.transitpulse.core.model.Feature
+import com.transitpulse.core.model.OrderStatus
+import com.transitpulse.core.model.RequestStatus
+import com.transitpulse.core.model.SubscriptionPlan
+import com.transitpulse.core.model.SubscriptionRequest
+import com.transitpulse.core.model.SubscriptionSelection
+import com.transitpulse.core.model.Tier
+import com.transitpulse.core.model.daysFrom
+import com.transitpulse.core.presentation.toUserMessage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import org.koin.compose.koinInject
+
+// =====================================================================
+// 图标（Material 图标路径，Apache 2.0；不额外引入图标库）
+// =====================================================================
+
+object TabIcons {
+    private fun icon(name: String, path: String) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+        .addPath(addPathNodes(path), fill = SolidColor(Color.Black)).build()
+
+    val Home = icon("home", "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z")
+    val Messages = icon("messages", "M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z")
+    val Orders = icon("orders", "M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z")
+    val Location = icon("location", "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z")
+    val Finance = icon("finance", "M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z")
+    val Me = icon("me", "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z")
+}
+
+// =====================================================================
+// 底部五页框架
+// =====================================================================
+
+data class TabItem(val key: String, val label: String, val icon: ImageVector, val badge: Int = 0)
+
+@Composable
+fun BottomTabScaffold(tabs: List<TabItem>, selected: String, onSelect: (String) -> Unit, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+        NavigationBar {
+            tabs.forEach { tab ->
+                NavigationBarItem(
+                    selected = tab.key == selected,
+                    onClick = { onSelect(tab.key) },
+                    icon = {
+                        if (tab.badge > 0) BadgedBox(badge = { Badge { Text(if (tab.badge > 99) "99+" else tab.badge.toString()) } }) {
+                            Icon(tab.icon, contentDescription = tab.label)
+                        } else Icon(tab.icon, contentDescription = tab.label)
+                    },
+                    label = { Text(tab.label) },
+                )
+            }
+        }
+    }
+}
+
+/** 页面标题栏：标题 + 右侧操作；[onBack] 不为空时显示返回。 */
+@Composable
+fun PageHeader(title: String, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) TextButton(onClick = onBack) { Text("‹ " + strings.workspace.back) }
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        actions()
+    }
+}
+
+/** 未读讯息数（每 60 秒刷新；[refreshKey] 变化时立即刷新）。 */
+@Composable
+fun rememberUnreadCount(refreshKey: Any? = null): Int {
+    val repo: MessageRepository = koinInject()
+    var count by remember { mutableIntStateOf(0) }
+    LaunchedEffect(refreshKey) {
+        while (true) {
+            runCatching { count = repo.unreadCount() }
+            delay(60_000)
+        }
+    }
+    return count
+}
+
+// =====================================================================
+// 讯息（后台端、司机端共用）
+// =====================================================================
+
+@Composable
+fun MessagesScreen(onChanged: () -> Unit = {}) {
+    val repo: MessageRepository = koinInject()
+    val scope = rememberCoroutineScope()
+    val t = strings
+    val w = t.workspace
+    var alerts by remember { mutableStateOf<List<ExpiryAlert>>(emptyList()) }
+    var items by remember { mutableStateOf<List<AppNotification>>(emptyList()) }
+    var loaded by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
+    LaunchedEffect(reload) {
+        runCatching { alerts = repo.alerts(); items = repo.notifications() }.onFailure { error = it.toUserMessage(t) }
+        loaded = true
+    }
+    fun statusName(s: String) = OrderStatus.entries.firstOrNull { it.name.equals(s, ignoreCase = true) }?.let { t.status(it) } ?: s
+
+    Column(Modifier.fillMaxSize()) {
+        PageHeader(w.tabMessages) {
+            if (items.any { it.unread }) TextButton(onClick = {
+                scope.launch { runCatching { repo.markRead() }; reload++; onChanged() }
+            }) { Text(w.markAllRead) }
+        }
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { ErrorText(error) }
+            if (alerts.isNotEmpty()) {
+                item { Text(w.alertsTitle, style = MaterialTheme.typography.titleSmall) }
+                items(alerts, key = { "a-" + it.kind + it.refId + it.dueOn }) { AlertRow(it) }
+                item { Spacer(Modifier.size(4.dp)) }
+            }
+            item { Text(w.notificationsTitle, style = MaterialTheme.typography.titleSmall) }
+            if (loaded && items.isEmpty()) item { Text(w.noMessages, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            items(items, key = { it.id }) { n ->
+                val (title, body) = w.notification(n, ::statusName)
+                Card(
+                    Modifier.fillMaxWidth().clickable(enabled = n.unread) {
+                        scope.launch { runCatching { repo.markRead(listOf(n.id)) }; reload++; onChanged() }
+                    },
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (n.unread) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                                         else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    ),
+                ) {
+                    Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (n.unread) Box(Modifier.padding(top = 6.dp).size(8.dp).background(MaterialTheme.colorScheme.primary))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(title, fontWeight = if (n.unread) FontWeight.SemiBold else FontWeight.Normal)
+                            if (body.isNotBlank()) Text(body, style = MaterialTheme.typography.bodySmall)
+                            Text(n.createdAt.toLocalDateTime(TimeZone.currentSystemDefault()).toString().replace('T', ' ').take(16),
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            item { Spacer(Modifier.size(16.dp)) }
+        }
+    }
+}
+
+private fun Modifier.background(color: Color) = this.drawBehind { drawCircle(color) }
+
+@Composable
+fun AlertRow(a: ExpiryAlert) {
+    val w = strings.workspace
+    val days = a.dueOn.daysFrom()
+    val color = if (days < 0) MaterialTheme.colorScheme.error else if (days <= 7) BrandColors.Warning else MaterialTheme.colorScheme.onSurface
+    Surface(shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, color.copy(alpha = 0.4f)), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(w.alertTitle(a), modifier = Modifier.weight(1f))
+            Text(w.dueText(days), color = color, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+// =====================================================================
+// 套餐：功能开放与锁定
+// =====================================================================
+
+/** 当前公司的套餐与用量；平台管理员为 null（不限制，数据库仍会强制）。 */
+val LocalEntitlements = compositionLocalOf<Entitlements?> { null }
+
+fun Entitlements?.allows(feature: Feature) = this == null || has(feature)
+
+/** 功能已开放则显示 [content]，否则显示“升级或加购”提示卡。 */
+@Composable
+fun FeatureGate(feature: Feature, content: @Composable () -> Unit) {
+    if (LocalEntitlements.current.allows(feature)) content() else LockedFeatureCard(feature)
+}
+
+@Composable
+fun LockedFeatureCard(feature: Feature) {
+    val w = strings.workspace
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = BrandColors.OrangeLight.copy(alpha = 0.6f))) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("🔒 " + w.featureName(feature), fontWeight = FontWeight.SemiBold, color = BrandColors.Ink)
+            Text(w.lockedFeature(feature) + " · " + w.upgradeToUse, style = MaterialTheme.typography.bodySmall, color = BrandColors.Ink)
+        }
+    }
+}
+
+// =====================================================================
+// 套餐：订阅页（老板）
+// =====================================================================
+
+@Composable
+fun UsageRow(label: String, used: Int, limit: Int) {
+    val ratio = if (limit <= 0) 1f else (used.toFloat() / limit).coerceIn(0f, 1f)
+    val color = when {
+        used >= limit -> MaterialTheme.colorScheme.error
+        ratio >= 0.8f -> BrandColors.Warning
+        else -> MaterialTheme.colorScheme.primary
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row { Text(label, modifier = Modifier.weight(1f)); Text("$used / $limit", color = color, fontWeight = FontWeight.SemiBold) }
+        LinearProgressIndicator(progress = { ratio }, color = color, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+fun rm(amount: Double): String {
+    val whole = amount.toLong()
+    val cents = kotlin.math.round((amount - whole) * 100).toInt()
+    val grouped = whole.toString().reversed().chunked(3).joinToString(",").reversed()
+    return "RM$grouped" + if (cents != 0) "." + cents.toString().padStart(2, '0') else ""
+}
+
+@Composable
+fun SubscriptionScreen(isOwner: Boolean, onBack: (() -> Unit)? = null) {
+    val repo: SubscriptionRepository = koinInject()
+    val scope = rememberCoroutineScope()
+    val t = strings
+    val w = t.workspace
+    var ent by remember { mutableStateOf<Entitlements?>(null) }
+    var requests by remember { mutableStateOf<List<SubscriptionRequest>>(emptyList()) }
+    var picking by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
+    LaunchedEffect(reload) {
+        runCatching { ent = repo.entitlements(); if (isOwner) requests = repo.requests() }.onFailure { error = it.toUserMessage(t) }
+    }
+    val e = ent
+    if (picking && e != null) {
+        PlanPickerDialog(e.selection(), onDismiss = { picking = false }) { selection, note ->
+            scope.launch {
+                error = null
+                runCatching { repo.requestChange(selection, note) }
+                    .onSuccess { notice = w.requestSubmitted; picking = false; reload++ }
+                    .onFailure { error = it.toUserMessage(t) }
+            }
+        }
+        return
+    }
+    Column(Modifier.fillMaxSize()) {
+        PageHeader(w.subscription, onBack)
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp).widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!isOwner) { item { Text(w.ownerOnlySubscription) }; return@LazyColumn }
+            item { ErrorText(error) }
+            notice?.let { item { Text(it, color = BrandColors.Success) } }
+            if (e != null) {
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(w.currentPlan, style = MaterialTheme.typography.labelMedium)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(w.tierName(e.tier), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                StatusChip(when (e.plan) { SubscriptionPlan.TRIAL -> w.trial; SubscriptionPlan.YEARLY -> w.yearly; else -> w.monthly },
+                                    if (e.plan == SubscriptionPlan.TRIAL) BrandColors.Sky else BrandColors.Success)
+                            }
+                            e.subscriptionEndsAt?.let { Text("${w.validUntil} ${it.toString().take(10)}", style = MaterialTheme.typography.bodySmall) }
+                            Text("${w.monthlyTotal}：${rm(e.monthlyFee)}" + if (e.plan == SubscriptionPlan.YEARLY) "　${w.yearly} ${rm(e.yearlyFee)}" else "",
+                                fontWeight = FontWeight.SemiBold)
+                            HorizontalDivider()
+                            Text(w.usage, style = MaterialTheme.typography.titleSmall)
+                            UsageRow(w.vehicles, e.vehiclesUsed, e.vehicleLimit)
+                            UsageRow(w.managers, e.managersUsed, e.managerLimit)
+                            UsageRow(w.drivers, e.driversUsed, e.driverLimit)
+                            PrimaryButton(w.changePlan, onClick = { picking = true })
+                        }
+                    }
+                }
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(w.featuresTitle, style = MaterialTheme.typography.titleSmall)
+                            Feature.entries.forEach { f ->
+                                val on = e.has(f)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(if (on) "✓" else "—", color = if (on) BrandColors.Success else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.width(24.dp))
+                                    Text(w.featureName(f), modifier = Modifier.weight(1f),
+                                        color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (!on) Text(w.lockedFeature(f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            requests.firstOrNull { it.status == RequestStatus.PENDING }?.let { r ->
+                item {
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = BrandColors.SkyLight)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(w.pendingRequest, fontWeight = FontWeight.SemiBold, color = BrandColors.Ink)
+                            SelectionSummary(r.selection(), color = BrandColors.Ink)
+                            r.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = BrandColors.Ink) }
+                            TextButton(onClick = { scope.launch { runCatching { repo.cancelRequest(r.id) }; reload++ } }) { Text(w.cancelRequest) }
+                        }
+                    }
+                }
+            }
+            val history = requests.filter { it.status != RequestStatus.PENDING }.take(5)
+            if (history.isNotEmpty()) item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    history.forEach { r ->
+                        Text("${r.createdAt?.toString()?.take(10).orEmpty()}  ${w.tierName(r.tier)}  ${rm(r.monthlyFee)}${w.perMonth}  · ${w.requestStatus(r.status)}" +
+                            (r.platformNote?.let { "（$it）" } ?: ""), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            item { Spacer(Modifier.size(24.dp)) }
+        }
+    }
+}
+
+/** 套餐、周期、增购、加购模块与费用摘要。 */
+@Composable
+fun SelectionSummary(s: SubscriptionSelection, color: Color = MaterialTheme.colorScheme.onSurface) {
+    val w = strings.workspace
+    Text(w.tierName(s.tier) + " · " + (if (s.yearly) w.yearly else w.monthly), color = color)
+    val extras = listOfNotNull(
+        s.extraVehicles.takeIf { it > 0 }?.let { "+$it ${w.vehicles}" },
+        s.extraManagers.takeIf { it > 0 }?.let { "+$it ${w.managers}" },
+        s.extraDrivers.takeIf { it > 0 }?.let { "+$it ${w.drivers}" },
+    )
+    if (extras.isNotEmpty()) Text(extras.joinToString("　"), style = MaterialTheme.typography.bodySmall, color = color)
+    if (s.chargedAddons.isNotEmpty()) Text(s.chargedAddons.joinToString("、") { w.featureName(it) }, style = MaterialTheme.typography.bodySmall, color = color)
+    Text("${w.monthlyTotal} ${rm(s.monthlyFee)}" + if (s.yearly) "　${w.periodTotal} ${rm(s.periodFee)}" else "",
+        fontWeight = FontWeight.SemiBold, color = color)
+}
+
+@Composable
+fun TierCard(tier: Tier, yearly: Boolean, selected: Boolean, onClick: () -> Unit) {
+    val w = strings.workspace
+    Card(
+        Modifier.fillMaxWidth().clickable(onClick = onClick),
+        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(w.tierName(tier), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                StatusChip(w.tierAudience(tier), if (tier == Tier.BUSINESS) BrandColors.Success else BrandColors.Sky)
+            }
+            if (tier == Tier.ENTERPRISE) {
+                Text(rm(tier.monthlyFee.toDouble()) + " " + w.enterpriseFrom, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(w.enterpriseQuote, style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text(rm(tier.monthlyFee.toDouble()) + " " + w.perMonth, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("${w.yearly} ${rm(tier.monthlyFee * 10.0)} · ${w.yearlyHint}", color = BrandColors.Success,
+                    style = MaterialTheme.typography.bodySmall, fontWeight = if (yearly) FontWeight.SemiBold else FontWeight.Normal)
+            }
+            val q = if (tier == Tier.ENTERPRISE) w.custom else null
+            Text("${w.vehicles} ${if (tier == Tier.ENTERPRISE) "30+" else tier.vehicles}　${w.managers} ${q ?: tier.managers}　${w.drivers} ${q ?: tier.drivers}",
+                style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+            w.tierHighlights(tier).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+            Text(w.tierDescription(tier), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+fun Stepper(label: String, value: Int, unitPrice: Int, onChange: (Int) -> Unit) {
+    val w = strings.workspace
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label)
+            Text("RM$unitPrice ${w.perMonth}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        OutlinedButton(onClick = { onChange((value - 1).coerceAtLeast(0)) }, shape = CircleShape) { Text("−") }
+        Text(value.toString(), modifier = Modifier.padding(horizontal = 12.dp), fontWeight = FontWeight.SemiBold)
+        OutlinedButton(onClick = { onChange((value + 1).coerceAtMost(999)) }, shape = CircleShape) { Text("+") }
+    }
+}
+
+/** 选择套餐、周期、增购与加购模块，并显示费用。 */
+@Composable
+fun PlanPickerDialog(
+    initial: SubscriptionSelection,
+    title: String = strings.workspace.changePlan,
+    confirmLabel: String = strings.workspace.submitRequest,
+    showNote: Boolean = true,
+    extraContent: @Composable () -> Unit = {},
+    onDismiss: () -> Unit,
+    onConfirm: (SubscriptionSelection, String) -> Unit,
+) {
+    val w = strings.workspace
+    var s by remember { mutableStateOf(initial) }
+    var note by remember { mutableStateOf("") }
+    FullScreenDialog(title, onDismiss) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = !s.yearly, onClick = { s = s.copy(yearly = false) }, label = { Text(w.monthly) })
+            FilterChip(selected = s.yearly, onClick = { s = s.copy(yearly = true) }, label = { Text("${w.yearly} · ${w.yearlyHint}") })
+        }
+        Tier.entries.forEach { tier -> TierCard(tier, s.yearly, s.tier == tier) { s = s.copy(tier = tier) } }
+        SectionTitle(w.extras)
+        Stepper(w.vehicles, s.extraVehicles, ExtraPrice.VEHICLE) { s = s.copy(extraVehicles = it) }
+        Stepper(w.managers, s.extraManagers, ExtraPrice.MANAGER) { s = s.copy(extraManagers = it) }
+        Stepper(w.drivers, s.extraDrivers, ExtraPrice.DRIVER) { s = s.copy(extraDrivers = it) }
+        SectionTitle(w.addonsTitle)
+        Feature.addons.forEach { f ->
+            val included = f in s.tier.features
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(w.featureName(f))
+                    Text(if (included) w.includedInPlan else "RM${f.addonPrice} ${w.perMonth}", style = MaterialTheme.typography.labelSmall,
+                        color = if (included) BrandColors.Success else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                FilterChip(
+                    selected = included || f in s.addons, enabled = !included,
+                    onClick = { s = s.copy(addons = if (f in s.addons) s.addons - f else s.addons + f) },
+                    label = { Text(if (included || f in s.addons) "✓" else "+") },
+                )
+            }
+        }
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { SelectionSummary(s) }
+        }
+        extraContent()
+        if (showNote) {
+            Text(w.requestHint, style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(note, { note = it.take(500) }, label = { Text(w.requestNote) }, modifier = Modifier.fillMaxWidth())
+        }
+        PrimaryButton(confirmLabel, onClick = { onConfirm(s, note) })
+    }
+}
+
+/** 菜单行（“我”页）。 */
+@Composable
+fun MenuRow(label: String, value: String? = null, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.weight(1f))
+        value?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Text("  ›", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+fun MenuGroup(title: String? = null, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        title?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp)) }
+        Card(Modifier.fillMaxWidth()) { Column { content() } }
+    }
+}
+
+/** 数字卡片（首页概览）。 */
+@Composable
+fun StatTile(label: String, value: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    Card(modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** 横向滚动的快捷入口。 */
+@Composable
+fun ShortcutRow(items: List<Pair<String, () -> Unit>>) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.forEach { (label, action) -> OutlinedButton(onClick = action, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) { Text(label) } }
+    }
+}

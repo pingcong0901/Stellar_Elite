@@ -3,6 +3,7 @@ package com.transitpulse.core.presentation
 import com.transitpulse.core.data.AuthRepository
 import com.transitpulse.core.i18n.Strings
 import com.transitpulse.core.i18n.compliance
+import com.transitpulse.core.i18n.workspace
 import com.transitpulse.core.i18n.ZhStrings
 import com.transitpulse.core.i18n.stringsFor
 import com.transitpulse.core.model.AppLanguage
@@ -117,6 +118,9 @@ class SessionController(
 }
 
 /** 把底层异常转成可展示给用户的提示。数据库函数里 raise 的中文信息在英文界面下会被翻译。 */
+/** 配额错误里的上限数字（“…上限（10）…”）。 */
+private fun quotaNumber(msg: String) = Regex("[（(](\\d+)[）)]").find(msg)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+
 fun Throwable.toUserMessage(strings: Strings = ZhStrings): String {
     val msg = message.orEmpty()
     return when {
@@ -125,6 +129,10 @@ fun Throwable.toUserMessage(strings: Strings = ZhStrings): String {
         "Email not confirmed" in msg -> strings.emailNotConfirmed
         // 注册触发器拒绝（邀请码无效 / 过期、公司资料不完整）时 Supabase Auth 只返回这句
         "Database error saving new user" in msg -> strings.compliance.signUpRejected
+        "quota_vehicles" in msg -> strings.workspace.quotaFull(strings.workspace.vehicles, quotaNumber(msg))
+        "quota_drivers" in msg -> strings.workspace.quotaFull(strings.workspace.drivers, quotaNumber(msg))
+        "quota_managers" in msg -> strings.workspace.quotaFull(strings.workspace.managers, quotaNumber(msg))
+        "feature_maintenance" in msg -> strings.workspace.lockedFeature(com.transitpulse.core.model.Feature.MAINTENANCE)
         msg.isBlank() -> strings.genericError
         else -> strings.serverMessage(msg.lineSequence().first().take(120))
     }

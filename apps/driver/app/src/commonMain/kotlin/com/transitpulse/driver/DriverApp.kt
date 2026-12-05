@@ -1,6 +1,40 @@
 package com.transitpulse.driver
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.mutableIntStateOf
+import com.transitpulse.core.data.LocationRepository
+import com.transitpulse.core.i18n.workspace
+import com.transitpulse.core.i18n.verification
+import com.transitpulse.core.model.formatMoney
+import com.transitpulse.designsystem.BottomTabScaffold
+import com.transitpulse.designsystem.LegalCenterDialog
+import com.transitpulse.designsystem.LocationUpdates
+import com.transitpulse.designsystem.MenuGroup
+import com.transitpulse.designsystem.MenuRow
+import com.transitpulse.designsystem.MessagesScreen
+import com.transitpulse.designsystem.PageHeader
+import com.transitpulse.designsystem.SettingsDialog
+import com.transitpulse.designsystem.StatTile
+import com.transitpulse.designsystem.TabIcons
+import com.transitpulse.designsystem.TabItem
+import com.transitpulse.designsystem.VerificationEntry
+import com.transitpulse.designsystem.VerificationEntryDialog
+import com.transitpulse.designsystem.rememberUnreadCount
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
+import kotlin.time.Instant
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -74,6 +108,8 @@ fun DriverApp(buildInfo: AppBuildInfo? = null) {
     }
 }
 
+private enum class DriverTab { HOME, MESSAGES, ORDERS, FINANCE, ME }
+
 @Composable
 private fun DriverHome(profile: Profile, session: SessionController) {
     val driversRepo: DriverRepository = koinInject()
@@ -81,34 +117,71 @@ private fun DriverHome(profile: Profile, session: SessionController) {
     val fleetRepo: FleetRepository = koinInject()
     val authRepo: AuthRepository = koinInject()
     val companyRepo: CompanyRepository = koinInject()
+    val locationRepo: LocationRepository = koinInject()
     val scope = rememberCoroutineScope()
     val t = strings
-    val f = t.fleet
+    val w = t.workspace
     val currentStrings by rememberUpdatedState(t)
-    val model = remember { DriverHomeModel(driversRepo, ordersRepo, fleetRepo, authRepo, companyRepo, scope) { currentStrings } }
+    val model = remember { DriverHomeModel(driversRepo, ordersRepo, fleetRepo, authRepo, companyRepo, locationRepo, scope) { currentStrings } }
     val state by model.state.collectAsState()
     LaunchedEffect(Unit) { model.refresh() }
 
+    // 上班期间持续上报位置（只在前台）；下班即停止
+    var locationDenied by remember { mutableStateOf(false) }
+    LocationUpdates(
+        active = state.onDuty,
+        onFix = { locationDenied = false; model.reportLocation(it.lat, it.lng, it.accuracy, it.speed, it.heading) },
+        onDenied = { locationDenied = true },
+    )
+
+    var tab by remember { mutableStateOf(DriverTab.HOME) }
+    var messagesKey by remember { mutableIntStateOf(0) }
+    val unread = rememberUnreadCount(messagesKey)
+    val tabs = listOf(
+        TabItem(DriverTab.HOME.name, w.tabHome, TabIcons.Home),
+        TabItem(DriverTab.MESSAGES.name, w.tabMessages, TabIcons.Messages, unread),
+        TabItem(DriverTab.ORDERS.name, w.tabOrders, TabIcons.Orders, state.jobs.size),
+        TabItem(DriverTab.FINANCE.name, w.tabFinance, TabIcons.Finance),
+        TabItem(DriverTab.ME.name, w.tabMe, TabIcons.Me),
+    )
+    BottomTabScaffold(tabs, tab.name, { tab = DriverTab.valueOf(it); if (it == DriverTab.MESSAGES.name) messagesKey++ }) {
+        when (tab) {
+            DriverTab.HOME -> DriverHomeTab(profile, state, model, locationDenied) { tab = DriverTab.ORDERS }
+            DriverTab.MESSAGES -> MessagesScreen(onChanged = { messagesKey++ })
+            DriverTab.ORDERS -> DriverOrdersTab(state, model)
+            DriverTab.FINANCE -> DriverFinanceTab(state)
+            DriverTab.ME -> DriverMeTab(profile, session, state, model)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 首页：上下班、认证提醒、SOS、今天的任务
+// ---------------------------------------------------------------------
+
+@Composable
+private fun DriverHomeTab(profile: Profile, state: DriverHomeState, model: DriverHomeModel, locationDenied: Boolean, openOrders: () -> Unit) {
+    val t = strings
+    val f = t.fleet
+    val w = t.workspace
     val driver = state.driver
     val company = state.company
     val approved = company != null && driver?.verificationStatus == DriverVerificationStatus.APPROVED
-
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(profile.fullName ?: t.driverDefaultName, style = MaterialTheme.typography.titleLarge)
+                    Text(profile.fullName ?: t.driverDefaultName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     company?.let { Text(t.myCompany(it.name(t.language)), style = MaterialTheme.typography.bodySmall) }
                     if (company != null) driver?.let { VerificationChip(it.verificationStatus) }
                 }
                 TextButton(onClick = model::refresh, enabled = !state.loading) { Text(t.refresh) }
-                SettingsButton(session, showCurrency = false)
-                TextButton(onClick = session::signOut) { Text(t.signOut) }
             }
         }
         item { VerificationNotice(profile, company) }
-        if (company != null) item { EmergencyButton() }
         item { ErrorText(state.error) }
+        if (approved) item { DutyCard(state, locationDenied, model) }
+        if (company != null) item { EmergencyButton() }
         driver?.let { d -> item { ExpiryChips(d.documents().map { (doc, date) -> f.driverDoc(doc) to date }, onlyWarnings = true) } }
 
         if (state.loaded && company == null) {
@@ -117,23 +190,178 @@ private fun DriverHome(profile: Profile, session: SessionController) {
             if (!company.serviceActive) item { Text(t.companyPaused, color = MaterialTheme.colorScheme.error) }
             if (driver != null && !approved) item { Text(t.awaitingVerification, color = MaterialTheme.colorScheme.secondary) }
         }
-
         if (approved) {
-            item { Text(f.myJobs, style = MaterialTheme.typography.titleMedium) }
-            if (state.jobs.isEmpty()) item { Text(if (state.loading) t.loading else "${f.noJobs}\n${f.driverWaitHint}", style = MaterialTheme.typography.bodySmall) }
-            items(state.jobs, key = { it.id }) { job ->
-                JobCard(job, state.plate(job.vehicleId), state.loading, model)
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(f.myJobs, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    if (state.jobs.size > 3) TextButton(onClick = openOrders) { Text(w.viewAll) }
+                }
             }
-            if (state.recent.isNotEmpty()) {
-                item { Text(f.recentDone, style = MaterialTheme.typography.titleMedium) }
-                items(state.recent, key = { "done-" + it.id }) { job ->
-                    JobCard(job, state.plate(job.vehicleId), state.loading, model)
+            if (state.jobs.isEmpty()) item { Text(if (state.loading) t.loading else "${f.noJobs}\n${f.driverWaitHint}", style = MaterialTheme.typography.bodySmall) }
+            items(state.jobs.take(3), key = { it.id }) { job -> JobCard(job, state.plate(job.vehicleId), state.loading, model) }
+        }
+        item { Spacer(Modifier.size(16.dp)) }
+    }
+}
+
+@Composable
+private fun DutyCard(state: DriverHomeState, locationDenied: Boolean, model: DriverHomeModel) {
+    val w = strings.workspace
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = if (state.onDuty) BrandColors.Success.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (state.onDuty) w.onDuty else w.offDuty, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (state.onDuty && state.sharingLocation) Text("● " + w.locationSharing, color = BrandColors.Success, style = MaterialTheme.typography.labelMedium)
+                }
+                Switch(checked = state.onDuty, enabled = !state.loading, onCheckedChange = { model.setDuty(it) })
+            }
+            Text(w.dutyHint, style = MaterialTheme.typography.bodySmall)
+            if (state.onDuty && locationDenied) Text(w.locationDenied, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 订单：进行中的任务 + 历史
+// ---------------------------------------------------------------------
+
+@Composable
+private fun DriverOrdersTab(state: DriverHomeState, model: DriverHomeModel) {
+    val t = strings
+    val f = t.fleet
+    val w = t.workspace
+    var showHistory by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        PageHeader(w.tabOrders) { TextButton(onClick = model::refresh, enabled = !state.loading) { Text(t.refresh) } }
+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = !showHistory, onClick = { showHistory = false }, label = { Text("${f.myJobs} ${state.jobs.size}") })
+            FilterChip(selected = showHistory, onClick = { showHistory = true }, label = { Text(w.historyOrders) })
+        }
+        val list = if (showHistory) state.history else state.jobs
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { ErrorText(state.error) }
+            if (list.isEmpty()) item { Text(if (state.loading) t.loading else if (showHistory) w.noTrips else f.noJobs, style = MaterialTheme.typography.bodySmall) }
+            items(list, key = { it.id }) { job -> JobCard(job, state.plate(job.vehicleId), state.loading, model) }
+            item { Spacer(Modifier.size(16.dp)) }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 财务：完成行程的金额与费用（仅供对账参考）
+// ---------------------------------------------------------------------
+
+private enum class FinancePeriod { TODAY, WEEK, MONTH }
+
+private fun FinancePeriod.start(): Instant {
+    val tz = TimeZone.currentSystemDefault()
+    val today = Clock.System.now().toLocalDateTime(tz).date
+    val from = when (this) {
+        FinancePeriod.TODAY -> today
+        FinancePeriod.WEEK -> today.minus(DatePeriod(days = today.dayOfWeek.isoDayNumber - 1))
+        FinancePeriod.MONTH -> LocalDate(today.year, today.month, 1)
+    }
+    return from.atStartOfDayIn(tz)
+}
+
+@Composable
+private fun DriverFinanceTab(state: DriverHomeState) {
+    val t = strings
+    val w = t.workspace
+    var period by remember { mutableStateOf(FinancePeriod.MONTH) }
+    val from = period.start()
+    val trips = state.history.filter { it.status == OrderStatus.COMPLETED && (it.actualEndAt ?: it.updatedAt ?: it.scheduledAt)?.let { d -> d >= from } == true }
+    val byCurrency = trips.groupBy { it.currency }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { PageHeader(w.financeTitle) }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FinancePeriod.entries.forEach { p ->
+                    FilterChip(selected = period == p, onClick = { period = p }, label = {
+                        Text(when (p) { FinancePeriod.TODAY -> w.periodToday; FinancePeriod.WEEK -> w.periodWeek; FinancePeriod.MONTH -> w.periodMonth })
+                    })
                 }
             }
         }
-        if (company != null && state.jobs.isEmpty()) {
-            item { ChangeCompany(state.loading, model::joinCompany) }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatTile(w.tripsDone, trips.size.toString(), Modifier.weight(1f))
+                StatTile(w.tripAmount, byCurrency.entries.joinToString("\n") { (c, l) -> formatMoney(l.sumOf { it.amount ?: 0.0 }, c) }.ifBlank { "—" }, Modifier.weight(2f))
+            }
         }
+        item {
+            StatTile(w.tripExpenses, byCurrency.entries.joinToString("　") { (c, l) -> formatMoney(l.sumOf { it.expenses }, c) }.ifBlank { "—" }, Modifier.fillMaxWidth())
+        }
+        item { Text(w.financeHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { Text(w.tripDetails, style = MaterialTheme.typography.titleMedium) }
+        if (trips.isEmpty()) item { Text(w.noTrips, style = MaterialTheme.typography.bodySmall) }
+        items(trips, key = { "f-" + it.id }) { o ->
+            Card(Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(o.orderNo, fontWeight = FontWeight.SemiBold)
+                        Text((o.actualEndAt ?: o.scheduledAt)?.toLocalDateTime(TimeZone.currentSystemDefault())?.toString()?.replace('T', ' ')?.take(16).orEmpty(),
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(listOf(o.pickupAddress, o.dropoffAddress).filter { it.isNotBlank() }.joinToString(" → "), style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(o.amount?.let { formatMoney(it, o.currency) } ?: "—", fontWeight = FontWeight.SemiBold)
+                        if (o.expenses > 0) Text("− " + formatMoney(o.expenses, o.currency), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+        item { Spacer(Modifier.size(16.dp)) }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 我
+// ---------------------------------------------------------------------
+
+@Composable
+private fun DriverMeTab(profile: Profile, session: SessionController, state: DriverHomeState, model: DriverHomeModel) {
+    val t = strings
+    val w = t.workspace
+    var settings by remember { mutableStateOf(false) }
+    var legal by remember { mutableStateOf(false) }
+    var verify by remember { mutableStateOf<VerificationEntry?>(null) }
+    if (legal) { LegalCenterDialog(profile) { legal = false }; return }
+    verify?.let { VerificationEntryDialog(it, profile) { verify = null }; return }
+    if (settings) SettingsDialog(session, showCurrency = false) { settings = false }
+    val company = state.company
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(profile.fullName ?: t.driverDefaultName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                company?.let { Text(t.myCompany(it.name(t.language)), style = MaterialTheme.typography.bodySmall) }
+                profile.phone?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                if (company != null) state.driver?.let { VerificationChip(it.verificationStatus) }
+            }
+        }
+        MenuGroup(t.verification.sectionTitle) {
+            VerificationEntry.forProfile(profile).forEachIndexed { i, e -> if (i > 0) HorizontalDivider(); MenuRow(e.label(t.verification)) { verify = e } }
+        }
+        MenuGroup(w.company) {
+            Column(Modifier.padding(12.dp)) {
+                if (company == null) JoinCompanyCard(state.loading, changing = false, onJoin = model::joinCompany)
+                else if (state.jobs.isEmpty()) ChangeCompany(state.loading, model::joinCompany)
+                else Text(t.myCompany(company.name(t.language)), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        MenuGroup(w.settingsAndHelp) {
+            MenuRow(t.settings) { settings = true }
+            HorizontalDivider(); MenuRow(t.compliance.legalCenter) { legal = true }
+        }
+        OutlinedButton(onClick = {
+            if (state.onDuty) model.setDuty(false)
+            session.signOut()
+        }, modifier = Modifier.fillMaxWidth()) { Text(t.signOut) }
+        Spacer(Modifier.size(16.dp))
     }
 }
 

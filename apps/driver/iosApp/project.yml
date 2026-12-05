@@ -30,6 +30,7 @@ targets:
         # KYC / 车辆认证：拍摄或选择证件照片
         NSCameraUsageDescription: 用于拍摄身份证、护照及车辆证件，完成 KYC 与车辆认证。
         NSPhotoLibraryUsageDescription: 用于从相册选择身份证、护照及车辆证件照片，完成认证。
+        NSLocationWhenInUseUsageDescription: 上班期间把你的位置共享给所属运输公司，便于调度；下班后立即停止并清除。
         UILaunchScreen: {}
         # Compose Multiplatform 要求：允许 120Hz 刷新，缺少时运行即报错
         CADisableMinimumFrameDurationOnPhone: true
