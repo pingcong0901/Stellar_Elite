@@ -329,10 +329,10 @@ class WorkspaceStrings private constructor(val language: AppLanguage) {
         m < 60 -> tr("$m 分钟前", "$m min ago")
         else -> tr("${m / 60} 小时前", "${m / 60} h ago")
     }
-    val mapPending = tr(
-        "内嵌地图需在 Google Cloud 创建 Android / iOS 地图 Key 后启用；现在可点“在地图中查看”。",
-        "The embedded map will be enabled once Android / iOS Maps keys are created in Google Cloud; use \"Open in Maps\" for now.",
-    )
+    val mapPending = tr("本设备暂时无法显示地图，可点“在地图中查看”。", "The map isn't available on this device; use \"Open in Maps\".")
+    val mapUnavailable = tr("地图暂时无法加载", "Map unavailable right now")
+    val showMap = tr("显示地图", "Show map")
+    val hideMap = tr("收起地图", "Hide map")
 
     // ---------- 司机：上下班与位置 ----------
     val goOnDuty = tr("上班", "Go on duty")

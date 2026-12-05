@@ -35,6 +35,11 @@ kotlin {
         commonMain.dependencies {
             api(project(":shared:designsystem"))
         }
+        androidMain.dependencies {
+            // 定位页内嵌 Google 地图（Key 由 androidApp 的 manifest 提供）
+            implementation(libs.google.maps.compose)
+            implementation(libs.google.play.services.maps)
+        }
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutines.swing)

@@ -17,6 +17,11 @@ android {
         versionCode = stellarBuild
         versionName = "0.1.$stellarBuild"
         manifestPlaceholders["appLabel"] = "途脉后台"
+        // Google 地图 Key（只限本 App 包名 + 签名指纹使用）：CI 从 GitHub Secret MAPS_API_KEY_ANDROID 读取，
+        // 本机调试可写在 local.properties 的 maps.androidKey；为空时定位页只显示列表
+        manifestPlaceholders["mapsApiKey"] = System.getenv("MAPS_API_KEY_ANDROID")?.takeIf { it.isNotBlank() }
+            ?: rootProject.file("local.properties").takeIf { it.exists() }?.readLines()
+                ?.firstOrNull { it.startsWith("maps.androidKey=") }?.substringAfter('=')?.trim().orEmpty()
         // App 内更新检查用：在下载站 version.json 中对应的键
         buildConfigField("String", "UPDATE_KEY", "\"admin\"")
     }

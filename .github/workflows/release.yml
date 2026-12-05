@@ -62,6 +62,9 @@ jobs:
           "$SDKM" "platforms;android-37.2"
       - uses: gradle/actions/setup-gradle@v4
       - name: Build APKs
+        env:
+          # 后台端定位页的 Google 地图 Key（限定包名 + 签名指纹）
+          MAPS_API_KEY_ANDROID: ${{ secrets.MAPS_API_KEY_ANDROID }}
         run: |
           BUILD=$(git rev-list --count HEAD)
           # 第一阶段只发布司机端与后台端；客户端（乘客）暂不发布

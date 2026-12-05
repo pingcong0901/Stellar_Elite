@@ -1,5 +1,9 @@
 package com.transitpulse.admin
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -366,26 +370,43 @@ private fun LocationTab(active: Boolean) {
         }
     }
     val sorted = rows.sortedWith(compareBy<DriverLocation> { it.onlineStatus == DriverOnlineStatus.OFFLINE }.thenBy { it.fullName.orEmpty() })
+    val pins = sorted.filter { it.hasLocation && it.onlineStatus != DriverOnlineStatus.OFFLINE }.map { d ->
+        MapPin(d.driverId, d.lat!!, d.lng!!, d.fullName ?: t.unnamed,
+            listOfNotNull(d.plateNumber, d.orderNo, d.orderStatus?.let { t.status(it) }).joinToString(" · "),
+            busy = d.onlineStatus == DriverOnlineStatus.BUSY)
+    }
+    var showMap by remember { mutableStateOf(true) }
+    var labels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Column(Modifier.fillMaxSize()) {
-        PageHeader(w.locationTitle) { TextButton(onClick = { tick++ }) { Text(t.refresh) } }
+        PageHeader(w.locationTitle) {
+            TextButton(onClick = { showMap = !showMap }) { Text(if (showMap) w.hideMap else w.showMap) }
+            TextButton(onClick = { tick++ }) { Text(t.refresh) }
+        }
+        var mapAvailable by remember { mutableStateOf(true) }
+        if (showMap && active) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(320.dp).clip(RoundedCornerShape(16.dp))) {
+                mapAvailable = DriverMap(pins, tick, dark, Modifier.fillMaxSize()) { labels = it }
+            }
+        }
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp).widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!active) item { RestrictedNotice() }
-            item { Text(w.locationHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            item {
+            item { Text(w.locationHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp)) }
+            if (!mapAvailable) item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Text(w.mapPending, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
                 }
             }
             item { ErrorText(error) }
             if (loaded && rows.isEmpty()) item { Text(w.noDrivers, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(sorted, key = { it.driverId }) { d -> DriverLocationCard(d) { url -> uri.openUri(url) } }
+            items(sorted, key = { it.driverId }) { d -> DriverLocationCard(d, labels[d.driverId]) { url -> uri.openUri(url) } }
             item { BottomBarSpacer() }
         }
     }
 }
 
 @Composable
-private fun DriverLocationCard(d: DriverLocation, openUrl: (String) -> Unit) {
+private fun DriverLocationCard(d: DriverLocation, mapLabel: String?, openUrl: (String) -> Unit) {
     val t = strings
     val w = t.workspace
     val (label, color) = when (d.onlineStatus) {
@@ -396,7 +417,7 @@ private fun DriverLocationCard(d: DriverLocation, openUrl: (String) -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(d.fullName ?: t.unnamed, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text((mapLabel?.let { "[$it] " } ?: "") + (d.fullName ?: t.unnamed), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 d.plateNumber?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
                 StatusChip(label, color)
             }

@@ -1,5 +1,7 @@
 package com.transitpulse.core.data
 
+import io.ktor.client.statement.bodyAsText
+import io.github.jan.supabase.functions.functions
 import com.transitpulse.core.model.AppNotification
 import com.transitpulse.core.model.DriverLocation
 import com.transitpulse.core.model.Entitlements
@@ -97,4 +99,24 @@ class LocationRepository(private val supabase: SupabaseClient) {
         }).decodeAs()
 
     suspend fun companyDrivers(): List<DriverLocation> = supabase.postgrest.rpc(Db.RPC_DRIVER_LOCATIONS).decodeList()
+
+    /** 桌面版：服务器生成的司机位置静态地图（PNG）与每位司机的图上字母。 */
+    suspend fun staticMap(width: Int, height: Int, dark: Boolean, language: String): StaticMap {
+        val text = supabase.functions.invoke("static-map", buildJsonObject {
+            put("width", width); put("height", height); put("dark", dark); put("language", language)
+        }).bodyAsText()
+        val r = staticMapJson.decodeFromString<StaticMapResponse>(text)
+        @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+        return StaticMap(kotlin.io.encoding.Base64.decode(r.image), r.labels.associate { it.driverId to it.label })
+    }
 }
+
+class StaticMap(val png: ByteArray, val labels: Map<String, String>)
+
+private val staticMapJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+@kotlinx.serialization.Serializable
+private data class StaticMapResponse(val image: String, val labels: List<StaticMapLabel> = emptyList())
+
+@kotlinx.serialization.Serializable
+private data class StaticMapLabel(@kotlinx.serialization.SerialName("driver_id") val driverId: String, val label: String)

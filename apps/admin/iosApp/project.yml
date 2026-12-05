@@ -7,6 +7,11 @@ name: iosApp
 options:
   deploymentTarget:
     iOS: "15.0"
+packages:
+  # 定位页内嵌地图。9.x 是最后支持 iOS 15 的版本（10.x 起要求 iOS 16）
+  GoogleMaps:
+    url: https://github.com/googlemaps/ios-maps-sdk
+    exactVersion: 9.4.0
 settings:
   base:
     MARKETING_VERSION: "1.0.0"      # CI 打包时覆盖为 1.0.<构建号>
@@ -16,6 +21,9 @@ targets:
     type: application
     platform: iOS
     sources: [iosApp]
+    dependencies:
+      - package: GoogleMaps
+        product: GoogleMaps
     scheme: {}
     info:
       path: iosApp/Info.plist
@@ -27,6 +35,8 @@ targets:
         CFBundleDevelopmentRegion: zh-Hans
         CFBundleLocalizations: [zh-Hans, en]
         LSRequiresIPhoneOS: true
+        # Google 地图 Key（限定本 Bundle ID）：CI 用 GitHub Secret MAPS_API_KEY_IOS 作为构建设置传入
+        GMSApiKey: $(MAPS_API_KEY_IOS)
         # KYC / 车辆认证：拍摄或选择证件照片
         NSCameraUsageDescription: 用于拍摄身份证、护照及车辆证件，完成 KYC 与车辆认证。
         NSPhotoLibraryUsageDescription: 用于从相册选择身份证、护照及车辆证件照片，完成认证。

@@ -1,10 +1,20 @@
 import SwiftUI
 import UIKit
+import GoogleMaps
 import AdminApp
 
 /// iOS 启动入口：界面全部由 Kotlin（Compose Multiplatform）实现，见 apps/admin/app/src/iosMain。
 @main
 struct TransitPulseApp: App {
+    init() {
+        // Google 地图 Key 由打包时的 MAPS_API_KEY_IOS 写入 Info.plist；没有 Key 时定位页只显示列表
+        if let key = Bundle.main.object(forInfoDictionaryKey: "GMSApiKey") as? String,
+           !key.isEmpty, !key.hasPrefix("$") {
+            GMSServices.provideAPIKey(key)
+            DriverMapBridge.shared.factory = GoogleDriverMap()
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             ComposeView().ignoresSafeArea()

@@ -1,4 +1,6 @@
 [versions]
+maps-compose = "9.0.1"
+play-services-maps = "20.1.0"
 kotlin = "2.4.21"
 compose-multiplatform = "1.13.0"
 agp = "9.5.3"
@@ -16,6 +18,8 @@ koin = "4.2.2"
 filekit = "0.17.1"
 
 [libraries]
+google-maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "maps-compose" }
+google-play-services-maps = { module = "com.google.android.gms:play-services-maps", version.ref = "play-services-maps" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
