@@ -292,10 +292,7 @@
 - 聊天文件上限暂定 50MB（原计划 2GB，需要更高的存储方案）。
 - 离线待发讯息只保存在内存里，App 被关闭后会丢失。
 - 腾讯云人脸核身（KYC 活体）：等腾讯云申请批准后接入。
-- 生产数据库还没执行的迁移（需要用户允许或在 SQL Editor 执行）：
-  - `20261214000000_advanced_modules.sql`
-  - `20261215000000_chat.sql`
-- 生产环境还没部署的 Edge Functions：`company-api`，以及更新后的 `places` / `static-map`。
+- 生产环境已同步到迁移 `20261215000000_chat.sql`，Edge Functions（`ocr-document`、`places`、`static-map`、`company-api`）已部署（2026-12-05）。GitHub 仓库尚未设置 `SUPABASE_ACCESS_TOKEN` Secret，所以推送时的自动部署会跳过。
 - 客户端（乘客端）：已有下单功能，但第一阶段不发布；以后只能做「企业专属入口」。
 - 推送通知（FCM / APNs）未接入：App 不在前台时收不到聊天和来电提醒。
 - 登录只有邮箱 + 密码，没有手机短信验证码。
