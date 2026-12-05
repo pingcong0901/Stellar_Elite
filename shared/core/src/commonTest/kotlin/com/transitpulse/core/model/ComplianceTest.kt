@@ -102,6 +102,11 @@ class ComplianceTest {
         assertTrue(CompanyDocumentKind.DRIVER_AGREEMENT.forDrivers)
         assertFalse(CompanyDocumentKind.PASSENGER_TERMS.forDrivers)
         assertEquals(listOf("end_user_privacy", "eula"), SignupConsent.codesFor(companySignUp = false))
+        assertEquals("终端用户许可协议（EULA）", SignupConsent.fallbackTitle("eula", LegalLanguage.ZH))
+        assertEquals("Perjanjian Pemprosesan Data (DPA)", SignupConsent.fallbackTitle("dpa", LegalLanguage.MS))
+        SignupConsent.codesFor(true).plus(SignupConsent.codesFor(false)).forEach { code ->
+            LegalLanguage.entries.forEach { assertTrue(SignupConsent.fallbackTitle(code, it) != code, "$code 缺少备用标题") }
+        }
         val company = json.decodeFromString<Company>(
             """{"id":"c","code":"STAR","name_zh":"星","name_en":"Star","join_code":"ABC","subscription_ends_at":"2026-12-31T00:00:00Z"}""",
         )

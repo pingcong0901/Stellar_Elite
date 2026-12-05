@@ -137,6 +137,25 @@ object SignupConsent {
     val company = listOf("subscription_agreement", "dpa", "acceptable_use", "admin_privacy", "eula")
     val endUser = listOf("end_user_privacy", "eula")
     fun codesFor(companySignUp: Boolean) = if (companySignUp) company else endUser
+
+    /** 注册页的备用标题（网络未连上、目录还没读到时使用；与数据库中的标题一致）。 */
+    private val fallbackTitles = mapOf(
+        "subscription_agreement" to Triple("途脉企业入驻与软件订阅服务协议", "Transit Enterprise Onboarding and Software Subscription Service Agreement", "Perjanjian Penyertaan Perusahaan dan Perkhidmatan Langganan Perisian Transit"),
+        "dpa" to Triple("数据处理协议（DPA）", "Data Processing Agreement (DPA)", "Perjanjian Pemprosesan Data (DPA)"),
+        "acceptable_use" to Triple("可接受使用政策", "Acceptable Use Policy", "Dasar Penggunaan Yang Boleh Diterima"),
+        "admin_privacy" to Triple("Stellar 服务商隐私政策（企业管理员）", "Stellar Service Provider Privacy Policy (For Enterprise Administrators)", "Dasar Privasi Penyedia Perkhidmatan Stellar (Untuk Pentadbir Perusahaan)"),
+        "eula" to Triple("终端用户许可协议（EULA）", "End User Licence Agreement (EULA)", "Perjanjian Lesen Pengguna Akhir (EULA)"),
+        "end_user_privacy" to Triple("途脉平台终端隐私政策", "Transit Platform End-User Privacy Policy", "Dasar Privasi Pengguna Akhir Platform Transit"),
+    )
+
+    fun fallbackTitle(code: String, language: LegalLanguage): String =
+        fallbackTitles[code]?.let {
+            when (language) {
+                LegalLanguage.ZH -> it.first
+                LegalLanguage.EN -> it.second
+                LegalLanguage.MS -> it.third
+            }
+        } ?: code
 }
 
 /** 企业自有文件的类型（政策第 1 号 2.3 条）。 */
