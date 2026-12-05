@@ -402,8 +402,10 @@ private fun DriverMeTab(profile: Profile, session: SessionController, state: Dri
     val w = t.workspace
     var settings by remember { mutableStateOf(false) }
     var legal by remember { mutableStateOf(false) }
+    var privacy by remember { mutableStateOf(false) }
     var verify by remember { mutableStateOf<VerificationEntry?>(null) }
     if (legal) { LegalCenterDialog(profile) { legal = false }; return }
+    if (privacy) { com.transitpulse.designsystem.PrivacyCenterScreen(profile) { privacy = false }; return }
     verify?.let { VerificationEntryDialog(it, profile) { verify = null }; return }
     if (settings) SettingsDialog(session, showCurrency = false) { settings = false }
     val company = state.company
@@ -432,6 +434,7 @@ private fun DriverMeTab(profile: Profile, session: SessionController, state: Dri
         MenuGroup(w.settingsAndHelp) {
             MenuRow(t.settings) { settings = true }
             HorizontalDivider(); MenuRow(t.compliance.legalCenter) { legal = true }
+            HorizontalDivider(); MenuRow(com.transitpulse.core.i18n.PrivacyStrings.of(t.language).center) { privacy = true }
         }
         var confirmSignOut by remember { mutableStateOf(false) }
         OutlinedButton(onClick = { confirmSignOut = true }, modifier = Modifier.fillMaxWidth()) { Text(t.signOut) }

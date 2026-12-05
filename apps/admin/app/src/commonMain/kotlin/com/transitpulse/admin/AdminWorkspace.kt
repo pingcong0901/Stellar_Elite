@@ -504,8 +504,10 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
     val f = t.fleet
     var settings by remember { mutableStateOf(false) }
     var legal by remember { mutableStateOf(false) }
+    var privacy by remember { mutableStateOf(false) }
     var verify by remember { mutableStateOf<VerificationEntry?>(null) }
     if (legal) { LegalCenterDialog(profile) { legal = false }; return }
+    if (privacy) { com.transitpulse.designsystem.PrivacyCenterScreen(profile) { privacy = false }; return }
     verify?.let { VerificationEntryDialog(it, profile) { verify = null }; return }
     if (settings) SettingsDialog(session, showCurrency = false) { settings = false }
     Column(Modifier.fillMaxSize()) {
@@ -544,6 +546,7 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
         MenuGroup(w.settingsAndHelp) {
             MenuRow(t.settings) { settings = true }
             HorizontalDivider(); MenuRow(t.compliance.legalCenter) { legal = true }
+            HorizontalDivider(); MenuRow(com.transitpulse.core.i18n.PrivacyStrings.of(t.language).center) { privacy = true }
         }
         if (LocalEntitlements.current?.has(Feature.PRIORITY_SUPPORT) == true) {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = BrandColors.Success.copy(alpha = 0.12f))) {

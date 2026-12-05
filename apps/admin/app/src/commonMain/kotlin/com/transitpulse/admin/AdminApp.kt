@@ -85,7 +85,7 @@ fun AdminApp(buildInfo: AppBuildInfo? = null) {
     }
 }
 
-internal enum class AdminTab { BOOKINGS, DRIVERS, VEHICLES, REPORTS, COMPANY, AUDIT, COMPANIES, FARES, SUPPORT }
+internal enum class AdminTab { BOOKINGS, DRIVERS, VEHICLES, REPORTS, COMPANY, AUDIT, COMPANIES, FARES, SUPPORT, PRIVACY }
 
 @Composable
 private fun AdminHome(profile: Profile, session: SessionController) {
@@ -143,7 +143,7 @@ private fun AdminTabs(profile: Profile, state: AdminState, model: AdminModel, is
     val t = strings
     val f = t.fleet
     val tabs = if (state.isPlatform) {
-        listOf(AdminTab.COMPANIES, AdminTab.SUPPORT, AdminTab.BOOKINGS, AdminTab.DRIVERS, AdminTab.FARES)
+        listOf(AdminTab.COMPANIES, AdminTab.SUPPORT, AdminTab.BOOKINGS, AdminTab.DRIVERS, AdminTab.FARES, AdminTab.PRIVACY)
     } else {
         listOf(AdminTab.BOOKINGS, AdminTab.DRIVERS, AdminTab.VEHICLES, AdminTab.REPORTS, AdminTab.FARES, AdminTab.COMPANY, AdminTab.AUDIT)
     }
@@ -155,7 +155,7 @@ private fun AdminTabs(profile: Profile, state: AdminState, model: AdminModel, is
             AdminTab.REPORTS -> model.loadReport()
             AdminTab.COMPANIES -> model.loadCompanies()
             AdminTab.FARES -> model.loadFares()
-            AdminTab.COMPANY, AdminTab.AUDIT, AdminTab.SUPPORT -> {}
+            AdminTab.COMPANY, AdminTab.AUDIT, AdminTab.SUPPORT, AdminTab.PRIVACY -> {}
         }
     }
     state.myCompany?.let { CompanyBanner(it) }
@@ -174,6 +174,7 @@ private fun AdminTabs(profile: Profile, state: AdminState, model: AdminModel, is
                         AdminTab.COMPANY -> t.compliance.tabCompany
                         AdminTab.AUDIT -> t.compliance.tabAudit
                         AdminTab.SUPPORT -> com.transitpulse.core.i18n.ChatStrings.of(t.language).supportInbox
+                        AdminTab.PRIVACY -> com.transitpulse.core.i18n.PrivacyStrings.of(t.language).tab
                     },
                 )
             })
@@ -181,6 +182,10 @@ private fun AdminTabs(profile: Profile, state: AdminState, model: AdminModel, is
     }
     if (tab == AdminTab.SUPPORT) {
         com.transitpulse.designsystem.chat.MessagesScreen(platform = true)
+        return
+    }
+    if (tab == AdminTab.PRIVACY) {
+        com.transitpulse.designsystem.PrivacyAdminScreen()
         return
     }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).widthIn(max = 1100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -194,7 +199,7 @@ private fun AdminTabs(profile: Profile, state: AdminState, model: AdminModel, is
             AdminTab.FARES -> FaresPanel(state, model)
             AdminTab.COMPANY -> state.myCompany?.let { CompanyPanel(it, model, isOwner) }
             AdminTab.AUDIT -> state.myCompany?.let { AuditList(it.id) }
-            AdminTab.SUPPORT -> {}
+            AdminTab.SUPPORT, AdminTab.PRIVACY -> {}
         }
     }
 }

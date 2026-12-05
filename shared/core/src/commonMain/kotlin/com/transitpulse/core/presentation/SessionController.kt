@@ -156,6 +156,9 @@ fun Throwable.toUserMessage(strings: Strings = ZhStrings): String {
         "group_call_unsupported" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).groupCallUnsupported
         "chat_not_allowed" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).chatNotAllowed
         "chat_messages" in msg && "row-level security" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).chatBlocked
+        "privacy_request_open" in msg -> com.transitpulse.core.i18n.PrivacyStrings.of(strings.language).requestOpen
+        "owner_has_active_company" in msg -> com.transitpulse.core.i18n.PrivacyStrings.of(strings.language).ownerActive
+        "privacy_reason_required" in msg -> com.transitpulse.core.i18n.PrivacyStrings.of(strings.language).reasonRequired
         "no_permission" in msg -> com.transitpulse.core.i18n.AdvancedStrings.of(strings.language).noPermission
         "branch_scope" in msg -> com.transitpulse.core.i18n.AdvancedStrings.of(strings.language).branchScopeError
         Regex("feature_([a-z_]+)").find(msg) != null ->

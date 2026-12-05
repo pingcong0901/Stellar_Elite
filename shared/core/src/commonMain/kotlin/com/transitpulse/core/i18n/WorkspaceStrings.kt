@@ -105,6 +105,13 @@ class WorkspaceStrings private constructor(val language: AppLanguage) {
                 else -> tr("报销被驳回", "Claim rejected")
             } to listOfNotNull(money(n), note).joinToString(" · ")
             "chat_report" -> tr("新的聊天举报", "New chat report") to n.param("reason").orEmpty()
+            "privacy_request" -> tr("新的个人资料请求", "New personal data request") to
+                n.param("kind")?.let { PrivacyStrings.of(language).kind(com.transitpulse.core.model.PrivacyRequestKind.fromDb(it)) }.orEmpty()
+            "privacy_request_handled" -> tr("你的个人资料请求已处理", "Your personal data request was handled") to
+                listOfNotNull(
+                    n.param("status")?.let { PrivacyStrings.of(language).status(com.transitpulse.core.model.PrivacyRequestStatus.fromDb(it)) },
+                    note,
+                ).joinToString(" · ")
             else -> n.kind to ""
         }
     }

@@ -18,6 +18,7 @@
 - 认证：老板的企业资料（含 K_BIS_INFO）、所有人的 KYC、车辆认证由数据库函数自动检测（`company_profile_issues` / `kyc_issues` / `vehicle_issues`），证件存私有 bucket `verification`；过期或未通过即冻结（`company_verification_ok`、`actor_frozen()`、`assign_booking` 校验）。证件识别与地图搜索走 Edge Functions（`supabase/functions`，密钥 `GOOGLE_CLOUD_API_KEY` 只放在 Supabase Secrets）。
 - 套餐：`companies.tier`（starter / business / professional / enterprise）+ 增购配额 + 加购模块（`addons`）；配额与模块由数据库强制（`company_limits`、`company_has_feature`、配额触发器），价格、功能表与可加购范围在迁移 `tier_quota` / `tier_features` / `tier_addon_options` 与 `Plans.kt` 两处同步修改；付款线下，平台用 `apply_subscription()` 开通。
 - 站内讯息由触发器写入 `notifications`（客户端只读，讯息页右上角铃铛查看）；聊天面向全平台用户（含将来的客户端）：本公司同事直接列出，其他人只能凭用户号（`profiles.user_code`）或手机号精确查找（`find_chat_user`，每天 30 次，可关闭手机号查找），不得做可浏览的用户 / 企业目录；每位用户置顶“途脉官方客服”会话（`support_chat`，平台管理员回复）；拉黑 `chat_blocks`、举报 `chat_reports`（平台处理）；平台管理员只能看客服会话与举报快照，看不到用户之间的聊天。表：`conversations` / `conversation_members` / `chat_messages`（回执靠成员的 `last_delivered_at` / `last_read_at`），附件在私有 bucket `chat`（50MB），通话信令在 `calls`，音视频走腾讯云 TRTC；司机位置只在上班时通过 `report_location()` 上报，下班清除，平台管理员不看司机位置。
+- **马来西亚 PDPA 合规**（详见 `docs/PDPA_COMPLIANCE.md`）：新增的 `public` 函数默认不给 `anon` 执行（只有确需未登录调用的才单独 `grant ... to anon`），一律 `security definer` 时写 `set search_path`，新表一律开 RLS；新增个人资料字段或表时同步更新 `export_my_data()`（导出）、`process_account_deletion()`（注销）、`data_retention_policies`（保存期限）与 `purge_expired_data()`（到期清理）；资料当事人请求 21 天内答复（`privacy_requests`）；外泄事件登记在 `data_breach_incidents`（72 小时内通报专员，不能删除）；DPO 联系方式在 `platform_settings`（`privacy_contact()`）；新的第三方处理者或跨境存放地要同时更新隐私政策（三语）与合规文档。
 - **完整功能清单 `docs/FEATURES.md`**：平台全部功能毫无遗漏记录在此（含套餐 / 加购 / 配额、数据库强制点、各端功能地图、已知限制），新增、修改、删除任何功能或调整套餐时，必须在同一次提交里同步更新，方便落地后调整订阅套餐。
 - 依赖版本统一在 `gradle/libs.versions.toml` 中管理。
 - iOS 工程在 `apps/*/iosApp`（XcodeGen 的 `project.yml`，`.xcodeproj` 不入库）；推送后 `.github/workflows/ios.yml` 上传 TestFlight。
@@ -58,5 +59,8 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/supabase_stub.sql \
   -f supabase/migrations/20261215000000_chat.sql \
   -f supabase/tests/chat_test.sql \
   -f supabase/migrations/20261216000000_chat_open.sql \
-  -f supabase/tests/chat_open_test.sql   # 数据库测试（空 Postgres 16）
+  -f supabase/tests/chat_open_test.sql \
+  -f supabase/migrations/20261217000000_pdpa_compliance.sql \
+  -f supabase/migrations/20261217000100_legal_pdpa_v1_1.sql \
+  -f supabase/tests/pdpa_compliance_test.sql   # 数据库测试（空 Postgres 16）
 ```
