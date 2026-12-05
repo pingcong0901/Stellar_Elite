@@ -35,6 +35,8 @@ kotlin {
             api(compose.material3)
             api(compose.ui)
             implementation(compose.components.resources)
+            // 拍照 / 相册 / 文件选择（证件上传）
+            implementation(libs.filekit.dialogs.compose)
         }
     }
 }

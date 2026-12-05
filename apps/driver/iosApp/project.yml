@@ -27,6 +27,9 @@ targets:
         CFBundleDevelopmentRegion: zh-Hans
         CFBundleLocalizations: [zh-Hans, en]
         LSRequiresIPhoneOS: true
+        # KYC / 车辆认证：拍摄或选择证件照片
+        NSCameraUsageDescription: 用于拍摄身份证、护照及车辆证件，完成 KYC 与车辆认证。
+        NSPhotoLibraryUsageDescription: 用于从相册选择身份证、护照及车辆证件照片，完成认证。
         UILaunchScreen: {}
         # Compose Multiplatform 要求：允许 120Hz 刷新，缺少时运行即报错
         CADisableMinimumFrameDurationOnPhone: true

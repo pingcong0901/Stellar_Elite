@@ -72,6 +72,7 @@ kotlin {
                 api(libs.supabase.postgrest)
                 api(libs.supabase.realtime)
                 api(libs.supabase.storage)
+                api(libs.supabase.functions)
                 api(libs.koin.core)
             }
         }

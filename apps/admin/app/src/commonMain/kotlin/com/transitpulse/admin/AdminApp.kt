@@ -2,6 +2,7 @@ package com.transitpulse.admin
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,6 +66,10 @@ import com.transitpulse.designsystem.MessageScreen
 import com.transitpulse.designsystem.OrderCard
 import com.transitpulse.designsystem.PrimaryButton
 import com.transitpulse.designsystem.SettingsButton
+import com.transitpulse.designsystem.ApplicationChecklist
+import com.transitpulse.designsystem.PlatformVerificationDialog
+import com.transitpulse.designsystem.VerificationNotice
+import com.transitpulse.core.i18n.verification
 import com.transitpulse.designsystem.StatusChip
 import com.transitpulse.designsystem.TransitPulseAppShell
 import com.transitpulse.designsystem.color
@@ -118,14 +123,14 @@ private fun AdminHome(profile: Profile, session: SessionController) {
             }
             !state.isPlatform && myCompany == null -> MessageScreen(f.pendingTitle, state.error ?: t.genericError)
             !state.isPlatform && myCompany != null && myCompany.status != CompanyStatus.ACTIVE ->
-                ApplicationScreen(myCompany, state, model)
-            else -> AdminTabs(state, model, profile.isCompanyOwner)
+                ApplicationScreen(profile, myCompany, state, model)
+            else -> AdminTabs(profile, state, model, profile.isCompanyOwner)
         }
     }
 }
 
 @Composable
-private fun AdminTabs(state: AdminState, model: AdminModel, isOwner: Boolean) {
+private fun AdminTabs(profile: Profile, state: AdminState, model: AdminModel, isOwner: Boolean) {
     val t = strings
     val f = t.fleet
     val tabs = if (state.isPlatform) {
@@ -145,6 +150,7 @@ private fun AdminTabs(state: AdminState, model: AdminModel, isOwner: Boolean) {
         }
     }
     state.myCompany?.let { CompanyBanner(it) }
+    if (!state.isPlatform) Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { VerificationNotice(profile, state.myCompany) }
     ScrollableTabRow(selectedTabIndex = tabs.indexOf(tab).coerceAtLeast(0), edgePadding = 16.dp) {
         tabs.forEach { tb ->
             Tab(selected = tab == tb, onClick = { tab = tb }, text = {
@@ -209,16 +215,9 @@ private fun CompanyBanner(company: Company) {
 // ---------------------------------------------------------------------
 
 @Composable
-private fun ApplicationScreen(company: Company, state: AdminState, model: AdminModel) {
+private fun ApplicationScreen(profile: Profile, company: Company, state: AdminState, model: AdminModel) {
     val t = strings
     val f = t.fleet
-    var nameZh by remember(company) { mutableStateOf(company.nameZh) }
-    var nameEn by remember(company) { mutableStateOf(company.nameEn) }
-    var regNo by remember(company) { mutableStateOf(company.businessRegNo.orEmpty()) }
-    var license by remember(company) { mutableStateOf(company.licenseNo.orEmpty()) }
-    var phone by remember(company) { mutableStateOf(company.contactPhone.orEmpty()) }
-    var email by remember(company) { mutableStateOf(company.contactEmail.orEmpty()) }
-    var address by remember(company) { mutableStateOf(company.address.orEmpty()) }
     val rejected = company.status == CompanyStatus.REJECTED
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp).widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
@@ -234,25 +233,8 @@ private fun ApplicationScreen(company: Company, state: AdminState, model: AdminM
             }
         }
         item { ErrorText(state.error) }
-        item { FormField(t.nameZh, nameZh, { nameZh = it }) }
-        item { FormField(t.nameEn, nameEn, { nameEn = it }) }
-        item { FormField(f.businessRegNo, regNo, { regNo = it }) }
-        item { FormField(f.transportLicense, license, { license = it }) }
-        item { FormField(t.contactPhone, phone, { phone = it }, keyboard = KeyboardType.Phone) }
-        item { FormField(t.contactEmail, email, { email = it.trim() }, keyboard = KeyboardType.Email) }
-        item { FormField(f.address, address, { address = it }, singleLine = false) }
-        item {
-            PrimaryButton(
-                text = if (rejected) f.resubmit else f.saveApplication,
-                loading = state.loading,
-                enabled = nameZh.isNotBlank() || nameEn.isNotBlank(),
-                onClick = {
-                    model.resubmit(
-                        CompanyRepository.ApplicationInfo(nameZh, nameEn, license, regNo, phone, email, address),
-                    )
-                },
-            )
-        }
+        // 企业资料、K_BIS_INFO、老板 KYC 在认证对话框里填写；自动检测通过后公司回到“待审核”
+        item { ApplicationChecklist(profile, company.id, refreshKey = company) }
         item { OutlinedButton(onClick = model::loadCompanies, enabled = !state.loading) { Text(t.refresh) } }
         item { Text(f.disclaimer, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
@@ -294,6 +276,9 @@ private fun ApplicationCard(company: Company, loading: Boolean, model: AdminMode
             Text(f.applicantInfo(company.businessRegNo, company.licenseNo, company.address), style = MaterialTheme.typography.bodySmall)
             Text(listOfNotNull(company.contactPhone, company.contactEmail).joinToString("　"), style = MaterialTheme.typography.bodySmall)
             company.createdAt?.let { Text(f.appliedOn(it.toString().take(10)), style = MaterialTheme.typography.labelSmall) }
+            var showVerify by remember(company.id) { mutableStateOf(false) }
+            OutlinedButton(onClick = { showVerify = true }) { Text(t.verification.verificationReview) }
+            if (showVerify) PlatformVerificationDialog(company.id, company.name(t.language)) { showVerify = false; model.loadCompanies() }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { model.review(company.id, true, null) }, enabled = !loading) { Text(f.approveTrial(14)) }
                 OutlinedTextField(reason, { reason = it }, label = { Text(f.returnReason) }, singleLine = true, modifier = Modifier.weight(1f))
@@ -353,6 +338,7 @@ private fun CompanyCard(company: Company, state: AdminState, model: AdminModel) 
     val loading = state.loading
     var showAudit by remember(company.id) { mutableStateOf(false) }
     var showDocs by remember(company.id) { mutableStateOf(false) }
+    var showVerify by remember(company.id) { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -374,7 +360,9 @@ private fun CompanyCard(company: Company, state: AdminState, model: AdminModel) 
                 }
                 TextButton(onClick = { showAudit = true }) { Text(t.compliance.viewAudit) }
                 TextButton(onClick = { showDocs = true }) { Text(t.compliance.viewCompanyDocs) }
+                TextButton(onClick = { showVerify = true }) { Text(t.verification.verificationReview) }
             }
+            if (showVerify) PlatformVerificationDialog(company.id, company.name(t.language)) { showVerify = false }
             if (showAudit) AuditDialog(company) { showAudit = false }
             if (showDocs) CompanyDocsDialog(company) { showDocs = false }
             Text(t.companyAdmins, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))

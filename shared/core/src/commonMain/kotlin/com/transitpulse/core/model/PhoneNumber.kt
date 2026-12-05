@@ -28,6 +28,17 @@ object PhoneNumbers {
         DialCode("+971", "AE", "阿联酋", "UAE"),
     )
 
+    /** 注册与认证资料只接受这 4 个区号：马来西亚、新加坡、中国、香港。 */
+    val mobileDialCodes = dialCodes.take(4)
+
+    private val allowedMobile = Regex("^\\+(60|65|86|852)[0-9]{6,12}$")
+
+    /** 与数据库 allowed_mobile() 一致。 */
+    fun isAllowedMobile(phone: String) = allowedMobile.matches(phone)
+
+    /** 区号 + 本地号码 → E.164，且必须是允许的区号。 */
+    fun toAllowedMobile(dial: String, local: String): String? = toE164(dial, local)?.takeIf(::isAllowedMobile)
+
     private val e164 = Regex("^\\+[1-9][0-9]{6,14}$")
 
     fun isValidE164(phone: String) = e164.matches(phone)

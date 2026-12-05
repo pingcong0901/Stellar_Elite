@@ -30,3 +30,25 @@ alter default privileges in schema public grant execute on functions to anon, au
 do $$ begin
     create publication supabase_realtime;
 exception when duplicate_object then null; end $$;
+
+-- Supabase Storage 的最小模拟（证件存储桶的 RLS 测试用）
+create schema if not exists storage;
+create table if not exists storage.buckets (
+    id                 text primary key,
+    name               text not null,
+    public             boolean default false,
+    file_size_limit    bigint,
+    allowed_mime_types text[]
+);
+create table if not exists storage.objects (
+    id         uuid primary key default gen_random_uuid(),
+    bucket_id  text references storage.buckets (id),
+    name       text,
+    owner      uuid default auth.uid(),
+    metadata   jsonb,
+    created_at timestamptz default now()
+);
+alter table storage.objects enable row level security;
+grant usage on schema storage to anon, authenticated;
+grant select, insert, update, delete on storage.objects to anon, authenticated;
+grant select on storage.buckets to anon, authenticated;

@@ -6,7 +6,6 @@ import com.transitpulse.core.i18n.compliance
 import com.transitpulse.core.i18n.ZhStrings
 import com.transitpulse.core.i18n.stringsFor
 import com.transitpulse.core.model.AppLanguage
-import com.transitpulse.core.model.CompanyApplication
 import com.transitpulse.core.model.Currency
 import com.transitpulse.core.model.Profile
 import com.transitpulse.core.model.ThemePreference
@@ -57,9 +56,9 @@ class SessionController(
     fun signUp(email: String, password: String, fullName: String, phoneE164: String) =
         run { auth.signUp(email, password, fullName, phoneE164, requiredRole, _state.value.language, legalAccepted = true) }
 
-    /** 后台端：运输公司注册 + 入驻申请。 */
-    fun signUpCompany(email: String, password: String, fullName: String, phoneE164: String, application: CompanyApplication) =
-        run { auth.signUpCompany(email, password, fullName, phoneE164, _state.value.language, application, legalAccepted = true) }
+    /** 后台端：企业老板注册（企业资料与 KYC 之后在设置里填写）。 */
+    fun signUpCompany(email: String, password: String, nickname: String, phoneE164: String) =
+        run { auth.signUpCompany(email, password, nickname, phoneE164, legalAccepted = true) }
 
     /** 后台端：管理者凭老板的邀请码注册。 */
     fun signUpManager(email: String, password: String, fullName: String, phoneE164: String, inviteCode: String) =

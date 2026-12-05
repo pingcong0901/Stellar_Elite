@@ -15,6 +15,7 @@
 - 平台政策与协议全文在 `legal_documents` 表（中 / 英 / 马来三语：`body_zh` / `body_en` / `body_ms`，App 按系统语言显示）；改文字时新增迁移同时更新三种语言并升级 `version`，需同意的文件改版后用户会被要求重新同意。
 - 界面语言与主题默认跟随系统（登录 / 注册页没有语言切换）；用户可在设置里手动选择语言、浅色 / 深色主题（存在 `profiles.preferred_language` / `preferred_theme`，为空即跟随系统）。
 - 客户端（乘客端）只能以“企业专属入口”（`companies.customer_channel = 'invite_only'`，平台开通）方式开放：不得做公开的企业列表、推荐或撮合，以免被认定为需要牌照的中介平台。
+- 认证：老板的企业资料（含 K_BIS_INFO）、所有人的 KYC、车辆认证由数据库函数自动检测（`company_profile_issues` / `kyc_issues` / `vehicle_issues`），证件存私有 bucket `verification`；过期或未通过即冻结（`company_verification_ok`、`actor_frozen()`、`assign_booking` 校验）。证件识别与地图搜索走 Edge Functions（`supabase/functions`，密钥 `GOOGLE_CLOUD_API_KEY` 只放在 Supabase Secrets）。
 - 依赖版本统一在 `gradle/libs.versions.toml` 中管理。
 - iOS 工程在 `apps/*/iosApp`（XcodeGen 的 `project.yml`，`.xcodeproj` 不入库）；推送后 `.github/workflows/ios.yml` 上传 TestFlight。
 - 安装包不提交到开发分支：推送后由 `.github/workflows/release.yml` 打包三端四平台并强制推送到 `downloads` 分支（只保留最新一版），服务器自动同步上线。
@@ -40,5 +41,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/supabase_stub.sql \
   -f supabase/migrations/20261208000000_legal_i18n_theme.sql \
   -f supabase/tests/legal_i18n_test.sql \
   -f supabase/migrations/20261209000000_company_roles.sql \
-  -f supabase/tests/company_roles_test.sql              # 数据库测试（空 Postgres 16）
+  -f supabase/tests/company_roles_test.sql \
+  -f supabase/migrations/20261210000000_verification.sql \
+  -f supabase/tests/verification_test.sql              # 数据库测试（空 Postgres 16）
 ```

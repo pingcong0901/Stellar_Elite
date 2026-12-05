@@ -1,7 +1,6 @@
 package com.transitpulse.core.data
 
 import com.transitpulse.core.model.AppLanguage
-import com.transitpulse.core.model.CompanyApplication
 import com.transitpulse.core.model.Currency
 import com.transitpulse.core.model.Profile
 import com.transitpulse.core.model.ThemePreference
@@ -58,29 +57,20 @@ class AuthRepository(private val supabase: SupabaseClient) {
     }
 
     /**
-     * 运输公司自助入驻：注册账号的同时提交公司资料。数据库触发器会建一家“待审核”公司，
-     * 并把该账号设为这家公司的管理员；平台审核通过后才能录单、派车。
+     * 运输公司（老板）自助注册：只需昵称、邮箱、手机号与密码。数据库触发器会以昵称建一家“待审核”公司，
+     * 老板之后在设置里填写企业资料、上传 K_BIS_INFO 并完成 KYC，平台审核通过后才能录单、派车。
      */
     suspend fun signUpCompany(
-        email: String, password: String, fullName: String, phoneE164: String, language: AppLanguage,
-        application: CompanyApplication,
+        email: String, password: String, nickname: String, phoneE164: String,
         legalAccepted: Boolean = false,
     ) {
-        require(application.isValid) { "请填写公司名称" }
         supabase.auth.signUpWith(Email) {
             this.email = email
             this.password = password
             data = buildJsonObject {
-                put("full_name", fullName)
+                put("full_name", nickname)
                 put("phone", phoneE164)
                 put("role", "company")
-                // 不保存语言：界面默认跟随系统语言，用户可在设置里手动指定
-                put("company_name_zh", application.nameZh.trim())
-                put("company_name_en", application.nameEn.trim())
-                put("company_short", application.shortCode.trim().uppercase())
-                put("company_license_no", application.licenseNo.trim())
-                put("company_reg_no", application.businessRegNo.trim())
-                put("company_address", application.address.trim())
                 put("company_email", email)
                 if (legalAccepted) put("legal_accepted", true)
             }

@@ -4,6 +4,7 @@ import com.transitpulse.core.config.BuildConfig
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.functions.Functions
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.storage.Storage
@@ -27,6 +28,7 @@ fun createStellarSupabaseClient(config: SupabaseConfig): SupabaseClient {
         install(Postgrest)
         install(Realtime)
         install(Storage)
+        install(Functions)
     }
 }
 
@@ -72,6 +74,17 @@ internal object Db {
     const val RPC_REVOKE_MANAGER_INVITE = "revoke_manager_invite"
     const val RPC_COMPANY_STAFF = "company_staff"
     const val RPC_REMOVE_MANAGER = "remove_manager"
+    const val KYC_PROFILES = "kyc_profiles"
+    const val VERIFICATION_DOCUMENTS = "verification_documents"
+    const val RPC_MY_VERIFICATION_STATUS = "my_verification_status"
+    const val RPC_SUBMIT_KYC = "submit_kyc"
+    const val RPC_COMPANY_MEMBER_KYC = "company_member_kyc"
+    const val RPC_REVIEW_KYC = "review_kyc"
+    const val RPC_SUBMIT_COMPANY_PROFILE = "submit_company_profile"
+    const val RPC_REVIEW_COMPANY_PROFILE = "review_company_profile"
+    const val RPC_SUBMIT_VEHICLE = "submit_vehicle_verification"
+    const val RPC_REVIEW_VEHICLE = "review_vehicle"
+    const val RPC_REGISTER_DOCUMENT = "register_verification_document"
 }
 
 /**

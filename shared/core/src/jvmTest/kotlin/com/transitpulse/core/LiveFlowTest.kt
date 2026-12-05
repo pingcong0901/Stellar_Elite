@@ -9,7 +9,6 @@ import com.transitpulse.core.data.SupabaseConfig
 import com.transitpulse.core.i18n.ZhStrings
 import com.transitpulse.core.model.AppLanguage
 import com.transitpulse.core.model.BookingInput
-import com.transitpulse.core.model.CompanyApplication
 import com.transitpulse.core.model.CompanyStatus
 import com.transitpulse.core.model.DriverVerificationStatus
 import com.transitpulse.core.model.FleetStatus
@@ -87,8 +86,7 @@ class LiveFlowTest {
         // ---- 公司自助入驻 → 平台审核 ----
         val companyAuth = AuthRepository(companyClient)
         companyAuth.signUpCompany(
-            "qa.company.$tag@stellarelite.test", password, "测试老板$tag", "+60123450000", AppLanguage.ZH,
-            CompanyApplication("测试旅运$tag", "QA Tours $tag", "", "LP-$tag", "REG-$tag", "Kuala Lumpur"),
+            "qa.company.$tag@stellarelite.test", password, "测试老板$tag", "+60123450000",
         )
         val applicant = companyAuth.currentProfile()!!
         assertEquals(UserRole.ADMIN, applicant.role)

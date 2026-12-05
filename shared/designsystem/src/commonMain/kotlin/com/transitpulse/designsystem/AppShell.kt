@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.horizontalScroll
@@ -18,6 +19,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import com.transitpulse.core.model.LegalLanguage
 import com.transitpulse.core.model.ThemePreference
 import com.transitpulse.core.i18n.compliance
+import com.transitpulse.core.i18n.verification
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -125,9 +127,18 @@ fun SettingsDialog(session: SessionController, showCurrency: Boolean, onDismiss:
     val state by session.state.collectAsState()
     val t = strings
     var legalOpen by remember { mutableStateOf(false) }
+    var verifyOpen by remember { mutableStateOf<VerificationEntry?>(null) }
     if (legalOpen) {
         LegalCenterDialog(state.profile) { legalOpen = false }
         return
+    }
+    val me = state.profile
+    when (verifyOpen) {
+        null -> Unit
+        else -> if (me != null) {
+            VerificationEntryDialog(verifyOpen!!, me) { verifyOpen = null }
+            return
+        }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -160,11 +171,61 @@ fun SettingsDialog(session: SessionController, showCurrency: Boolean, onDismiss:
                     }
                     Text(t.displayCurrencyHint, style = MaterialTheme.typography.bodySmall)
                 }
+                if (me != null) {
+                    val entries = VerificationEntry.forProfile(me)
+                    if (entries.isNotEmpty()) {
+                        Text(t.verification.sectionTitle, style = MaterialTheme.typography.titleSmall)
+                        entries.forEach { e -> OutlinedButton(onClick = { verifyOpen = e }, modifier = Modifier.fillMaxWidth()) { Text(e.label(t.verification)) } }
+                    }
+                }
                 OutlinedButton(onClick = { legalOpen = true }) { Text(t.compliance.legalCenter) }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
     )
+}
+
+/** 设置里的认证入口：老板四个，管理者与司机只有 KYC。 */
+enum class VerificationEntry {
+    COMPANY_PROFILE, KYC, VEHICLE, MEMBER_KYC;
+
+    fun label(v: com.transitpulse.core.i18n.VerificationStrings) = when (this) {
+        COMPANY_PROFILE -> v.companyProfile
+        KYC -> v.kyc
+        VEHICLE -> v.vehicleVerification
+        MEMBER_KYC -> v.memberKyc
+    }
+
+    companion object {
+        fun forProfile(p: Profile): List<VerificationEntry> = when {
+            p.role == UserRole.DRIVER -> listOf(KYC)
+            p.role == UserRole.ADMIN && p.companyId == null -> emptyList()   // 平台管理员在“企业”页复审
+            p.role == UserRole.ADMIN && p.isCompanyOwner -> listOf(COMPANY_PROFILE, KYC, VEHICLE, MEMBER_KYC)
+            p.role == UserRole.ADMIN -> listOf(KYC)
+            else -> emptyList()
+        }
+    }
+}
+
+@Composable
+fun VerificationEntryDialog(entry: VerificationEntry, profile: Profile, onDismiss: () -> Unit) {
+    val companyId = profile.companyId
+    when (entry) {
+        VerificationEntry.KYC -> KycDialog(profile, onDismiss)
+        VerificationEntry.COMPANY_PROFILE -> if (companyId != null) CompanyProfileDialog(companyId, onDismiss)
+        VerificationEntry.VEHICLE -> if (companyId != null) VehicleVerificationDialog(companyId, onDismiss)
+        VerificationEntry.MEMBER_KYC -> MemberKycDialog(onDismiss)
+    }
+}
+
+/** 认证横幅 + 点击后直接打开对应入口（老板未完成企业资料时先开企业资料）。 */
+@Composable
+fun VerificationNotice(profile: Profile, refreshKey: Any? = null) {
+    var open by remember { mutableStateOf<VerificationEntry?>(null) }
+    VerificationBanner(profile, refreshKey) {
+        open = VerificationEntry.forProfile(profile).firstOrNull()
+    }
+    open?.let { VerificationEntryDialog(it, profile) { open = null } }
 }
 
 @Composable

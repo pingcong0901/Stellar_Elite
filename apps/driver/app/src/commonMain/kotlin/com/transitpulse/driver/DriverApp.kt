@@ -59,6 +59,7 @@ import com.transitpulse.designsystem.ExpiryChips
 import com.transitpulse.designsystem.TripRecordFields
 import com.transitpulse.designsystem.PrimaryButton
 import com.transitpulse.designsystem.SettingsButton
+import com.transitpulse.designsystem.VerificationNotice
 import com.transitpulse.designsystem.strings
 import com.transitpulse.designsystem.StatusChip
 import com.transitpulse.designsystem.TransitPulseAppShell
@@ -105,6 +106,7 @@ private fun DriverHome(profile: Profile, session: SessionController) {
                 TextButton(onClick = session::signOut) { Text(t.signOut) }
             }
         }
+        item { VerificationNotice(profile, company) }
         if (company != null) item { EmergencyButton() }
         item { ErrorText(state.error) }
         driver?.let { d -> item { ExpiryChips(d.documents().map { (doc, date) -> f.driverDoc(doc) to date }, onlyWarnings = true) } }

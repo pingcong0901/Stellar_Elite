@@ -1,0 +1,220 @@
+package com.transitpulse.core.model
+
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class VerificationTest {
+    private val today = LocalDate(2026, 12, 5)
+
+    @Test
+    fun inputRules() {
+        assertTrue(InputRules.nicknameValid("阿明 Ah Ming 88"))
+        assertFalse(InputRules.nicknameValid("阿明!"))
+        assertFalse(InputRules.nicknameValid("阿明，你好"))
+        assertFalse(InputRules.nicknameValid("  "))
+        assertEquals("阿明你好", InputRules.nickname("阿明，你好!"))
+        assertEquals("TAN AH MING", InputRules.idName("tan  ah-ming1"))
+        assertEquals("A1234567", InputRules.idNumber("a1234-567"))
+        assertEquals(IdType.PASSPORT, InputRules.idType("A1234567"))
+        assertEquals(IdType.MYKAD, InputRules.idType("900101145677"))
+        assertNull(InputRules.idType(""))
+        assertEquals("XingChen Tours 2", InputRules.companyNameEn("Xing-Chen Tours 2星"))
+        assertEquals("202401012345", InputRules.ssm("2024 0101 2345 99"))
+        assertEquals("LEVEL 8, UNIT 8-1 JALAN", InputRules.upperAddress("Level 8, Unit 8-1 中文Jalan"))
+        assertTrue(InputRules.websiteValid("www.xingchen.my"))
+        assertFalse(InputRules.websiteValid("not a site"))
+    }
+
+    @Test
+    fun allowedMobiles() {
+        assertEquals(listOf("+60", "+65", "+86", "+852"), PhoneNumbers.mobileDialCodes.map { it.dial })
+        assertEquals("+60123456789", PhoneNumbers.toAllowedMobile("+60", "012-345 6789"))
+        assertNull(PhoneNumbers.toAllowedMobile("+60", "+14155550100"))     // 粘贴其他国家号码
+        assertTrue(PhoneNumbers.isAllowedMobile("+85291234567"))
+    }
+
+    @Test
+    fun myKadDerivesBirthDateAndGender() {
+        assertEquals(LocalDate(1990, 1, 1), MyKad.birthDate("900101145677", today))
+        assertEquals(LocalDate(2000, 2, 2), MyKad.birthDate("000202105678", today))
+        assertNull(MyKad.birthDate("901301145677", today))
+        assertEquals(Gender.MALE, MyKad.gender("900101145677"))
+        assertEquals(Gender.FEMALE, MyKad.gender("000202105678"))
+        assertEquals("900101-14-5677", MyKad.format("900101145677"))
+        val form = KycForm(idNumber = "900101145677").withMyKadDerived()
+        assertEquals(LocalDate(1990, 1, 1), form.birthDate)
+        assertEquals(Gender.MALE, form.gender)
+    }
+
+    @Test
+    fun parsesMyKadText() {
+        val text = """
+            KAD PENGENALAN
+            MALAYSIA
+            900101-14-5677
+            TAN AH MING
+            NO 12 JALAN SS2/24
+            TAMAN SEA
+            47300 PETALING JAYA
+            SELANGOR
+            WARGANEGARA
+            LELAKI
+        """.trimIndent()
+        val p = assertNotNull(DocumentParsers.parseIdentity(text))
+        assertEquals("900101145677", p.idNumber)
+        assertEquals("TAN AH MING", p.fullName)
+        assertEquals(Gender.MALE, p.gender)
+        assertEquals(LocalDate(1990, 1, 1), p.birthDate)
+        val a = assertNotNull(p.address)
+        assertEquals("47300", a.postcode)
+        assertEquals("PETALING JAYA", a.city)
+        assertEquals("SELANGOR", a.state)
+        assertEquals("TAMAN SEA", a.garden)
+        assertEquals("NO 12 JALAN SS2/24", a.street)
+    }
+
+    @Test
+    fun parsesPassportMrzWithChecksums() {
+        val text = """
+            PASSPORT
+            P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<
+            L898902C36UTO7408122F1204159ZE184226B<<<<<10
+        """.trimIndent()
+        val p = assertNotNull(DocumentParsers.parseIdentity(text))
+        assertEquals(IdType.PASSPORT, p.idType)
+        assertEquals("L898902C3", p.idNumber)
+        assertEquals("ANNA MARIA ERIKSSON", p.fullName)
+        assertEquals(Gender.FEMALE, p.gender)
+        assertEquals(LocalDate(1974, 8, 12), p.birthDate)
+        assertEquals(LocalDate(2012, 4, 15), p.passportExpiry)
+        assertTrue(p.checksumOk)
+        val bad = assertNotNull(DocumentParsers.parsePassport(text.replace("7408122", "7408123")))
+        assertFalse(bad.checksumOk)
+    }
+
+    @Test
+    fun parsesDates() {
+        assertEquals(listOf(LocalDate(2027, 3, 1), LocalDate(2026, 12, 31), LocalDate(2027, 1, 15)),
+            DocumentParsers.dates("01/03/2027 to 2026-12-31, 15 JAN 2027"))
+        assertEquals(LocalDate(2027, 8, 9), DocumentParsers.parseDate("Tarikh Tamat: 09 Ogos 2027"))
+        assertNull(DocumentParsers.parseDate("31/02/2027"))
+    }
+
+    @Test
+    fun parsesVehicleDocuments() {
+        val card = DocumentParsers.parseVehicleCard("""
+            SIJIL PEMILIKAN KENDERAAN
+            No. Pendaftaran: VXA 1234
+            No. Sijil: ABC12345
+            Buatan/Nama Model: TOYOTA ALPHARD 2.5
+            Jenis Badan: MPV
+            Bahan Bakar: PETROL
+        """.trimIndent())
+        assertEquals("VXA 1234", card.plateNumber)
+        assertEquals("ABC12345", card.vehicleCardNo)
+        assertEquals("TOYOTA", card.brand)
+        assertEquals("ALPHARD 2.5", card.model)
+        assertEquals("MPV", card.bodyType)
+        assertEquals(FuelType.PETROL, card.fuelType)
+
+        val roadTax = DocumentParsers.parseRoadTax("LESEN KENDERAAN MOTOR\nNo. Kenderaan: VXA 1234\nTempoh: 10/01/2026 - 09/01/2027")
+        assertEquals(LocalDate(2027, 1, 9), roadTax.roadTaxExpiry)
+        val insurance = DocumentParsers.parseInsurance("Period of Insurance\nFrom 01-Jan-2026 to 31-Dec-2026\nExpiry Date: 31/12/2026")
+        assertEquals(LocalDate(2026, 12, 31), insurance.insuranceExpiry)
+
+        val form = VehicleVerificationForm().fillFrom(card).fillFrom(roadTax).fillFrom(insurance)
+        assertEquals("VXA 1234", form.plateNumber)
+        assertEquals(LocalDate(2027, 1, 9), form.roadTaxExpiry)
+        assertEquals(LocalDate(2026, 12, 31), form.insuranceExpiry)
+        assertEquals("diesel", Json.parseToJsonElement(VehicleVerificationForm(fuelType = FuelType.DIESEL).toJson().toString())
+            .let { (it as kotlinx.serialization.json.JsonObject)["fuel_type"]!!.jsonPrimitive.content.lowercase() })
+    }
+
+    @Test
+    fun parsesKbis() {
+        val p = DocumentParsers.parseKbis("""
+            COMPANY PROFILE
+            Company Name : XING CHEN TOURS SDN. BHD.
+            Registration No : 202401012345 (1234567-A)
+            Registration Date : 01-01-2024
+            Commencement Date : 15/01/2024
+            Expiry Date : 31/12/2027
+            Business Address :
+            LEVEL 8, UNIT 8-1
+            JALAN AMPANG
+            50450 KUALA LUMPUR
+            WILAYAH PERSEKUTUAN
+        """.trimIndent())
+        assertEquals("202401012345", p.ssmNo)
+        assertEquals("XING CHEN TOURS SDN BHD", p.nameEn)
+        assertEquals(LocalDate(2024, 1, 1), p.registrationDate)
+        assertEquals(LocalDate(2024, 1, 15), p.businessStartDate)
+        assertEquals(LocalDate(2027, 12, 31), p.registrationExpiryDate)
+        val a = assertNotNull(p.address)
+        assertEquals("50450", a.postcode)
+        assertEquals("KUALA LUMPUR", a.city)
+        assertEquals("WILAYAH PERSEKUTUAN", a.state)
+        assertEquals("MALAYSIA", a.country)
+        val form = CompanyProfileForm().fillFrom(p)
+        assertEquals("JALAN AMPANG", form.address.street)
+        assertEquals("LEVEL 8, UNIT 8-1", form.address.unit)
+    }
+
+    @Test
+    fun placeComponentsToAddress() {
+        val details = Json.decodeFromString<PlaceDetails>("""
+            {"formattedAddress":"8, Jalan Ampang, 50450 Kuala Lumpur, Malaysia","components":[
+              {"longText":"8","shortText":"8","types":["street_number"]},
+              {"longText":"Jalan Ampang","shortText":"Jln Ampang","types":["route"]},
+              {"longText":"Kampung Baru","shortText":"Kampung Baru","types":["sublocality_level_1","sublocality","political"]},
+              {"longText":"Kuala Lumpur","shortText":"KL","types":["locality","political"]},
+              {"longText":"Federal Territory of Kuala Lumpur","shortText":"WP","types":["administrative_area_level_1","political"]},
+              {"longText":"50450","shortText":"50450","types":["postal_code"]},
+              {"longText":"Malaysia","shortText":"MY","types":["country","political"]}]}
+        """.trimIndent())
+        val a = PlaceAddress.from(details)
+        assertEquals("8 Jalan Ampang", a.street)
+        assertEquals("Kampung Baru", a.garden)
+        assertEquals("Kuala Lumpur", a.city)
+        assertEquals("50450", a.postcode)
+        assertEquals("Malaysia", a.country)
+        val merged = AddressForm(unit = "Unit 8-1").mergeFrom(a).upper()
+        assertEquals("UNIT 8-1", merged.unit)
+        assertEquals("8 JALAN AMPANG", merged.street)
+        assertEquals("FEDERAL TERRITORY OF KUALA LUMPUR", merged.state)
+    }
+
+    @Test
+    fun kycFormJsonAndDecoding() {
+        val form = KycForm(fullName = "ALI BIN ABU", idNumber = "A1234567", gender = Gender.MALE,
+            birthDate = LocalDate(1995, 5, 5), passportExpiry = LocalDate(2030, 1, 1), dialCode = "+65", localPhone = "9123 4567")
+        val json = form.toJson()
+        assertEquals("+6591234567", json["phone"]!!.jsonPrimitive.content)
+        assertEquals("2030-01-01", json["passport_expiry"]!!.jsonPrimitive.content)
+        assertEquals("", KycForm(idNumber = "900101145677", passportExpiry = LocalDate(2030, 1, 1)).toJson()["passport_expiry"]!!.jsonPrimitive.content)
+        val k = Json { ignoreUnknownKeys = true }.decodeFromString<KycProfile>(
+            """{"user_id":"u","id_type":"passport","id_number":"A1234567","status":"verified","issues":[],"phone":"+85291234567","extra":1}""",
+        )
+        assertEquals(VerificationStatus.VERIFIED, k.status)
+        val back = KycForm.from(k)
+        assertEquals("+852", back.dialCode)
+        assertEquals("91234567", back.localPhone)
+    }
+
+    @Test
+    fun vehicleValidity() {
+        val v = VehicleVerification(id = "v", plateNumber = "VXA 1", status = VerificationStatus.VERIFIED,
+            roadTaxExpiry = LocalDate(2026, 12, 5), insuranceExpiry = LocalDate(2027, 1, 1))
+        assertTrue(v.valid(today))
+        assertFalse(v.copy(roadTaxExpiry = LocalDate(2026, 12, 4)).valid(today))
+        assertFalse(v.copy(status = VerificationStatus.REJECTED).valid(today))
+        assertEquals(-1, LocalDate(2026, 12, 4).daysFrom(today))
+    }
+}
