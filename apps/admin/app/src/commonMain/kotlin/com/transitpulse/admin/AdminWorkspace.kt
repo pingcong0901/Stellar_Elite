@@ -257,7 +257,7 @@ private fun SubPageScreen(page: SubPage, profile: Profile, company: Company, sta
                 SubPage.REPORTS -> ReportsPanel(state, model)
                 SubPage.FARES -> FaresPanel(state, model)
                 SubPage.AUDIT -> AuditList(company.id)
-                SubPage.COMPANY -> Column(Modifier.verticalScroll(rememberScrollState())) { CompanyPanel(company, model, profile.isCompanyOwner) }
+                SubPage.COMPANY -> CompanyPanel(company, model, profile.isCompanyOwner)   // 自带 LazyColumn，外面不能再套滚动
                 SubPage.SUBSCRIPTION -> {}
                 SubPage.SCHEDULE -> SchedulePanel(state)
                 SubPage.EXPENSES -> ExpensesPanel(state)
