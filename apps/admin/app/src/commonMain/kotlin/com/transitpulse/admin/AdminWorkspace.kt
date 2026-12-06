@@ -13,7 +13,9 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.Surface
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import com.transitpulse.designsystem.AutoRefresh
 import com.transitpulse.designsystem.GeoFix
+import com.transitpulse.designsystem.RefreshableBox
 import com.transitpulse.designsystem.LocationUpdates
 import com.transitpulse.designsystem.AlertAction
 import com.transitpulse.designsystem.PlatformAlert
@@ -298,34 +300,32 @@ private fun HomeTab(
     var gone by remember { mutableStateOf(setOf<String>()) }
     val geoTried = remember { mutableSetOf<String>() }
     var showNotifications by remember { mutableStateOf(false) }
-    // 自动刷新：每 15 秒更新订单进度，每 30 秒更新今日概况、提醒
-    LaunchedEffect(Unit) {
-        var tick = 0
-        while (true) {
-            if (tick % 2 == 0) {
-                model.loadHome()
-                runCatching { messages.alerts() }.onSuccess { alerts = it }
-            }
-            runCatching { fleet.tripProgress() }.onSuccess { list ->
-                progress = list
-                // 旧订单还没有坐标：补做一次地址解析（每张单只试一次）
-                list.filter { it.needsGeo && geoTried.add(it.orderId) }.forEach { p ->
-                    runCatching {
-                        fleet.syncBookingGeo(p.orderId, p.pickupAddress, p.dropoffAddress, needPickup = true, needDropoff = true,
-                            country = p.country, language = t.language.code)
-                    }
+    var tick by remember { mutableIntStateOf(0) }
+    suspend fun refresh(full: Boolean) {
+        if (full) {
+            model.loadHome()
+            runCatching { messages.alerts() }.onSuccess { alerts = it }
+        }
+        runCatching { fleet.tripProgress() }.onSuccess { list ->
+            progress = list
+            // 旧订单还没有坐标：补做一次地址解析（每张单只试一次）
+            list.filter { it.needsGeo && geoTried.add(it.orderId) }.forEach { p ->
+                runCatching {
+                    fleet.syncBookingGeo(p.orderId, p.pickupAddress, p.dropoffAddress, needPickup = true, needDropoff = true,
+                        country = p.country, language = t.language.code)
                 }
             }
-            tick++
-            delay(15_000)
         }
     }
+    // 进入页面加载一次；打开“同步数据”后每 15 秒更新订单进度，每 30 秒更新今日概况、提醒
+    AutoRefresh(15_000) { refresh(full = tick++ % 2 == 0) }
     if (showNotifications) { NotificationsScreen(onBack = { showNotifications = false }); return }
     val today = state.homeToday
     Column(Modifier.fillMaxSize()) {
     PageHeader(w.tabHome) {
         PlatformIconButton("bell", AppIcons.Bell, t.chat.notifications, { showNotifications = true })
     }
+    RefreshableBox({ refresh(full = true) }, Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { ErrorText(state.error) }
         item { Text(w.todayOverview, style = MaterialTheme.typography.titleMedium) }
@@ -376,6 +376,7 @@ private fun HomeTab(
         item { BottomBarSpacer() }
     }
     }
+    }
 }
 
 // ---------------------------------------------------------------------
@@ -384,11 +385,9 @@ private fun HomeTab(
 
 @Composable
 private fun OrdersTab(state: AdminState, model: AdminModel) {
-    LaunchedEffect(Unit) {
-        model.loadFleet()
-        // 订单每 30 秒自动刷新
-        while (true) { model.loadBookings(); delay(30_000) }
-    }
+    LaunchedEffect(Unit) { model.loadFleet() }
+    // 进入页面加载一次；打开“同步数据”后每 30 秒自动刷新
+    AutoRefresh(30_000) { model.loadBookings() }
     OrdersScreen(state, model)
 }
 
@@ -406,14 +405,12 @@ private fun LocationTab() {
     var error by remember { mutableStateOf<String?>(null) }
     var loaded by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(tick) {
-        while (true) {
-            runCatching { repo.companyDrivers() }
-                .onSuccess { rows = it; error = null }
-                .onFailure { error = it.toUserMessage(t) }
-            loaded = true
-            delay(20_000)
-        }
+    // 进入页面加载一次；打开“同步数据”后每 20 秒刷新
+    AutoRefresh(20_000, tick) {
+        runCatching { repo.companyDrivers() }
+            .onSuccess { rows = it; error = null }
+            .onFailure { error = it.toUserMessage(t) }
+        loaded = true
     }
     val sorted = rows.sortedWith(compareBy<DriverLocation> { it.onlineStatus == DriverOnlineStatus.OFFLINE }.thenBy { it.fullName.orEmpty() })
     val pins = sorted.filter { it.hasLocation && it.onlineStatus != DriverOnlineStatus.OFFLINE }.map { d ->

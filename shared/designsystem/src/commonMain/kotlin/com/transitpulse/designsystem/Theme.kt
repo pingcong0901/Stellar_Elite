@@ -98,9 +98,14 @@ private val BrandShapes = Shapes(
 
 @Composable
 fun TransitPulseTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkScheme else LightScheme,
-        shapes = BrandShapes,
-        content = content,
-    )
+    // 设置里的文字大小（小 / 中 / 大）在系统字体大小上再缩放
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val scaled = androidx.compose.ui.unit.Density(density.density, density.fontScale * AppPrefs.textSize.scale)
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaled) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) DarkScheme else LightScheme,
+            shapes = BrandShapes,
+            content = content,
+        )
+    }
 }

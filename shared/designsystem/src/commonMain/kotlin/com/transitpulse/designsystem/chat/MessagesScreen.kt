@@ -108,15 +108,14 @@ fun MessagesScreen(onChanged: () -> Unit = {}, platform: Boolean = false) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val version = nav?.listVersion ?: 0
 
-    LaunchedEffect(version) {
-        while (true) {
-            runCatching { repo.conversations() }
-                .onSuccess { list = it; error = null; onChanged() }
-                .onFailure { error = it.toUserMessage(t) }
-            loaded = true
-            delay(20_000)
-        }
+    suspend fun reload() {
+        runCatching { repo.conversations() }
+            .onSuccess { list = it; error = null; onChanged() }
+            .onFailure { error = it.toUserMessage(t) }
+        loaded = true
     }
+    // 进入页面加载一次；打开“同步讯息”后每 20 秒刷新
+    com.transitpulse.designsystem.AutoRefresh(20_000, version, messages = true) { reload() }
 
     if (showReports) { ReportsScreen { showReports = false }; return }
     if (showNotifications) { NotificationsScreen(onBack = { showNotifications = false }, onChanged = onChanged); return }
@@ -153,6 +152,7 @@ fun MessagesScreen(onChanged: () -> Unit = {}, platform: Boolean = false) {
                 PlatformSegmented(listOf(c.all, c.read, c.unread), filter, { filter = it })
                 ErrorText(error)
             }
+            com.transitpulse.designsystem.RefreshableBox({ reload() }, Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize().widthIn(max = 900.dp).padding(top = 6.dp)) {
                 if (!platform && query.isBlank() && filter != 1) item {
                     SupportRow(supportChat, c, ::openSupport)
@@ -167,6 +167,7 @@ fun MessagesScreen(onChanged: () -> Unit = {}, platform: Boolean = false) {
                     RowDivider()
                 }
                 item { Spacer(Modifier.height(72.dp)); BottomBarSpacer() }
+            }
             }
         }
         if (!platform) PlatformMenuButton("plus", AppIcons.Add, c.newChat, listOf(

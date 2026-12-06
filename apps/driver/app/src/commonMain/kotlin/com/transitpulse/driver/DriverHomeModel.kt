@@ -80,6 +80,9 @@ class DriverHomeModel(
 
     fun refresh() = launchCatching { refreshNow() }
 
+    /** 下拉刷新。 */
+    suspend fun reload() { runCatching { refreshNow() }.onFailure { e -> _state.update { it.copy(error = e.toUserMessage(strings())) } } }
+
     private suspend fun refreshNow() {
         val companyId = auth.currentProfile()?.companyId
         val company = companyId?.let { id -> companies.publicCompanies().firstOrNull { it.id == id } }
@@ -147,12 +150,13 @@ class DriverHomeModel(
         }
     }
 
-    /** 每 30 秒刷新一次任务列表（调度新派、改派、取消都会反映出来）。 */
+    /** 打开“同步数据”后每 30 秒刷新一次任务列表（调度新派、改派、取消都会反映出来）；关闭时靠进入页面 / 下拉刷新与推送通知。 */
     private fun startPolling() {
         if (pollJob?.isActive == true) return
         pollJob = scope.launch {
             while (isActive) {
                 delay(30_000)
+                if (!com.transitpulse.designsystem.AppPrefs.syncData) continue
                 runCatching {
                     val driver = _state.value.driver ?: return@runCatching
                     val all = orders.myJobs(driver.id)

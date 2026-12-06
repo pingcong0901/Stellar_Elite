@@ -78,6 +78,9 @@ expect fun rememberPermissionCenter(): PermissionCenter
 expect object LocalFlags {
     fun get(key: String): Boolean
     fun set(key: String, value: Boolean)
+    /** 本机文字设置（文字大小、备份频率、上次备份时间等）；没有时为 null。 */
+    fun getString(key: String): String?
+    fun setString(key: String, value: String?)
 }
 
 private suspend fun PermissionCenter.await(p: AppPermission): PermissionStatus =

@@ -219,17 +219,14 @@ fun PageHeader(title: String, onBack: (() -> Unit)? = null, actions: @Composable
     }
 }
 
-/** 未读数 = 未读通知 + 未读聊天（每 20 秒刷新；[refreshKey] 变化时立即刷新）。 */
+/** 未读数 = 未读通知 + 未读聊天（[refreshKey] 变化时刷新；打开“同步讯息”后每 20 秒刷新）。 */
 @Composable
 fun rememberUnreadCount(refreshKey: Any? = null): Int {
     val repo: MessageRepository = koinInject()
     val chat: com.transitpulse.core.data.ChatRepository = koinInject()
     var count by remember { mutableIntStateOf(0) }
-    LaunchedEffect(refreshKey) {
-        while (true) {
-            runCatching { count = repo.unreadCount() + runCatching { chat.conversations().sumOf { it.unread }.toInt() }.getOrDefault(0) }
-            delay(20_000)
-        }
+    AutoRefresh(20_000, refreshKey, messages = true) {
+        runCatching { count = repo.unreadCount() + runCatching { chat.conversations().sumOf { it.unread }.toInt() }.getOrDefault(0) }
     }
     return count
 }

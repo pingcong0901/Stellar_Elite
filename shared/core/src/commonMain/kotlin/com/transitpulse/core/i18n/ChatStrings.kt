@@ -235,6 +235,36 @@ class ChatStrings private constructor(val language: AppLanguage) {
     val chatNotAllowed = tr("无法和这位用户聊天", "You can't chat with this user")
     val chatBlocked = tr("对方已拉黑你，或你已拉黑对方", "This chat is blocked")
 
+    // 设置：文字大小、同步、聊天本机备份
+    val textSize = tr("文字大小", "Text size")
+    val textSmall = tr("小", "Small")
+    val textMedium = tr("中", "Medium")
+    val textLarge = tr("大", "Large")
+    val syncSection = tr("同步", "Sync")
+    val syncMessages = tr("同步讯息", "Sync messages")
+    val syncMessagesHint = tr("开启后自动接收新讯息、刷新会话列表与未读数；关闭时打开讯息页或下拉才刷新（来电与推送通知不受影响）。",
+        "Receive new messages and refresh chats and unread counts automatically. When off, they refresh when you open Messages or pull down (calls and push notifications still work).")
+    val syncData = tr("同步数据", "Sync data")
+    val syncDataHint = tr("开启后首页、订单、司机定位与任务自动刷新；关闭时打开页面或下拉才刷新。",
+        "Refresh home, orders, driver locations and jobs automatically. When off, they refresh when you open a page or pull down.")
+    val chatBackup = tr("聊天备份", "Chat backup")
+    val chatBackupHint = tr("把你参与的聊天记录导出成文字文件，只存在这台设备上，不会上传。附件只记录类型和文件名。卸载 App 会一并删除备份。",
+        "Exports your chats as a text file saved only on this device, never uploaded. Attachments are listed by type and name. Uninstalling the app deletes the backup.")
+    val autoBackup = tr("自动备份", "Auto backup")
+    val backupDaily = tr("每天", "Daily")
+    val backupWeekly = tr("每周", "Weekly")
+    val backupMonthly = tr("每月", "Monthly")
+    val backupNow = tr("立即备份", "Back up now")
+    val backingUp = tr("正在备份…", "Backing up…")
+    val backupDone = tr("备份完成", "Backup complete")
+    val backupFailed = tr("备份失败，请稍后再试", "Backup failed. Please try again later.")
+    val lastBackup = tr("上次备份", "Last backup")
+    val neverBackedUp = tr("还没有备份", "No backup yet")
+    val openBackup = tr("查看 / 分享备份", "View / share backup")
+    val backupFileTitle = tr("途脉 聊天备份", "Transit Pulse chat backup")
+    val backupCreatedAt = tr("备份时间", "Created")
+    val backupUnknownSender = tr("对方", "Other")
+
     companion object {
         private val zhStrings = ChatStrings(AppLanguage.ZH)
         private val enStrings = ChatStrings(AppLanguage.EN)

@@ -11,6 +11,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import kotlinx.coroutines.launch
+import com.transitpulse.core.i18n.chat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -190,7 +192,65 @@ fun SettingsScreen(session: SessionController, showCurrency: Boolean, onBack: ()
                     { session.setDisplayCurrency(currencies[it]) })
                 Text(t.displayCurrencyHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            LocalPrefsSection()
         }
+    }
+}
+
+/** 本机设置：文字大小、同步讯息 / 数据（默认关闭）、聊天本机备份（像 WhatsApp，只存在这台设备）。 */
+@Composable
+private fun LocalPrefsSection() {
+    val ch = strings.chat
+    val repo: com.transitpulse.core.data.ChatRepository = org.koin.compose.koinInject()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val openFile = com.transitpulse.designsystem.chat.rememberAttachmentOpener()
+    val me = repo.myId
+    var last by remember(me) { mutableStateOf(me?.let { com.transitpulse.designsystem.chat.ChatBackup.lastBackupAt(it) }) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    SettingsLabel(ch.textSize)
+    PlatformSegmented(listOf(ch.textSmall, ch.textMedium, ch.textLarge), AppPrefs.textSize.ordinal,
+        { AppPrefs.updateTextSize(TextSizePref.entries[it]) })
+
+    SettingsLabel(ch.syncSection)
+    PrefSwitchRow(ch.syncMessages, ch.syncMessagesHint, AppPrefs.syncMessages) { AppPrefs.updateSyncMessages(it) }
+    PrefSwitchRow(ch.syncData, ch.syncDataHint, AppPrefs.syncData) { AppPrefs.updateSyncData(it) }
+
+    SettingsLabel(ch.chatBackup)
+    PrefSwitchRow(ch.chatBackup, ch.chatBackupHint, AppPrefs.chatBackup) { AppPrefs.updateChatBackup(it) }
+    if (AppPrefs.chatBackup) {
+        Text(ch.autoBackup, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+        PlatformSegmented(listOf(ch.backupDaily, ch.backupWeekly, ch.backupMonthly), AppPrefs.backupFrequency.ordinal,
+            { AppPrefs.updateBackupFrequency(BackupFrequency.entries[it]) })
+    }
+    Text("${ch.lastBackup}：${last?.shortText() ?: ch.neverBackedUp}", style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
+    PrimaryButton(ch.backupNow, onClick = {
+        busy = true; message = null
+        scope.launch {
+            runCatching { com.transitpulse.designsystem.chat.ChatBackup.run(repo, ch) }
+                .onSuccess { message = ch.backupDone; last = me?.let { com.transitpulse.designsystem.chat.ChatBackup.lastBackupAt(it) } }
+                .onFailure { message = ch.backupFailed }
+            busy = false
+        }
+    }, modifier = Modifier.fillMaxWidth(), enabled = me != null && !busy, loading = busy)
+    if (last != null && me != null) androidx.compose.material3.OutlinedButton(onClick = {
+        com.transitpulse.designsystem.chat.ChatBackup.read(me)?.let {
+            openFile(it, com.transitpulse.designsystem.chat.ChatBackup.fileName(me), "text/plain")
+        }
+    }, modifier = Modifier.fillMaxWidth()) { Text(ch.openBackup) }
+    message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp)) }
+}
+
+@Composable
+private fun PrefSwitchRow(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(start = 4.dp, end = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        PlatformSwitch(checked, onChange)
     }
 }
 

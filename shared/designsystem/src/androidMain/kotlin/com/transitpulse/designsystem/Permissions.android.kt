@@ -41,6 +41,8 @@ actual object LocalFlags {
     private val prefs by lazy { AppContext.value.getSharedPreferences("transitpulse_flags", Context.MODE_PRIVATE) }
     actual fun get(key: String): Boolean = prefs.getBoolean(key, false)
     actual fun set(key: String, value: Boolean) { prefs.edit().putBoolean(key, value).apply() }
+    actual fun getString(key: String): String? = prefs.getString(key, null)
+    actual fun setString(key: String, value: String?) { prefs.edit().apply { if (value == null) remove(key) else putString(key, value) }.apply() }
 }
 
 actual val isAndroidPlatform: Boolean = true

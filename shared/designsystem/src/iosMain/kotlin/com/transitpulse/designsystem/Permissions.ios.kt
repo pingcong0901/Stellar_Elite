@@ -45,6 +45,10 @@ import platform.darwin.dispatch_get_main_queue
 actual object LocalFlags {
     actual fun get(key: String): Boolean = NSUserDefaults.standardUserDefaults.boolForKey(key)
     actual fun set(key: String, value: Boolean) = NSUserDefaults.standardUserDefaults.setBool(value, key)
+    actual fun getString(key: String): String? = NSUserDefaults.standardUserDefaults.stringForKey(key)
+    actual fun setString(key: String, value: String?) {
+        if (value == null) NSUserDefaults.standardUserDefaults.removeObjectForKey(key) else NSUserDefaults.standardUserDefaults.setObject(value, key)
+    }
 }
 
 actual val isAndroidPlatform: Boolean = false

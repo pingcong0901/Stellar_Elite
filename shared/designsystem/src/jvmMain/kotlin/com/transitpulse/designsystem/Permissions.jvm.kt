@@ -19,6 +19,8 @@ actual object LocalFlags {
     private val prefs = Preferences.userRoot().node("com/transitpulse")
     actual fun get(key: String): Boolean = prefs.getBoolean(key, false)
     actual fun set(key: String, value: Boolean) { prefs.putBoolean(key, value); runCatching { prefs.flush() } }
+    actual fun getString(key: String): String? = prefs.get(key, null)
+    actual fun setString(key: String, value: String?) { if (value == null) prefs.remove(key) else prefs.put(key, value); runCatching { prefs.flush() } }
 }
 
 actual val isAndroidPlatform: Boolean = false

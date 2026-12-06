@@ -222,6 +222,7 @@ private fun DriverHomeTab(state: DriverHomeState, model: DriverHomeModel, locati
         com.transitpulse.designsystem.PlatformIconButton("bell", com.transitpulse.designsystem.AppIcons.Bell,
             com.transitpulse.core.i18n.ChatStrings.of(t.language).notifications, { showNotifications = true })
     }
+    com.transitpulse.designsystem.RefreshableBox({ model.reload() }, Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { ErrorText(state.error) }
         item { DutyCard(state, locationDenied, model) }
@@ -260,6 +261,7 @@ private fun DriverHomeTab(state: DriverHomeState, model: DriverHomeModel, locati
             items(state.jobs.take(3), key = { it.id }) { job -> JobCard(job, state.plate(job.vehicleId), state.loading, model) }
         }
         item { BottomBarSpacer() }
+    }
     }
     }
 }
