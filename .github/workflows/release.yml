@@ -12,6 +12,8 @@ name: 发布安装包
 # 需要在仓库 Settings → Secrets and variables → Actions → Variables 中设置：
 #   SUPABASE_URL      https://xxxx.supabase.co
 #   SUPABASE_ANONKEY  Supabase publishable / anon key（公开密钥）
+#   FIREBASE_API_KEY / FIREBASE_PROJECT_ID / FIREBASE_SENDER_ID /
+#   FIREBASE_DRIVER_APP_ID / FIREBASE_ADMIN_APP_ID   Android 推送（Firebase 公开标识，不设置则不启用推送）
 on:
   push:
     branches: [claude/gifted-johnson-vxaodn]
