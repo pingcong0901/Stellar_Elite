@@ -21,23 +21,21 @@ enum class TextSizePref(val scale: Float) { SMALL(0.88f), MEDIUM(1f), LARGE(1.15
 enum class BackupFrequency(val days: Int) { DAILY(1), WEEKLY(7), MONTHLY(30) }
 
 /**
- * 本机设置（每台设备各自保存，不上传）：文字大小、同步开关、聊天备份。
- * 同步默认关闭：用户在设置里打开后才自动刷新（减轻服务器压力）；关闭时只在打开页面或下拉时刷新。
+ * 设置：文字大小、聊天备份保存在本机；同步讯息 / 同步数据是账号设置（保存在服务器 profiles，决定服务器保存期限）。
+ * 开启“同步数据”时，文字大小与备份设置也保存到服务器（profiles.app_settings），换设备登录后自动恢复。
  */
 object AppPrefs {
     private const val K_TEXT = "pref_text_size"
-    private const val K_SYNC_MESSAGES = "pref_sync_messages"
-    private const val K_SYNC_DATA = "pref_sync_data"
     private const val K_BACKUP = "pref_chat_backup"
     private const val K_BACKUP_FREQ = "pref_chat_backup_frequency"
 
     var textSize by mutableStateOf(runCatching { TextSizePref.valueOf(LocalFlags.getString(K_TEXT) ?: "") }.getOrDefault(TextSizePref.MEDIUM))
         private set
-    /** 同步讯息：聊天实时接收、会话列表与未读角标自动刷新。 */
-    var syncMessages by mutableStateOf(LocalFlags.get(K_SYNC_MESSAGES))
+    /** 同步讯息（账号设置，镜像自 profiles.sync_messages）。 */
+    var syncMessages by mutableStateOf(false)
         private set
-    /** 同步数据：首页、订单、定位、司机任务自动刷新。 */
-    var syncData by mutableStateOf(LocalFlags.get(K_SYNC_DATA))
+    /** 同步数据（账号设置，镜像自 profiles.sync_data）。 */
+    var syncData by mutableStateOf(false)
         private set
     var chatBackup by mutableStateOf(LocalFlags.get(K_BACKUP))
         private set
@@ -45,22 +43,34 @@ object AppPrefs {
         private set
 
     fun updateTextSize(v: TextSizePref) { textSize = v; LocalFlags.setString(K_TEXT, v.name) }
-    fun updateSyncMessages(v: Boolean) { syncMessages = v; LocalFlags.set(K_SYNC_MESSAGES, v) }
-    fun updateSyncData(v: Boolean) { syncData = v; LocalFlags.set(K_SYNC_DATA, v) }
     fun updateChatBackup(v: Boolean) { chatBackup = v; LocalFlags.set(K_BACKUP, v) }
     fun updateBackupFrequency(v: BackupFrequency) { backupFrequency = v; LocalFlags.setString(K_BACKUP_FREQ, v.name) }
+
+    /** 登录 / 资料更新后：同步开关跟随账号；开了同步数据就套用服务器上的个人设置。 */
+    fun applyProfile(p: com.transitpulse.core.model.Profile) {
+        syncMessages = p.syncMessages
+        syncData = p.syncData
+        val s = p.appSettings ?: return
+        if (!p.syncData) return
+        (s["text_size"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.let { v -> runCatching { updateTextSize(TextSizePref.valueOf(v)) } }
+        (s["chat_backup"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull()?.let { updateChatBackup(it) }
+        (s["backup_frequency"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.let { v -> runCatching { updateBackupFrequency(BackupFrequency.valueOf(v)) } }
+    }
+
+    /** 要同步到服务器的个人设置。 */
+    fun settingsJson(): kotlinx.serialization.json.JsonObject = kotlinx.serialization.json.buildJsonObject {
+        put("text_size", kotlinx.serialization.json.JsonPrimitive(textSize.name))
+        put("chat_backup", kotlinx.serialization.json.JsonPrimitive(chatBackup))
+        put("backup_frequency", kotlinx.serialization.json.JsonPrimitive(backupFrequency.name))
+    }
 }
 
-/**
- * 页面数据加载：进入页面时加载一次；打开“同步数据”（或 [messages] 时“同步讯息”）后每 [intervalMs] 自动刷新。
- */
+/** 页面数据加载：进入页面时加载一次，之后每 [intervalMs] 自动刷新。 */
 @Composable
-fun AutoRefresh(intervalMs: Long, vararg keys: Any?, messages: Boolean = false, block: suspend () -> Unit) {
-    val enabled = if (messages) AppPrefs.syncMessages else AppPrefs.syncData
+fun AutoRefresh(intervalMs: Long, vararg keys: Any?, block: suspend () -> Unit) {
     val current by rememberUpdatedState(block)
-    LaunchedEffect(enabled, *keys) {
+    LaunchedEffect(*keys) {
         current()
-        if (!enabled) return@LaunchedEffect
         while (true) {
             delay(intervalMs)
             current()
@@ -68,7 +78,7 @@ fun AutoRefresh(intervalMs: Long, vararg keys: Any?, messages: Boolean = false, 
     }
 }
 
-/** 下拉刷新（同步关闭时用户手动刷新的入口）。 */
+/** 下拉刷新。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RefreshableBox(onRefresh: suspend () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {

@@ -317,8 +317,8 @@ private fun HomeTab(
             }
         }
     }
-    // 进入页面加载一次；打开“同步数据”后每 15 秒更新订单进度，每 30 秒更新今日概况、提醒
-    AutoRefresh(15_000) { refresh(full = tick++ % 2 == 0) }
+    // 自动刷新：每 15 秒更新订单进度，每 30 秒更新今日概况、提醒
+    AutoRefresh(15_000) { refresh(full = tick++ % 2 == 0); com.transitpulse.designsystem.StartupGate.markReady() }
     if (showNotifications) { NotificationsScreen(onBack = { showNotifications = false }); return }
     val today = state.homeToday
     Column(Modifier.fillMaxSize()) {
@@ -386,7 +386,7 @@ private fun HomeTab(
 @Composable
 private fun OrdersTab(state: AdminState, model: AdminModel) {
     LaunchedEffect(Unit) { model.loadFleet() }
-    // 进入页面加载一次；打开“同步数据”后每 30 秒自动刷新
+    // 订单每 30 秒自动刷新
     AutoRefresh(30_000) { model.loadBookings() }
     OrdersScreen(state, model)
 }
@@ -405,7 +405,7 @@ private fun LocationTab() {
     var error by remember { mutableStateOf<String?>(null) }
     var loaded by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
-    // 进入页面加载一次；打开“同步数据”后每 20 秒刷新
+    // 每 20 秒刷新
     AutoRefresh(20_000, tick) {
         runCatching { repo.companyDrivers() }
             .onSuccess { rows = it; error = null }

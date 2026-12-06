@@ -78,12 +78,22 @@ fun TransitPulseAppShell(
     val scope = rememberCoroutineScope()
     val systemTag = Locale.current.language
     val systemLanguage = remember { AppLanguage.fromSystem(systemTag) }
+    // 本机存储（聊天记录、附件、通知，只存在这台设备）
+    remember {
+        if (com.transitpulse.core.data.LocalStoreHolder.store == null) com.transitpulse.core.data.LocalStoreHolder.store =
+            object : com.transitpulse.core.data.LocalStore {
+                override fun read(name: String) = LocalBackupStore.read(name)
+                override fun write(name: String, bytes: ByteArray) { LocalBackupStore.write(name, bytes) }
+                override fun delete(name: String) = LocalBackupStore.delete(name)
+            }
+        0
+    }
     val session: SessionController? = if (SupabaseConfig.Default.isConfigured) {
         val auth: AuthRepository = koinInject()
         val push: com.transitpulse.core.data.PushRepository = koinInject()
         remember(role) {
             SessionController(auth = auth, scope = scope, requiredRole = role, initialLanguage = systemLanguage,
-                beforeSignOut = { push.unregisterCurrent() })
+                beforeSignOut = { push.unregisterCurrent() }, deviceName = { platformDeviceName() })
         }
     } else null
     val state = session?.state?.collectAsState()?.value
@@ -126,6 +136,8 @@ fun TransitPulseAppShell(
                         notice = state.notice,
                     )
                     else -> {
+                        // 同步开关跟随账号；开了同步数据就套用服务器上的个人设置（要在聊天等子页面读取前完成）
+                        remember(profile.id, profile.syncMessages, profile.syncData, profile.appSettings) { AppPrefs.applyProfile(profile); 0 }
                         val reference: ReferenceRepository = koinInject()
                         var rates by remember { mutableStateOf(ExchangeRates.Empty) }
                         LaunchedEffect(profile.id) { runCatching { reference.exchangeRates() }.onSuccess { rates = it } }
@@ -140,6 +152,8 @@ fun TransitPulseAppShell(
                 }
               }
               }
+              // 启动动画：盖住登录检查与首页数据加载，数据就绪后淡出
+              if (session != null && state != null) LaunchSplash(checking = state.checking, signedIn = state.profile != null)
             }
         }
     }
@@ -192,15 +206,19 @@ fun SettingsScreen(session: SessionController, showCurrency: Boolean, onBack: ()
                     { session.setDisplayCurrency(currencies[it]) })
                 Text(t.displayCurrencyHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            LocalPrefsSection()
+            LocalPrefsSection(session)
         }
     }
 }
 
-/** 本机设置：文字大小、同步讯息 / 数据（默认关闭）、聊天本机备份（像 WhatsApp，只存在这台设备）。 */
+/**
+ * 文字大小（本机）；同步讯息 / 同步数据（账号设置，默认关闭，决定服务器保存期限）；
+ * 聊天本机备份（像 WhatsApp，只存在这台设备）；单设备登录说明。
+ */
 @Composable
-private fun LocalPrefsSection() {
+private fun LocalPrefsSection(session: SessionController) {
     val ch = strings.chat
+    val profile = session.state.collectAsState().value.profile
     val repo: com.transitpulse.core.data.ChatRepository = org.koin.compose.koinInject()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val openFile = com.transitpulse.designsystem.chat.rememberAttachmentOpener()
@@ -210,19 +228,51 @@ private fun LocalPrefsSection() {
     var message by remember { mutableStateOf<String?>(null) }
 
     SettingsLabel(ch.textSize)
+    // 开启同步数据时，个人设置一并保存到服务器（换设备登录后自动恢复）
+    fun pushSettings() { if (profile?.syncData == true) scope.launch { runCatching { session.setSync(settings = AppPrefs.settingsJson()) } } }
+    var confirmSyncOff by remember { mutableStateOf(false) }
+    var syncBusy by remember { mutableStateOf<String?>(null) }
+
     PlatformSegmented(listOf(ch.textSmall, ch.textMedium, ch.textLarge), AppPrefs.textSize.ordinal,
-        { AppPrefs.updateTextSize(TextSizePref.entries[it]) })
+        { AppPrefs.updateTextSize(TextSizePref.entries[it]); pushSettings() })
 
     SettingsLabel(ch.syncSection)
-    PrefSwitchRow(ch.syncMessages, ch.syncMessagesHint, AppPrefs.syncMessages) { AppPrefs.updateSyncMessages(it) }
-    PrefSwitchRow(ch.syncData, ch.syncDataHint, AppPrefs.syncData) { AppPrefs.updateSyncData(it) }
+    PrefSwitchRow(ch.syncMessages, ch.syncMessagesHint, profile?.syncMessages == true, enabled = syncBusy == null) { on ->
+        if (on) scope.launch { runCatching { session.setSync(messages = true) }.onFailure { message = ch.backupFailed } }
+        else confirmSyncOff = true
+    }
+    syncBusy?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp)) }
+    PrefSwitchRow(ch.syncData, ch.syncDataHint, profile?.syncData == true) { on ->
+        scope.launch { runCatching { session.setSync(data = on, settings = if (on) AppPrefs.settingsJson() else null) } }
+    }
+    if (confirmSyncOff) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirmSyncOff = false },
+        title = { Text(ch.syncOffConfirmTitle) },
+        text = { Text(ch.syncOffConfirm) },
+        confirmButton = {
+            TextButton(onClick = {
+                confirmSyncOff = false
+                syncBusy = ch.savingToDevice
+                scope.launch {
+                    // 先把服务器上的记录与附件存到本机，再关闭（之后服务器送达后删除）
+                    val n = runCatching { repo.saveAllToDevice(attachments = true) { syncBusy = "${ch.savingToDevice} $it" } }
+                    if (n.isSuccess) {
+                        runCatching { session.setSync(messages = false) }
+                        message = ch.savedToDevice(n.getOrDefault(0))
+                    } else message = ch.backupFailed
+                    syncBusy = null
+                }
+            }) { Text(ch.turnOffSync) }
+        },
+        dismissButton = { TextButton(onClick = { confirmSyncOff = false }) { Text(ch.cancel) } },
+    )
 
     SettingsLabel(ch.chatBackup)
-    PrefSwitchRow(ch.chatBackup, ch.chatBackupHint, AppPrefs.chatBackup) { AppPrefs.updateChatBackup(it) }
+    PrefSwitchRow(ch.chatBackup, ch.chatBackupHint, AppPrefs.chatBackup) { AppPrefs.updateChatBackup(it); pushSettings() }
     if (AppPrefs.chatBackup) {
         Text(ch.autoBackup, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
         PlatformSegmented(listOf(ch.backupDaily, ch.backupWeekly, ch.backupMonthly), AppPrefs.backupFrequency.ordinal,
-            { AppPrefs.updateBackupFrequency(BackupFrequency.entries[it]) })
+            { AppPrefs.updateBackupFrequency(BackupFrequency.entries[it]); pushSettings() })
     }
     Text("${ch.lastBackup}：${last?.shortText() ?: ch.neverBackedUp}", style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
@@ -241,16 +291,22 @@ private fun LocalPrefsSection() {
         }
     }, modifier = Modifier.fillMaxWidth()) { Text(ch.openBackup) }
     message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp)) }
+
+    SettingsLabel(ch.currentDevice)
+    Text(listOfNotNull(profile?.activeDevice ?: platformDeviceName()).joinToString(), style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.padding(start = 4.dp))
+    Text(ch.singleDeviceNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp))
 }
 
 @Composable
-private fun PrefSwitchRow(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun PrefSwitchRow(title: String, hint: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(start = 4.dp, end = 12.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        PlatformSwitch(checked, onChange)
+        PlatformSwitch(checked, onChange, enabled)
     }
 }
 

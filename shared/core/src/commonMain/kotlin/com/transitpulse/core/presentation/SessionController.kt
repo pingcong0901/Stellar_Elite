@@ -42,7 +42,13 @@ class SessionController(
     initialLanguage: AppLanguage = AppLanguage.ZH,
     /** 退出登录前执行（例如注销本机推送令牌）；失败不影响退出。 */
     private val beforeSignOut: suspend () -> Unit = {},
+    /** 本机设备名（单设备登录时记录，如“Pixel 8”）。 */
+    private val deviceName: () -> String = { "" },
 ) {
+    /** 刚在这台设备登录（登录 / 注册成功后登记为当前设备，其他设备被踢出）。 */
+    private var claimOnLoad = false
+    private var watchJob: kotlinx.coroutines.Job? = null
+
     /** 系统语言：没有手动指定语言时使用。 */
     private val systemLanguage = initialLanguage
     private val _state = MutableStateFlow(SessionState(language = initialLanguage))
@@ -56,18 +62,18 @@ class SessionController(
         }
     }
 
-    fun signIn(email: String, password: String) = run { auth.signIn(email, password) }
+    fun signIn(email: String, password: String) = run { claimOnLoad = true; auth.signIn(email, password) }
 
     fun signUp(email: String, password: String, fullName: String, phoneE164: String) =
-        run { auth.signUp(email, password, fullName, phoneE164, requiredRole, _state.value.language, legalAccepted = true); afterSignUp() }
+        run { claimOnLoad = true; auth.signUp(email, password, fullName, phoneE164, requiredRole, _state.value.language, legalAccepted = true); afterSignUp() }
 
     /** 后台端：企业老板注册（企业资料与 KYC 之后在设置里填写）。 */
     fun signUpCompany(email: String, password: String, nickname: String, phoneE164: String) =
-        run { auth.signUpCompany(email, password, nickname, phoneE164, legalAccepted = true); afterSignUp() }
+        run { claimOnLoad = true; auth.signUpCompany(email, password, nickname, phoneE164, legalAccepted = true); afterSignUp() }
 
     /** 后台端：管理者凭老板的邀请码注册。 */
     fun signUpManager(email: String, password: String, fullName: String, phoneE164: String, inviteCode: String) =
-        run { auth.signUpManager(email, password, fullName, phoneE164, inviteCode, legalAccepted = true); afterSignUp() }
+        run { claimOnLoad = true; auth.signUpManager(email, password, fullName, phoneE164, inviteCode, legalAccepted = true); afterSignUp() }
 
     /** 忘记密码：发送重置邮件。 */
     fun sendPasswordReset(email: String) = run {
@@ -109,6 +115,36 @@ class SessionController(
 
     fun signOut() = run { runCatching { beforeSignOut() }; auth.signOut() }
 
+    /** 同步讯息 / 同步数据开关与个人设置（同步数据开启时保存到服务器）。传 null 的项不变。 */
+    suspend fun setSync(messages: Boolean? = null, data: Boolean? = null, settings: kotlinx.serialization.json.JsonObject? = null) {
+        val profile = _state.value.profile ?: return
+        auth.setSyncSettings(messages, data, settings)
+        val dataOn = data ?: profile.syncData
+        _state.update {
+            it.copy(profile = it.profile?.copy(syncMessages = messages ?: profile.syncMessages, syncData = dataOn,
+                appSettings = if (dataOn) settings ?: profile.appSettings else null))
+        }
+    }
+
+    /** 账号已在其他设备登录：本机退出并提示。 */
+    private suspend fun kickedOut() {
+        watchJob?.cancel()
+        runCatching { auth.signOut() }
+        _state.update { SessionState(checking = false, language = it.language, error = com.transitpulse.core.i18n.ChatStrings.of(it.language).signedInElsewhere) }
+    }
+
+    /** 每分钟确认这台设备仍是当前登录设备。 */
+    private fun watchSession() {
+        if (watchJob?.isActive == true) return
+        watchJob = scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(60_000)
+                if (_state.value.profile == null) break
+                if (runCatching { auth.isActiveSession() }.getOrDefault(true) == false) { kickedOut(); break }
+            }
+        }
+    }
+
     /** 个人资料改动后重新读取（昵称、头像等）。 */
     fun refreshProfile() { scope.launch { loadProfile() } }
 
@@ -120,8 +156,19 @@ class SessionController(
                 auth.signOut()
                 _state.update { SessionState(checking = false, language = systemLanguage, error = it.strings.wrongRole(profile.role)) }
             }
-            else -> _state.update {
-                it.copy(checking = false, loading = false, profile = profile, error = null, language = profile.preferredLanguage ?: systemLanguage)
+            else -> {
+                // 单设备登录：刚登录（或旧版本升级后尚未登记）→ 登记为当前设备；否则确认没有在其他设备登录
+                if (claimOnLoad || profile.activeSessionId == null) {
+                    claimOnLoad = false
+                    runCatching { auth.claimDevice(deviceName()) }
+                } else if (runCatching { auth.isActiveSession() }.getOrDefault(true) == false) {
+                    kickedOut()
+                    return
+                }
+                _state.update {
+                    it.copy(checking = false, loading = false, profile = profile, error = null, language = profile.preferredLanguage ?: systemLanguage)
+                }
+                watchSession()
             }
         }
     }

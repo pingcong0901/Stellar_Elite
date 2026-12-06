@@ -235,6 +235,9 @@ class ChatStrings private constructor(val language: AppLanguage) {
     val chatNotAllowed = tr("无法和这位用户聊天", "You can't chat with this user")
     val chatBlocked = tr("对方已拉黑你，或你已拉黑对方", "This chat is blocked")
 
+    val signedInElsewhere = tr("你的账号已在其他设备登录，这台设备已退出。如果不是你本人操作，请尽快修改密码。",
+        "Your account was signed in on another device, so this device has been signed out. If this wasn't you, change your password now.")
+
     // 设置：文字大小、同步、聊天本机备份
     val textSize = tr("文字大小", "Text size")
     val textSmall = tr("小", "Small")
@@ -242,11 +245,19 @@ class ChatStrings private constructor(val language: AppLanguage) {
     val textLarge = tr("大", "Large")
     val syncSection = tr("同步", "Sync")
     val syncMessages = tr("同步讯息", "Sync messages")
-    val syncMessagesHint = tr("开启后自动接收新讯息、刷新会话列表与未读数；关闭时打开讯息页或下拉才刷新（来电与推送通知不受影响）。",
-        "Receive new messages and refresh chats and unread counts automatically. When off, they refresh when you open Messages or pull down (calls and push notifications still work).")
+    val syncMessagesHint = tr("开启后聊天记录、照片、视频和文件保存在服务器，换手机登录也能看到（保存 3 个月后压缩，6 个月后删除，可申请恢复，满 9 个月永久删除）。关闭时服务器只负责转送，对方收到后删除，记录只保存在这台设备。",
+        "Chats, photos, videos and files are kept on the server so you can see them after switching phones (compressed after 3 months, deleted after 6 months but restorable on request, permanently deleted at 9 months). When off, the server only relays messages and deletes them after delivery; history stays on this device only.")
     val syncData = tr("同步数据", "Sync data")
-    val syncDataHint = tr("开启后首页、订单、司机定位与任务自动刷新；关闭时打开页面或下拉才刷新。",
-        "Refresh home, orders, driver locations and jobs automatically. When off, they refresh when you open a page or pull down.")
+    val syncDataHint = tr("开启后通知和个人设置（文字大小、备份设置）保存在服务器，换手机登录自动恢复（通知保存 6 个月，可申请恢复，满 9 个月永久删除）。关闭时服务器只保存 30 天通知，其余只在这台设备。订单、行程等公司营业记录不受影响。",
+        "Notifications and personal settings (text size, backup) are kept on the server and restored when you switch phones (notifications kept 6 months, restorable on request, permanently deleted at 9 months). When off, the server keeps notifications for 30 days only; the rest stays on this device. Company records such as orders and trips are not affected.")
+    val syncOffConfirmTitle = tr("关闭同步讯息？", "Turn off message sync?")
+    val syncOffConfirm = tr("关闭后会先把服务器上的聊天记录和附件保存到这台设备，之后服务器在对方收到讯息后删除。换手机时旧记录不会出现，除非你用聊天备份自行保存。",
+        "Your chat history and attachments will first be saved to this device. After that, the server deletes messages once they are delivered. Old chats won't appear on a new phone unless you keep your own backup.")
+    val turnOffSync = tr("保存并关闭", "Save and turn off")
+    val savingToDevice = tr("正在保存到本机…", "Saving to this device…")
+    fun savedToDevice(n: Int) = tr("已保存 $n 条讯息到本机", "Saved $n messages to this device")
+    val singleDeviceNote = tr("一个账号只能在一台设备登录；在新设备登录后，这台设备会自动退出。", "An account can be signed in on one device only. Signing in on a new device signs this one out.")
+    val currentDevice = tr("当前设备", "This device")
     val chatBackup = tr("聊天备份", "Chat backup")
     val chatBackupHint = tr("把你参与的聊天记录导出成文字文件，只存在这台设备上，不会上传。附件只记录类型和文件名。卸载 App 会一并删除备份。",
         "Exports your chats as a text file saved only on this device, never uploaded. Attachments are listed by type and name. Uninstalling the app deletes the backup.")

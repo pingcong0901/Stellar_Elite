@@ -64,7 +64,11 @@ jobs:
             -f supabase/migrations/20261220000000_custom_user_code.sql \
             -f supabase/tests/custom_user_code_test.sql \
             -f supabase/migrations/20261221000000_profile_details_trip_progress.sql \
-            -f supabase/tests/profile_trip_progress_test.sql
+            -f supabase/tests/profile_trip_progress_test.sql \
+            -f supabase/migrations/20261222000000_sync_single_device.sql \
+            -f supabase/tests/sync_single_device_test.sql \
+            -f supabase/migrations/20261222000100_legal_v1_4.sql \
+            -f supabase/tests/legal_v1_4_test.sql
 
   build:
     name: 编译三端 + 单元测试

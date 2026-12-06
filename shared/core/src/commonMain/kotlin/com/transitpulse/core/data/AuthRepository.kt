@@ -1,5 +1,11 @@
 package com.transitpulse.core.data
 
+import io.github.jan.supabase.postgrest.postgrest
+
+import kotlinx.serialization.json.JsonNull
+
+import kotlinx.serialization.json.JsonPrimitive
+
 import com.transitpulse.core.model.AppLanguage
 import com.transitpulse.core.model.Currency
 import com.transitpulse.core.model.Profile
@@ -144,6 +150,24 @@ class AuthRepository(private val supabase: SupabaseClient) {
     }
 
     suspend fun signOut() = supabase.auth.signOut()
+
+    /** 单设备登录：让其他设备的登录失效，并把本机登记为当前设备。 */
+    suspend fun claimDevice(device: String) {
+        runCatching { supabase.auth.signOut(io.github.jan.supabase.auth.SignOutScope.OTHERS) }
+        supabase.postgrest.rpc("claim_device", buildJsonObject { put("p_device", device) })
+    }
+
+    /** 这台设备是否仍是当前登录设备（false = 已在其他设备登录）。 */
+    suspend fun isActiveSession(): Boolean = supabase.postgrest.rpc("is_active_session").decodeAs()
+
+    /** 同步开关与个人设置（传 null 的项不变）。 */
+    suspend fun setSyncSettings(messages: Boolean?, data: Boolean?, settings: kotlinx.serialization.json.JsonObject?) {
+        supabase.postgrest.rpc("set_sync_settings", buildJsonObject {
+            put("p_messages", messages?.let(::JsonPrimitive) ?: JsonNull)
+            put("p_data", data?.let(::JsonPrimitive) ?: JsonNull)
+            put("p_settings", settings ?: JsonNull)
+        })
+    }
 
     suspend fun currentProfile(): Profile? {
         val uid = currentUserId ?: return null

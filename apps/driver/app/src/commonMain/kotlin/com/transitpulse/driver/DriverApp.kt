@@ -143,6 +143,8 @@ private fun DriverHome(profile: Profile, session: SessionController) {
     val model = remember { DriverHomeModel(driversRepo, ordersRepo, fleetRepo, authRepo, companyRepo, locationRepo, operationsRepo, scope) { currentStrings } }
     val state by model.state.collectAsState()
     LaunchedEffect(Unit) { model.refresh() }
+    // 首页数据加载完成后启动动画淡出
+    LaunchedEffect(state.loaded) { if (state.loaded) com.transitpulse.designsystem.StartupGate.markReady() }
 
     // 认证状态：未完成时点功能会弹窗引导去认证（页面本身照常显示）
     val verificationRepo: VerificationRepository = koinInject()

@@ -1,5 +1,7 @@
 package com.transitpulse.core.data
 
+import io.github.jan.supabase.auth.auth
+
 import io.ktor.client.statement.bodyAsText
 import io.github.jan.supabase.functions.functions
 import com.transitpulse.core.model.AppNotification
@@ -70,11 +72,16 @@ class SubscriptionRepository(private val supabase: SupabaseClient) {
 /** 站内讯息与到期提醒。 */
 class MessageRepository(private val supabase: SupabaseClient) {
 
-    suspend fun notifications(limit: Long = 100): List<AppNotification> =
-        supabase.from(Db.NOTIFICATIONS).select {
+    private fun localCache(): NotificationLocalCache? = supabase.auth.currentUserOrNull()?.id?.let { NotificationLocalCache(it) }
+
+    /** 通知：服务器上的 + 本机保存的较早通知（关闭“同步数据”时服务器只保存 30 天）。 */
+    suspend fun notifications(limit: Long = 100): List<AppNotification> {
+        val server = supabase.from(Db.NOTIFICATIONS).select {
             order("created_at", Order.DESCENDING)
             limit(limit)
-        }.decodeList()
+        }.decodeList<AppNotification>()
+        return localCache()?.merge(server, limit.toInt()) ?: server
+    }
 
     suspend fun alerts(): List<ExpiryAlert> = supabase.postgrest.rpc(Db.RPC_MY_ALERTS).decodeList()
 
@@ -84,6 +91,7 @@ class MessageRepository(private val supabase: SupabaseClient) {
         supabase.postgrest.rpc(Db.RPC_MARK_READ, buildJsonObject {
             ids?.let { put("p_ids", JsonArray(it.map(::JsonPrimitive))) }
         })
+        if (ids == null) localCache()?.markAllRead(kotlinx.datetime.Instant.fromEpochMilliseconds(kotlin.time.Clock.System.now().toEpochMilliseconds()))
     }
 }
 

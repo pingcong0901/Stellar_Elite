@@ -55,40 +55,47 @@ fun ChatHost(content: @Composable () -> Unit) {
     val nav = remember { ChatNavigator() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
-    LaunchedEffect(Unit) { runCatching { repo.markDelivered() } }
     ChatAutoBackup()
 
-    // 实时连接：打开“同步讯息”后常驻；关闭时只在聊天窗打开期间连接（其余靠打开页面 / 下拉刷新与推送通知）
-    val live = com.transitpulse.designsystem.AppPrefs.syncMessages || nav.open != null || nav.call != null
-    LaunchedEffect(live) {
-        if (!live) return@LaunchedEffect
-        // 实时连接偶尔断开：断开后 5 秒重连
-        while (true) {
-            runCatching {
-                repo.events().collect { e ->
-                    nav.events.tryEmit(e)
-                    when (e) {
-                        is ChatEvent.Message -> {
-                            if (e.message.senderId != repo.myId) runCatching { repo.markDelivered() }
-                            nav.listVersion++
+    // 关闭“同步讯息”时服务器送达 24 小时后删除：启动时把最近的讯息与附件存到本机
+    // 先存本机再回报“已送达”（服务器以送达时间计算删除）
+    LaunchedEffect(Unit) {
+        if (!com.transitpulse.designsystem.AppPrefs.syncMessages) runCatching { repo.saveAllToDevice(attachments = true, maxPerChat = 200) }
+        runCatching { repo.markDelivered() }
+    }
+
+    LaunchedEffect(Unit) {
+        launch {
+            // 实时连接偶尔断开：断开后 5 秒重连
+            while (true) {
+                runCatching {
+                    repo.events().collect { e ->
+                        nav.events.tryEmit(e)
+                        when (e) {
+                            is ChatEvent.Message -> {
+                                repo.keepLocally(listOf(e.message))
+                                if (e.message.senderId != repo.myId) {
+                                    runCatching { repo.markDelivered() }
+                                    if (!com.transitpulse.designsystem.AppPrefs.syncMessages) scope.launch { repo.keepAttachment(e.message) }
+                                }
+                                nav.listVersion++
+                            }
+                            is ChatEvent.CallChanged -> {
+                                val c = e.call
+                                if (c.calleeId == repo.myId && c.status == CallStatus.RINGING && nav.call == null) nav.showCall(c, "")
+                                if (nav.call?.id == c.id) nav.call = c
+                            }
+                            is ChatEvent.Receipt -> {}
                         }
-                        is ChatEvent.CallChanged -> {
-                            val c = e.call
-                            if (c.calleeId == repo.myId && c.status == CallStatus.RINGING && nav.call == null) nav.showCall(c, "")
-                            if (nav.call?.id == c.id) nav.call = c
-                        }
-                        is ChatEvent.Receipt -> {}
                     }
                 }
+                delay(5_000)
             }
-            delay(5_000)
         }
-    }
-    // 来电兜底查询（来电同时有推送通知）：同步讯息开启时每 8 秒，关闭时每 20 秒
-    LaunchedEffect(live) {
+        // 兜底：实时推送没到时每 8 秒查一次来电
         while (true) {
             if (nav.call == null) runCatching { repo.incomingCall() }.getOrNull()?.let { nav.showCall(it, "") }
-            delay(if (live) 8_000 else 20_000)
+            delay(8_000)
         }
     }
 

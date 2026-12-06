@@ -12,6 +12,7 @@ import com.transitpulse.core.model.ChatReceipts
 import com.transitpulse.core.model.ConversationMember
 import com.transitpulse.core.model.ConversationSummary
 import com.transitpulse.core.model.NewChatMessage
+import com.transitpulse.core.model.toMessage
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.functions.functions
@@ -78,9 +79,29 @@ class ChatRepository(private val supabase: SupabaseClient) {
 
     val myId: String? get() = supabase.auth.currentUserOrNull()?.id
 
+    /** 本机聊天记录（WhatsApp 式：关闭“同步讯息”时服务器送达后删除，记录与附件保存在本机）。 */
+    private var local: ChatLocalCache? = null
+    private fun localCache(): ChatLocalCache? {
+        val me = myId ?: return null
+        return local?.takeIf { it.userId == me } ?: ChatLocalCache(me).also { local = it }
+    }
+
+    /** 收到 / 发出的讯息写进本机。 */
+    suspend fun keepLocally(messages: List<ChatMessage>) { localCache()?.save(messages) }
+
     // ---------- 会话 ----------
 
-    suspend fun conversations(): List<ConversationSummary> = supabase.postgrest.rpc("my_conversations").decodeList()
+    suspend fun conversations(): List<ConversationSummary> {
+        val list = supabase.postgrest.rpc("my_conversations").decodeList<ConversationSummary>()
+        val cache = localCache() ?: return list
+        // 服务器上已删除的最后一条讯息（只剩类型）：用本机记录补上正文
+        return list.map { c ->
+            if (c.lastBody == null && c.lastKind != null) {
+                val last = cache.last(c.id)
+                if (last != null && last.createdAt == c.lastMessageAt) c.copy(lastBody = last.body) else c
+            } else c
+        }
+    }
 
     // ---------- 全平台查找、官方客服、拉黑、举报 ----------
 
@@ -148,9 +169,9 @@ class ChatRepository(private val supabase: SupabaseClient) {
 
     // ---------- 讯息 ----------
 
-    /** 最新的 [limit] 条（[before] 不为空时取更早的），按时间从旧到新返回。 */
-    suspend fun messages(conversationId: String, before: Instant? = null, limit: Long = 50): List<ChatMessage> =
-        supabase.from(CHAT_MESSAGES).select {
+    /** 最新的 [limit] 条（[before] 不为空时取更早的），按时间从旧到新返回；服务器 + 本机记录合并。 */
+    suspend fun messages(conversationId: String, before: Instant? = null, limit: Long = 50): List<ChatMessage> {
+        val server = supabase.from(CHAT_MESSAGES).select {
             filter {
                 eq("conversation_id", conversationId)
                 if (before != null) lt("created_at", before.toString())
@@ -158,6 +179,50 @@ class ChatRepository(private val supabase: SupabaseClient) {
             order("created_at", SortOrder.DESCENDING)
             limit(limit)
         }.decodeList<ChatMessage>().reversed()
+        val cache = localCache() ?: return server
+        cache.save(server)
+        val kept = cache.load(conversationId, before, limit.toInt())
+        return (kept.filter { k -> server.none { it.id == k.id } } + server)
+            .sortedBy { it.createdAt }.takeLast(limit.toInt())
+    }
+
+    /**
+     * 把服务器上的讯息与附件全部存到本机（关闭“同步讯息”前，以及启动时补存尚未下载的附件）。
+     * [attachments] 为 false 时只存文字记录。返回存下的讯息数。
+     */
+    suspend fun saveAllToDevice(attachments: Boolean = true, maxPerChat: Int = 5_000, onProgress: (Int) -> Unit = {}): Int {
+        val cache = localCache() ?: return 0
+        var total = 0
+        for (conv in supabase.postgrest.rpc("my_conversations").decodeList<ConversationSummary>()) {
+            var before: Instant? = null
+            var n = 0
+            while (n < maxPerChat) {
+                val page = supabase.from(CHAT_MESSAGES).select {
+                    filter {
+                        eq("conversation_id", conv.id)
+                        if (before != null) lt("created_at", before.toString())
+                    }
+                    order("created_at", SortOrder.DESCENDING)
+                    limit(minOf(500, maxPerChat).toLong())
+                }.decodeList<ChatMessage>()
+                if (page.isEmpty()) break
+                cache.save(page)
+                if (attachments) page.forEach { m -> m.attachmentPath?.let { p -> if (!cache.hasFile(p)) runCatching { download(p) } } }
+                n += page.size; total += page.size
+                onProgress(total)
+                before = page.last().createdAt ?: break
+                if (page.size < minOf(500, maxPerChat)) break
+            }
+        }
+        return total
+    }
+
+    /** 收到新讯息时立即下载附件到本机（服务器送达后 24 小时删除）。 */
+    suspend fun keepAttachment(message: ChatMessage) {
+        val cache = localCache() ?: return
+        val p = message.attachmentPath ?: return
+        if (!cache.hasFile(p)) runCatching { download(p) }
+    }
 
     suspend fun markRead(conversationId: String) {
         supabase.postgrest.rpc("mark_conversation_read", buildJsonObject { put("p_conversation", conversationId) })
@@ -181,6 +246,8 @@ class ChatRepository(private val supabase: SupabaseClient) {
 
     /** 放进待发队列并立即尝试发送；失败（没网）就一直重试，界面显示时钟。 */
     fun send(message: NewChatMessage, bytes: ByteArray? = null) {
+        // 自己发出的讯息与附件先存本机（对方收到后服务器可能删除）
+        if (bytes != null && message.attachmentPath != null) localCache()?.saveFile(message.attachmentPath, bytes)
         _outbox.update { it + OutgoingMessage(message, bytes) }
         scope.launch { flush() }
     }
@@ -220,6 +287,7 @@ class ChatRepository(private val supabase: SupabaseClient) {
         }
         // 重复补发不会产生两条（主键冲突时忽略）
         supabase.from(CHAT_MESSAGES).upsert(m) { ignoreDuplicates = true; onConflict = "id" }
+        localCache()?.save(listOf(m.toMessage(kotlin.time.Clock.System.now())))
     }
 
     // ---------- 附件 ----------
@@ -230,7 +298,8 @@ class ChatRepository(private val supabase: SupabaseClient) {
     /** 下载附件（内存缓存最近约 60MB）。 */
     suspend fun download(path: String): ByteArray {
         cache[path]?.let { return it }
-        val bytes = supabase.storage.from(BUCKET).downloadAuthenticated(path)
+        val saved = localCache()?.file(path)
+        val bytes = saved ?: supabase.storage.from(BUCKET).downloadAuthenticated(path).also { localCache()?.saveFile(path, it) }
         cache[path] = bytes
         cacheBytes += bytes.size
         while (cacheBytes > 60L * 1024 * 1024 && cache.size > 1) {
@@ -240,7 +309,7 @@ class ChatRepository(private val supabase: SupabaseClient) {
         return bytes
     }
 
-    fun cached(path: String): ByteArray? = cache[path]
+    fun cached(path: String): ByteArray? = cache[path] ?: localCache()?.file(path)?.also { cache[path] = it }
 
     suspend fun signedUrl(path: String): String = supabase.storage.from(BUCKET).createSignedUrl(path, 1.hours)
 

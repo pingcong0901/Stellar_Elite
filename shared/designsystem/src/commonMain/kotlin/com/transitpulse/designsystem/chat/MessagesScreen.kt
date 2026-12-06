@@ -114,8 +114,8 @@ fun MessagesScreen(onChanged: () -> Unit = {}, platform: Boolean = false) {
             .onFailure { error = it.toUserMessage(t) }
         loaded = true
     }
-    // 进入页面加载一次；打开“同步讯息”后每 20 秒刷新
-    com.transitpulse.designsystem.AutoRefresh(20_000, version, messages = true) { reload() }
+    // 进入页面加载一次，之后每 20 秒刷新
+    com.transitpulse.designsystem.AutoRefresh(20_000, version) { reload() }
 
     if (showReports) { ReportsScreen { showReports = false }; return }
     if (showNotifications) { NotificationsScreen(onBack = { showNotifications = false }, onChanged = onChanged); return }

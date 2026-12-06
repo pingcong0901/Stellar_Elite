@@ -24,6 +24,14 @@ data class Profile(
     /** 企业后台角色：老板 / 管理者；只有企业后台账号有值。 */
     @SerialName("company_role") val companyRole: CompanyRole? = null,
     @SerialName("created_at") val createdAt: Instant? = null,
+    /** 同步讯息：开启后聊天记录保存在服务器（换设备可看到）；关闭时服务器送达后删除，只存在本机。 */
+    @SerialName("sync_messages") val syncMessages: Boolean = false,
+    /** 同步数据：开启后通知与个人设置保存在服务器。 */
+    @SerialName("sync_data") val syncData: Boolean = false,
+    @SerialName("app_settings") val appSettings: kotlinx.serialization.json.JsonObject? = null,
+    /** 单设备登录：当前登录会话（为空 = 尚未登记）。 */
+    @SerialName("active_session_id") val activeSessionId: String? = null,
+    @SerialName("active_device") val activeDevice: String? = null,
 ) {
     /**
      * 企业老板：可管理订阅与员工（权限以数据库 is_company_owner() 为准，这里只决定界面显示）。
