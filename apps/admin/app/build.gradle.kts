@@ -35,6 +35,8 @@ kotlin {
         commonMain.dependencies {
             api(project(":shared:designsystem"))
         }
+        // 通话音视频的 Swift 桥接（TrtcEngine / TrtcBridge），两端共用同一份源码
+        iosMain.configure { kotlin.srcDir(rootProject.file("shared/ios-bridge/kotlin")) }
         androidMain.dependencies {
             // 定位页内嵌 Google 地图（Key 由 androidApp 的 manifest 提供）
             implementation(libs.google.maps.compose)

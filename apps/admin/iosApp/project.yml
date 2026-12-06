@@ -12,6 +12,10 @@ packages:
   GoogleMaps:
     url: https://github.com/googlemaps/ios-maps-sdk
     exactVersion: 9.4.0
+  # 通话音视频：腾讯云官方 Swift Package（TRTC 精简版，支持 iOS 12+）
+  TRTC:
+    url: https://github.com/Tencent-RTC/TRTC_SwiftPM
+    exactVersion: 13.6.21648
 settings:
   base:
     MARKETING_VERSION: "1.0.0"      # CI 打包时覆盖为 1.0.<构建号>
@@ -20,10 +24,13 @@ targets:
   iosApp:
     type: application
     platform: iOS
-    sources: [iosApp]
+    # TrtcCallEngine.swift 与司机端共用
+    sources: [iosApp, ../../../shared/ios-bridge/swift]
     dependencies:
       - package: GoogleMaps
         product: GoogleMaps
+      - package: TRTC
+        product: TRTC_SwiftPM
     scheme: {}
     info:
       path: iosApp/Info.plist
@@ -42,6 +49,8 @@ targets:
         NSPhotoLibraryUsageDescription: 用于从相册选择证件照片完成认证，以及在聊天中发送照片和视频。
         NSMicrophoneUsageDescription: 用于在聊天中录制语音讯息、录制小视频，以及语音 / 视频通话。
         NSLocationWhenInUseUsageDescription: 定位页地图默认显示你当前的位置（只在本机显示）；在聊天中你可以主动发送或共享位置给对方。除此之外不会上传或保存你的位置。
+        # 通话中切到后台时声音不断（腾讯云 TRTC）
+        UIBackgroundModes: [audio]
         UILaunchScreen: {}
         # Compose Multiplatform 要求：允许 120Hz 刷新，缺少时运行即报错
         CADisableMinimumFrameDurationOnPhone: true

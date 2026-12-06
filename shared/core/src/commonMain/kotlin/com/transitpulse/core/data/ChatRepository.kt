@@ -1,6 +1,7 @@
 package com.transitpulse.core.data
 
 import com.transitpulse.core.model.Call
+import com.transitpulse.core.model.CallCredential
 import com.transitpulse.core.model.CallKind
 import com.transitpulse.core.model.BlockedUser
 import com.transitpulse.core.model.ChatContact
@@ -297,6 +298,12 @@ class ChatRepository(private val supabase: SupabaseClient) {
 
     suspend fun call(callId: String): Call? =
         supabase.from(CALLS).select { filter { eq("id", callId) } }.decodeList<Call>().firstOrNull()
+
+    /** 音视频进房凭证；只有通话双方、且通话仍在响铃 / 已接通时才能拿到。 */
+    suspend fun callCredential(callId: String): CallCredential {
+        val body = supabase.functions.invoke("trtc-usersig", buildJsonObject { put("callId", callId) }).bodyAsText()
+        return json.decodeFromString<CallCredential>(body)
+    }
 
     // ---------- 实时 ----------
 

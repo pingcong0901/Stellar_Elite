@@ -14,6 +14,8 @@ android {
         applicationId = "com.transitpulse.admin"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
+        // 只打包手机用的 ARM 原生库（腾讯云 TRTC 的 x86 库只用于模拟器，去掉可减小约一半体积）
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         versionCode = stellarBuild
         versionName = "0.1.$stellarBuild"
         manifestPlaceholders["appLabel"] = "途脉后台"

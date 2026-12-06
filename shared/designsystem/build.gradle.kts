@@ -46,6 +46,8 @@ kotlin {
             implementation(libs.androidx.camera.lifecycle)
             implementation(libs.androidx.camera.video)
             implementation(libs.androidx.camera.view)
+            // 通话音视频（腾讯云 TRTC）
+            implementation(libs.tencent.trtc)
         }
     }
 }

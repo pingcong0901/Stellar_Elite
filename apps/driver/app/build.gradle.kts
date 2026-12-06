@@ -35,6 +35,8 @@ kotlin {
         commonMain.dependencies {
             api(project(":shared:designsystem"))
         }
+        // 通话音视频的 Swift 桥接（TrtcEngine / TrtcBridge），两端共用同一份源码
+        iosMain.configure { kotlin.srcDir(rootProject.file("shared/ios-bridge/kotlin")) }
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutines.swing)

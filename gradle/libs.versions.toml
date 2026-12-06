@@ -17,6 +17,8 @@ supabase = "3.9.0"
 koin = "4.2.2"
 filekit = "0.17.1"
 camerax = "1.6.2"
+# 腾讯云 TRTC 音视频（Android）；iOS 用同版本线的 Swift Package Tencent-RTC/TRTC_SwiftPM（见 apps/*/iosApp/project.yml）
+trtc = "13.6.0.20747"
 
 [libraries]
 google-maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "maps-compose" }
@@ -46,6 +48,8 @@ androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.r
 androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
 androidx-camera-video = { module = "androidx.camera:camera-video", version.ref = "camerax" }
 androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
+
+tencent-trtc = { module = "com.tencent.liteav:LiteAVSDK_TRTC", version.ref = "trtc" }
 
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
 

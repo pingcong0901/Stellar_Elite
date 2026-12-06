@@ -199,6 +199,16 @@ data class Call(
     @SerialName("ended_at") val endedAt: Instant? = null,
 )
 
+/** 腾讯云 TRTC 进房凭证（由 Edge Function `trtc-usersig` 签发，只给本次通话双方；房间号是别人猜不到的字符串）。 */
+@Serializable
+data class CallCredential(
+    val sdkAppId: Int,
+    val userId: String,
+    val userSig: String,
+    val roomId: String,
+    val expiresIn: Int = 0,
+)
+
 /**
  * 讯息对发送者的状态：
  * 时钟 = 还没发出（本机待发）；1 勾 = 已到服务器、对方还没收到；2 勾 = 对方已收到未读；蓝色 2 勾 = 对方已读。

@@ -7,6 +7,8 @@ import AdminApp
 @main
 struct TransitPulseApp: App {
     init() {
+        // 通话音视频（腾讯云 TRTC），实现见 shared/ios-bridge/swift/TrtcCallEngine.swift
+        TrtcBridge.shared.install(engine: TrtcCallEngine())
         // Google 地图 Key 由打包时的 MAPS_API_KEY_IOS 写入 Info.plist；没有 Key 时定位页只显示列表
         if let key = Bundle.main.object(forInfoDictionaryKey: "GMSApiKey") as? String,
            !key.isEmpty, !key.hasPrefix("$") {

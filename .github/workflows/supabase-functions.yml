@@ -38,5 +38,6 @@ jobs:
           npx -y supabase@2.122.1 functions deploy places --project-ref "$PROJECT_REF" --use-api
           npx -y supabase@2.122.1 functions deploy static-map --project-ref "$PROJECT_REF" --use-api
           npx -y supabase@2.122.1 functions deploy privacy-purge --project-ref "$PROJECT_REF" --use-api
+          npx -y supabase@2.122.1 functions deploy trtc-usersig --project-ref "$PROJECT_REF" --use-api
           # 开放 API 用 x-api-key 认证（数据库函数校验），不使用登录令牌
           npx -y supabase@2.122.1 functions deploy company-api --project-ref "$PROJECT_REF" --use-api --no-verify-jwt

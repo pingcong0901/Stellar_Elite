@@ -5,6 +5,11 @@ import DriverApp
 /// iOS 启动入口：界面全部由 Kotlin（Compose Multiplatform）实现，见 apps/driver/app/src/iosMain。
 @main
 struct TransitPulseApp: App {
+    init() {
+        // 通话音视频（腾讯云 TRTC），实现见 shared/ios-bridge/swift/TrtcCallEngine.swift
+        TrtcBridge.shared.install(engine: TrtcCallEngine())
+    }
+
     var body: some Scene {
         WindowGroup {
             ComposeView().ignoresSafeArea()

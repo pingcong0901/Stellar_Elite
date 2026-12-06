@@ -135,8 +135,10 @@ class ChatStrings private constructor(val language: AppLanguage) {
     val callMissed = tr("未接听", "No answer")
     val callCancelled = tr("已取消", "Cancelled")
     val callBusy = tr("对方忙线中", "Busy")
-    val callMediaPending = tr("通话服务（腾讯云 TRTC）尚未开通，暂时只能呼叫、接听，没有声音和画面。",
-        "The call service (Tencent TRTC) isn't set up yet: calls connect but carry no audio or video.")
+    val callConnecting = tr("正在连接…", "Connecting…")
+    val callMediaFailed = tr("音视频连接失败，请检查网络后重新拨打。", "Couldn't connect audio / video. Check your network and call again.")
+    val callMediaUnsupported = tr("电脑版暂不支持通话的声音和画面，请在手机 App 上通话。",
+        "The desktop app can't carry call audio / video yet. Please use the mobile app.")
     fun callDuration(text: String) = tr("通话时长 $text", "Duration $text")
     val groupCallUnsupported = tr("群聊暂不支持通话", "Group calls aren't supported yet")
 

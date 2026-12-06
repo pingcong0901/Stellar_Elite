@@ -217,7 +217,13 @@
   - 全屏对方画面，右上角小窗显示我方画面；
   - 点小窗对调画面，双击全屏画面切换镜头；
   - 底部「静音 / 挂断 / 关闭镜头」。
-- ⚠️ 音视频传输走腾讯云 TRTC，**尚未开通**。目前只能呼叫、接听，没有声音和画面（见第 8 节）。
+- 音视频：腾讯云 TRTC（Android `LiteAVSDK_TRTC`、iOS Swift Package `TRTC_SwiftPM`，版本 13.6）。
+  - 去电方发起后即进房，来电方点「接听」后才进房（未接听前对方听不到 / 看不到你）；
+  - 进房凭证由 Edge Function `trtc-usersig` 签发：只给通话双方、且通话仍在响铃 / 已接通；UserSig 有效 6 小时；
+  - 房间号由服务器用密钥对通话 ID 做 HMAC 得出（32 位十六进制），别人猜不到，不用递增的 `calls.room_id`；
+  - 对方关闭镜头时显示头像；对方未进房显示「正在连接…」，失败提示检查网络；
+  - iOS 通话中切到后台声音不断（`UIBackgroundModes: audio`）；
+  - 桌面版（Windows / macOS）没有 TRTC，可以呼叫 / 接听，但提示改用手机通话。
 - 群聊暂不支持通话。
 
 ### 3.13 合规与运营支持
@@ -324,7 +330,8 @@
 | Edge Function `privacy-purge` | 注销收尾：删除存储文件、停用登录账号（只限平台管理员调用） | 函数内部用 service_role（不下发客户端） |
 | pg_cron `purge-expired-data` | 每天清理超过保存期限的资料 | — |
 | Google Maps SDK | 后台端实时地图（Android / iOS），桌面版用静态图 | App 内 Maps Key |
-| 腾讯云 TRTC | 语音 / 视频通话的音视频传输（待开通） | SDKAppID / 密钥待放 Supabase Secrets |
+| Edge Function `trtc-usersig` | 通话进房凭证（UserSig + 不可猜的房间号），只给通话双方 | `TRTC_SDK_APP_ID` / `TRTC_SECRET_KEY`（Supabase Secrets） |
+| 腾讯云 TRTC | 语音 / 视频通话的音视频传输（Android / iOS SDK 13.6） | 凭证由 `trtc-usersig` 签发，App 内无密钥 |
 | Storage `verification` | 认证证件（私有） | — |
 | Storage `chat` | 聊天附件（私有，单个 50MB） | — |
 | GitHub Actions | CI 测试、iOS TestFlight、三端四平台安装包发布到 `downloads` 分支、官网部署（rsync） | 官网部署用 `OFFICIAL_SITE_*` Secrets |
@@ -335,13 +342,14 @@
 
 ## 8. 已知限制与待办
 
-- 通话的音视频要等腾讯云 TRTC 开通（SDKAppID 与密钥）后才能接入；目前只有信令和界面。
+- 通话音视频只支持 Android / iOS；桌面版没有声音和画面。Android 切到后台超过一段时间系统可能收回麦克风（未做前台服务）。
+- 如需更严格的房间控制，可在腾讯云 TRTC 控制台开启「进房权限」并改为签发 PrivateMapKey（目前靠不可猜的房间号）。
 - 聊天的位置页用静态地图图片，不能拖动（司机端没有地图 SDK）。
 - 相册编辑只支持照片（旋转、正方形裁切），不支持视频编辑。
 - 聊天文件上限暂定 50MB（原计划 2GB，需要更高的存储方案）。
 - 离线待发讯息只保存在内存里，App 被关闭后会丢失。
 - 腾讯云人脸核身（KYC 活体）：等腾讯云申请批准后接入。
-- 生产环境已同步到迁移 `20261218000000_legal_v1_2.sql`，Edge Functions（`ocr-document`、`places`、`static-map`、`company-api`、`privacy-purge`）已部署，pg_cron `purge-expired-data` 已排程（2026-12-05）。GitHub 仓库尚未设置 `SUPABASE_ACCESS_TOKEN` Secret，所以推送时的自动部署会跳过。
+- 生产环境已同步到迁移 `20261218000000_legal_v1_2.sql`，Edge Functions（`ocr-document`、`places`、`static-map`、`company-api`、`privacy-purge`、`trtc-usersig`）已部署，pg_cron `purge-expired-data` 已排程（2026-12-05）。GitHub 仓库尚未设置 `SUPABASE_ACCESS_TOKEN` Secret，所以推送时的自动部署会跳过。
 - 客户端（乘客端）：已有下单功能，但第一阶段不发布；以后只能做「企业专属入口」。
 - 推送通知（FCM / APNs）未接入：App 不在前台时收不到聊天和来电提醒。
 - 登录只有邮箱 + 密码，没有手机短信验证码。

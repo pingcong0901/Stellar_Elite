@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +65,8 @@ private val CallGreen = Color(0xFF34C759)
  * - 语音已接通：头像 + 名字，时长 时:分:秒，底部 静音 / 挂断 / 扬声器；
  * - 视频未接通：全屏我方前置画面，底部 挂断 / 接听；
  * - 视频已接通：全屏对方画面，右上角小窗我方画面（点小窗对调、双击全屏画面切换镜头），底部 静音 / 挂断 / 关闭镜头。
- * 信令走数据库 `calls`；音视频由腾讯云 TRTC 承载（尚未开通时界面提示）。
+ * 信令走数据库 `calls`；音视频由腾讯云 TRTC 承载（[CallMedia]）：去电方发起后即进房，来电方接听后进房，
+ * 进房凭证由 Edge Function `trtc-usersig` 签发。桌面版没有 TRTC，界面提示改用手机。
  */
 @Composable
 internal fun CallScreen(initial: Call, title: String, onClose: () -> Unit) {
@@ -76,7 +78,7 @@ internal fun CallScreen(initial: Call, title: String, onClose: () -> Unit) {
     LaunchedEffect(initial) { if (initial.id == call.id) call = initial }
     var name by remember { mutableStateOf(title) }
     var muted by remember { mutableStateOf(false) }
-    var speaker by remember { mutableStateOf(false) }
+    var speaker by remember { mutableStateOf(initial.kind == CallKind.VIDEO) }
     var cameraOff by remember { mutableStateOf(false) }
     var frontCamera by remember { mutableStateOf(true) }
     var swapped by remember { mutableStateOf(false) }
@@ -88,6 +90,11 @@ internal fun CallScreen(initial: Call, title: String, onClose: () -> Unit) {
     val me = repo.myId
     val outgoing = call.callerId == me
     val video = call.kind == CallKind.VIDEO
+    val media = rememberCallMedia()
+    val remoteJoined by media.remoteJoined.collectAsState()
+    val remoteVideo by media.remoteVideo.collectAsState()
+    val mediaFailed by media.failed.collectAsState()
+    var credentialFailed by remember { mutableStateOf(false) }
 
     // 对方名字（来电时标题为空，从同事列表里找）
     LaunchedEffect(call.id) {
@@ -108,9 +115,22 @@ internal fun CallScreen(initial: Call, title: String, onClose: () -> Unit) {
             runCatching { repo.call(call.id) }.getOrNull()?.let { call = it }
         }
     }
-    // 结束后显示结果 1.5 秒再关闭
+    // 音视频：去电方响铃时就进房（对方一接听立刻有声音），来电方接听后才进房
+    val shouldJoin = media.supported && (if (outgoing) call.status.active else call.status == CallStatus.ACCEPTED)
+    LaunchedEffect(call.id, shouldJoin) {
+        if (!shouldJoin) return@LaunchedEffect
+        runCatching { repo.callCredential(call.id) }
+            .onSuccess { media.join(it, video, speaker) }
+            .onFailure { credentialFailed = true }
+    }
+    LaunchedEffect(muted) { media.setMuted(muted) }
+    LaunchedEffect(speaker) { media.setSpeaker(speaker) }
+    LaunchedEffect(video, cameraAllowed, cameraOff, frontCamera, call.status.active) {
+        media.setCamera(video && cameraAllowed && !cameraOff && call.status.active, frontCamera)
+    }
+    // 结束后立即退出房间，显示结果 1.5 秒再关闭
     LaunchedEffect(call.status) {
-        if (!call.status.active) { delay(1_500); onClose() }
+        if (!call.status.active) { media.leave(); delay(1_500); onClose() }
     }
     LaunchedEffect(call.status) {
         while (call.status == CallStatus.ACCEPTED) {
@@ -146,8 +166,8 @@ internal fun CallScreen(initial: Call, title: String, onClose: () -> Unit) {
             Box(Modifier.fillMaxSize().pointerInput(connected) {
                 detectTapGestures(onDoubleTap = { if (connected) frontCamera = !frontCamera })
             }) {
-                if (showSelfFull) SelfView(cameraAllowed && !cameraOff, frontCamera, name, Modifier.fillMaxSize())
-                else RemoteView(name, Modifier.fillMaxSize())
+                if (showSelfFull) SelfView(media, cameraAllowed && !cameraOff, frontCamera, Modifier.fillMaxSize())
+                else RemoteView(media, remoteVideo, name, Modifier.fillMaxSize())
             }
         } else {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2B3A55), Color(0xFF111418)))))
@@ -168,8 +188,15 @@ internal fun CallScreen(initial: Call, title: String, onClose: () -> Unit) {
                 if (!connected) Text(statusText, color = Color.White.copy(alpha = 0.75f), modifier = Modifier.padding(top = 6.dp))
             }
             Spacer(Modifier.weight(1f))
-            if (call.status.active) Text(c.callMediaPending, color = Color.White.copy(alpha = 0.6f),
-                style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 12.dp))
+            val mediaHint = when {
+                !call.status.active -> null
+                !media.supported -> c.callMediaUnsupported
+                mediaFailed || credentialFailed -> c.callMediaFailed
+                connected && !remoteJoined -> c.callConnecting
+                else -> null
+            }
+            if (mediaHint != null) Text(mediaHint, color = Color.White.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 12.dp))
             // 已接通的语音通话：按钮上方显示时长
             if (connected && !video) Text(statusText, color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(bottom = 18.dp))
             Row(Modifier.fillMaxWidth().padding(bottom = 28.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -198,25 +225,27 @@ internal fun CallScreen(initial: Call, title: String, onClose: () -> Unit) {
         if (video && connected) {
             Box(Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp)
                 .width(108.dp).height(160.dp).clip(RoundedCornerShape(14.dp)).clickable { swapped = !swapped }) {
-                if (swapped) RemoteView(name, Modifier.fillMaxSize())
-                else SelfView(cameraAllowed && !cameraOff, frontCamera, name, Modifier.fillMaxSize())
+                if (swapped) RemoteView(media, remoteVideo, name, Modifier.fillMaxSize())
+                else SelfView(media, cameraAllowed && !cameraOff, frontCamera, Modifier.fillMaxSize())
             }
         }
     }
 }
 
-/** 我方画面：摄像头预览；关闭镜头或没有权限时显示黑底。 */
+/** 我方画面：TRTC 本地预览（桌面版用系统摄像头预览）；关闭镜头或没有权限时显示黑底。 */
 @Composable
-private fun SelfView(on: Boolean, front: Boolean, name: String, modifier: Modifier) {
-    if (on) CameraPreview(front, modifier)
+private fun SelfView(media: CallMedia, on: Boolean, front: Boolean, modifier: Modifier) {
+    if (on && media.supported) CallLocalVideo(media, modifier)
+    else if (on) CameraPreview(front, modifier)
     else Box(modifier.background(Color(0xFF1C1F24)), contentAlignment = Alignment.Center) {
         Icon(AppIcons.VideoOff, null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(36.dp))
     }
 }
 
-/** 对方画面：接入 TRTC 前显示对方头像。 */
+/** 对方画面：对方镜头开着时显示 TRTC 画面，否则显示对方头像。 */
 @Composable
-private fun RemoteView(name: String, modifier: Modifier) {
+private fun RemoteView(media: CallMedia, hasVideo: Boolean, name: String, modifier: Modifier) {
+    if (media.supported && hasVideo) { CallRemoteVideo(media, modifier); return }
     Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF2B3A55), Color(0xFF111418)))), contentAlignment = Alignment.Center) {
         Avatar(name, 96.dp)
     }
