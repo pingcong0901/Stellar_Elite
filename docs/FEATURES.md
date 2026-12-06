@@ -378,9 +378,9 @@
 - 聊天文件上限暂定 50MB（原计划 2GB，需要更高的存储方案）。
 - 离线待发讯息只保存在内存里，App 被关闭后会丢失。
 - 腾讯云人脸核身（KYC 活体）：等腾讯云申请批准后接入。
-- 生产环境已同步到迁移 `20261218000000_legal_v1_2.sql`，Edge Functions（`ocr-document`、`places`、`static-map`、`company-api`、`privacy-purge`、`trtc-usersig`）已部署，pg_cron `purge-expired-data` 已排程（2026-12-05）。GitHub 仓库尚未设置 `SUPABASE_ACCESS_TOKEN` Secret，所以推送时的自动部署会跳过。
+- 生产环境已同步到迁移 `20261219000100_legal_v1_3.sql`，Edge Functions（`ocr-document`、`places`、`static-map`、`company-api`、`privacy-purge`、`trtc-usersig`、`push-dispatch`）已部署，pg_cron `purge-expired-data` 已排程（2026-12-05）。GitHub 仓库尚未设置 `SUPABASE_ACCESS_TOKEN` Secret，所以推送时的自动部署会跳过。
 - 客户端（乘客端）：已有下单功能，但第一阶段不发布；以后只能做「企业专属入口」。
-- 推送需要先完成配置（见 3.16）；未配置时 App 不在前台收不到聊天和来电提醒。来电推送是普通通知（未接 iOS CallKit / VoIP 推送），App 被系统杀掉时点通知进入 App 后再接听。
+- 推送已在生产环境配置（2026-12-06：`push_config`、Edge Function `push-dispatch`、Supabase Secrets `FCM_SERVICE_ACCOUNT` / `APNS_*`、GitHub 变量 Firebase 标识与 `IOS_PUSH_ENABLED`）；旧安装包没有推送，需更新到之后的版本。来电推送是普通通知（未接 iOS CallKit / VoIP 推送），App 被系统杀掉时点通知进入 App 后再接听。
 - 登录只有邮箱 + 密码，没有手机短信验证码。
 - PDPA：政策 V1.3 需马来西亚律师审阅；DPO 需正式委任并向个人资料保护专员登记；与 Supabase / Google / 腾讯云的资料处理协议需存档（见 `docs/PDPA_COMPLIANCE.md` 第 4 节）。
 
