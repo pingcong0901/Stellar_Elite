@@ -67,6 +67,7 @@ import com.transitpulse.designsystem.AppIcons
 import com.transitpulse.designsystem.GeoFix
 import com.transitpulse.designsystem.LocationUpdates
 import com.transitpulse.designsystem.PageHeader
+import com.transitpulse.designsystem.PlatformTitleMenu
 import com.transitpulse.designsystem.PlatformAlert
 import com.transitpulse.designsystem.strings
 import kotlinx.coroutines.launch
@@ -113,7 +114,6 @@ internal fun AlbumScreen(onClose: () -> Unit, onSend: (List<PickedMedia>, String
     var items by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var selected by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var caption by remember { mutableStateOf("") }
-    var menu by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<MediaItem?>(null) }
@@ -138,16 +138,12 @@ internal fun AlbumScreen(onClose: () -> Unit, onSend: (List<PickedMedia>, String
         PageHeader("", onBack = onClose) {}
         // 顶部居中：当前相簿 + 下拉
         Box(Modifier.fillMaxWidth().padding(bottom = 6.dp), contentAlignment = Alignment.Center) {
-            Row(Modifier.clip(RoundedCornerShape(16.dp)).clickable { menu = true }.padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(album?.let { c.albumTitle(it) } ?: c.recents, fontWeight = FontWeight.SemiBold)
-                Icon(AppIcons.ExpandMore, null)
-            }
-            DropdownMenu(menu, { menu = false }) {
-                albums.forEach { a ->
-                    DropdownMenuItem(text = { Text("${c.albumTitle(a)}  ${a.count}") }, onClick = { menu = false; album = a })
-                }
-            }
+            PlatformTitleMenu(
+                title = album?.let { c.albumTitle(it) } ?: c.recents,
+                options = albums.map { "${c.albumTitle(it)}  ${it.count}" },
+                selected = albums.indexOf(album),
+                onSelect = { album = albums.getOrNull(it) },
+            )
         }
         if (granted == false) Text(c.photosDenied, modifier = Modifier.padding(24.dp))
         LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.weight(1f)) {

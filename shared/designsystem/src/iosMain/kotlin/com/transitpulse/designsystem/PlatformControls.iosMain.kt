@@ -2,6 +2,7 @@ package com.transitpulse.designsystem
 
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,6 +30,9 @@ import platform.UIKit.UIImageSymbolConfiguration
 import platform.UIKit.UIImageSymbolWeightSemibold
 import platform.UIKit.accessibilityLabel
 import platform.UIKit.UIMenu
+import platform.UIKit.UIMenuElementState
+import platform.UIKit.UIMenuOptionsSingleSelection
+import platform.UIKit.NSDirectionalRectEdgeTrailing
 import platform.UIKit.UIMenuElementAttributesDestructive
 import platform.UIKit.UISegmentedControl
 
@@ -154,6 +158,39 @@ actual fun PlatformIconButton(symbol: String, icon: ImageVector, contentDescript
             b.tintColor = tint
         },
         modifier = modifier.size(40.dp),
+        properties = UIKitInteropProperties(interactionMode = UIKitInteropInteractionMode.NonCooperative, isNativeAccessibilityEnabled = true),
+    )
+}
+
+/** iOS：原生按钮（标题 + chevron.down）+ UIMenu 单选，当前项打勾。 */
+@OptIn(ExperimentalForeignApi::class)
+@Composable
+actual fun PlatformTitleMenu(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
+    val style = interfaceStyle()
+    val tint = MaterialTheme.colorScheme.onSurface.toUi()
+    val select by rememberUpdatedState(onSelect)
+    UIKitView(
+        factory = {
+            UIButton.buttonWithType(UIButtonTypeSystem).apply { showsMenuAsPrimaryAction = true }
+        },
+        update = { b ->
+            b.overrideUserInterfaceStyle = style
+            val c = UIButtonConfiguration.plainButtonConfiguration()
+            c.title = title
+            c.image = symbolImage("chevron.down", 12.0)
+            c.imagePlacement = NSDirectionalRectEdgeTrailing
+            c.imagePadding = 4.0
+            c.baseForegroundColor = tint
+            b.configuration = c
+            b.accessibilityLabel = title
+            b.menu = UIMenu.menuWithTitle("", image = null, identifier = null, options = UIMenuOptionsSingleSelection,
+                children = options.mapIndexed { i, label ->
+                    UIAction.actionWithTitle(label, image = null, identifier = null) { _ -> select(i) }.apply {
+                        if (i == selected) state = UIMenuElementState.UIMenuElementStateOn
+                    }
+                })
+        },
+        modifier = modifier.height(36.dp).widthIn(min = 120.dp, max = 280.dp),
         properties = UIKitInteropProperties(interactionMode = UIKitInteropInteractionMode.NonCooperative, isNativeAccessibilityEnabled = true),
     )
 }

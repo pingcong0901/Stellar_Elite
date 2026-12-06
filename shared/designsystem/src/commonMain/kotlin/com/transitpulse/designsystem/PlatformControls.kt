@@ -1,6 +1,13 @@
 package com.transitpulse.designsystem
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -37,6 +44,13 @@ expect fun PlatformSegmented(options: List<String>, selected: Int, onSelect: (In
 @Composable
 expect fun PlatformMenuButton(symbol: String, icon: ImageVector, contentDescription: String, actions: List<MenuAction>, circle: Boolean = false, modifier: Modifier = Modifier)
 
+/**
+ * 标题 + 下拉选择（例如相册顶部的“最近项目”）。点击弹出原生菜单，当前项打勾：
+ * iOS = UIButton + UIMenu；Android = 系统 PopupMenu；桌面 = Material 下拉菜单。
+ */
+@Composable
+expect fun PlatformTitleMenu(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier)
+
 /** 标题栏上的图标按钮（直接点击）。iOS 为原生 UIButton + SF Symbol。 */
 @Composable
 expect fun PlatformIconButton(symbol: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier)
@@ -56,6 +70,31 @@ internal fun MaterialSegmented(options: List<String>, selected: Int, onSelect: (
                 shape = SegmentedButtonDefaults.itemShape(i, options.size),
                 icon = {},
             ) { Text(label, maxLines = 1) }
+        }
+    }
+}
+
+/** 标题 + 下拉箭头（Android / 桌面共用外观）。 */
+@Composable
+internal fun TitleMenuLabel(title: String, onClick: () -> Unit) {
+    Row(Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(title, fontWeight = FontWeight.SemiBold)
+        Icon(AppIcons.ExpandMore, null)
+    }
+}
+
+@Composable
+internal fun MaterialTitleMenu(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        TitleMenuLabel(title) { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEachIndexed { i, label ->
+                DropdownMenuItem(text = { Text(label, fontWeight = if (i == selected) FontWeight.SemiBold else null) },
+                    trailingIcon = if (i == selected) ({ Icon(AppIcons.Check, null) }) else null,
+                    onClick = { open = false; onSelect(i) })
+            }
         }
     }
 }
