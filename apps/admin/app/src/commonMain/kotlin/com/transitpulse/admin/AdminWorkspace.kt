@@ -1,5 +1,6 @@
 package com.transitpulse.admin
 
+import com.transitpulse.designsystem.CapsuleTextField
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -53,6 +54,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -95,7 +97,7 @@ import com.transitpulse.designsystem.BrandColors
 import com.transitpulse.designsystem.ErrorText
 import com.transitpulse.designsystem.FormField
 import com.transitpulse.designsystem.FullScreenDialog
-import com.transitpulse.designsystem.LegalCenterDialog
+import com.transitpulse.designsystem.LegalCenterScreen
 import com.transitpulse.designsystem.LocalEntitlements
 import com.transitpulse.designsystem.LocalBottomBarInset
 import com.transitpulse.designsystem.MenuGroup
@@ -515,22 +517,23 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
     var legal by remember { mutableStateOf(false) }
     var privacy by remember { mutableStateOf(false) }
     var permissions by remember { mutableStateOf(false) }
+    var blocked by remember { mutableStateOf(false) }
+    var editId by remember { mutableStateOf<String?>(null) }
     var verify by remember { mutableStateOf<VerificationEntry?>(null) }
+    // 子页面（不显示底部栏）
     if (permissions) { com.transitpulse.designsystem.PermissionsScreen(driver = false) { permissions = false }; return }
-    if (legal) { LegalCenterDialog(profile) { legal = false }; return }
+    if (settings) { com.transitpulse.designsystem.SettingsScreen(session, showCurrency = false) { settings = false }; return }
+    if (blocked) { com.transitpulse.designsystem.chat.BlockedUsersScreen { blocked = false }; return }
+    editId?.let { current -> key(current) { com.transitpulse.designsystem.chat.EditUserCodeScreen(current) { editId = null } }; return }
+    if (legal) { LegalCenterScreen(profile) { legal = false }; return }
     if (privacy) { com.transitpulse.designsystem.PrivacyCenterScreen(profile) { privacy = false }; return }
     verify?.let { VerificationEntryDialog(it, profile) { verify = null }; return }
-    if (settings) SettingsDialog(session, showCurrency = false) { settings = false }
     Column(Modifier.fillMaxSize()) {
     PageHeader(w.tabMe)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp).widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(profile.fullName ?: t.adminDefaultName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(listOfNotNull(company.name(t.language), t.compliance.companyRole(profile.companyRole).ifBlank { null }).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall)
-                profile.phone?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            }
+    // 分组不用卡片：行铺满宽度、同组之间用分隔线；只有最上面的个人卡片保留卡片
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp).widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Box(Modifier.padding(horizontal = 16.dp)) {
+            com.transitpulse.designsystem.chat.MeProfileCard(profile.fullName ?: t.adminDefaultName, company.name(t.language)) { editId = it }
         }
         MenuGroup(w.companyCenter) {
             MenuRow(t.compliance.tabCompany) { open(SubPage.COMPANY) }
@@ -553,7 +556,7 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
         if (entries.isNotEmpty()) MenuGroup(t.verification.sectionTitle) {
             entries.forEachIndexed { i, e -> if (i > 0) HorizontalDivider(); MenuRow(e.label(t.verification)) { verify = e } }
         }
-        com.transitpulse.designsystem.chat.ChatIdentityGroup()
+        com.transitpulse.designsystem.chat.ChatPrivacyGroup { blocked = true }
         MenuGroup(w.settingsAndHelp) {
             MenuRow(t.settings) { settings = true }
             HorizontalDivider(); MenuRow(com.transitpulse.core.i18n.PermissionStrings.of(t.language).title) { permissions = true }
@@ -561,7 +564,7 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
             HorizontalDivider(); MenuRow(com.transitpulse.core.i18n.PrivacyStrings.of(t.language).center) { privacy = true }
         }
         if (LocalEntitlements.current?.has(Feature.PRIORITY_SUPPORT) == true) {
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = BrandColors.Success.copy(alpha = 0.12f))) {
+            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp), colors = CardDefaults.cardColors(containerColor = BrandColors.Success.copy(alpha = 0.12f))) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("★ " + t.advanced.prioritySupport, fontWeight = FontWeight.SemiBold)
                     Text(t.advanced.prioritySupportHint, style = MaterialTheme.typography.bodySmall)
@@ -569,7 +572,7 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
             }
         }
         var confirmSignOut by remember { mutableStateOf(false) }
-        OutlinedButton(onClick = { confirmSignOut = true }, modifier = Modifier.fillMaxWidth()) { Text(t.signOut) }
+        OutlinedButton(onClick = { confirmSignOut = true }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { Text(t.signOut) }
         if (confirmSignOut) PlatformAlert(t.signOut, w.signOutConfirm,
             listOf(AlertAction(f.cancel, AlertAction.Style.CANCEL), AlertAction(t.signOut, AlertAction.Style.DESTRUCTIVE) { session.signOut() }),
         ) { confirmSignOut = false }
@@ -666,7 +669,7 @@ internal fun PlatformPlanDialog(company: Company, request: SubscriptionRequest?,
                 SelectionSummary(r.selection())
                 r.note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(rejectNote, { rejectNote = it.take(300) }, label = { Text(w.rejectReason) }, singleLine = true, modifier = Modifier.weight(1f))
+                    CapsuleTextField(rejectNote, { rejectNote = it.take(300) }, label = { Text(w.rejectReason) }, singleLine = true, modifier = Modifier.weight(1f))
                     TextButton(onClick = { act { repo.rejectRequest(r.id, rejectNote.trim()) } }, enabled = !busy && rejectNote.isNotBlank()) { Text(w.rejectRequest) }
                 }
             }

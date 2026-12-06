@@ -233,7 +233,7 @@ fun LegalGate(profile: Profile, onSignOut: () -> Unit, content: @Composable () -
 // ---------------------------------------------------------------------
 
 @Composable
-fun LegalCenterDialog(profile: Profile?, onDismiss: () -> Unit) {
+fun LegalCenterScreen(profile: Profile?, onDismiss: () -> Unit) {
     val repo: ComplianceRepository = koinInject()
     val uri = LocalUriHandler.current
     val t = strings
@@ -256,11 +256,11 @@ fun LegalCenterDialog(profile: Profile?, onDismiss: () -> Unit) {
     fun open(link: String) {
         openError = runCatching { uri.openUri(link) }.isFailure
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(c.legalCenter) },
-        text = {
-            Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // 子页面（标题居中、返回在左上角，不显示底部栏）
+    Column(Modifier.fillMaxSize()) {
+        PageHeader(c.legalCenter, onBack = onDismiss)
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp).widthIn(max = 720.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // 联系我们 / 投诉
                 Text(c.contactUs, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 ContactLine(c.supportEmail, PlatformContact.SUPPORT_EMAIL) { open(PlatformContact.mailto(PlatformContact.SUPPORT_EMAIL, c.complaintSubject)) }
@@ -302,9 +302,7 @@ fun LegalCenterDialog(profile: Profile?, onDismiss: () -> Unit) {
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
-    )
+    }
     viewing?.let { LegalDocumentDialog(it) { viewing = null } }
     viewingCompanyDoc?.let { d -> CompanyDocumentDialog(c.companyDocKind(d.kind), d.body) { viewingCompanyDoc = null } }
 }

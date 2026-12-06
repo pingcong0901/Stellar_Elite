@@ -152,6 +152,10 @@ fun Throwable.toUserMessage(strings: Strings = ZhStrings): String {
         "feature_driver_schedule" in msg -> strings.workspace.lockedFeature(com.transitpulse.core.model.Feature.DRIVER_SCHEDULE)
         "feature_finance_ledger" in msg -> strings.workspace.lockedFeature(com.transitpulse.core.model.Feature.FINANCE_LEDGER)
         "shift_overlap" in msg -> strings.workspace.shiftOverlapLocal
+        "user_code_invalid" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).userCodeInvalid
+        "user_code_reserved" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).userCodeReserved
+        "user_code_taken" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).userCodeTaken
+        "user_code_too_soon" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).userCodeTooSoon
         "lookup_rate_limited" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).lookupLimited
         "lookup_query_too_short" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).lookupTooShort
         "support_call_unsupported" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).supportCallUnsupported

@@ -11,6 +11,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -18,9 +24,26 @@ import androidx.compose.ui.graphics.vector.ImageVector
 actual fun PlatformSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier) =
     MaterialSegmented(options, selected, onSelect, modifier)
 
+/** Android：Material 按钮（悬浮圆钮 / 图标按钮）+ 系统 PopupMenu。 */
 @Composable
-actual fun PlatformMenuButton(symbol: String, icon: ImageVector, contentDescription: String, actions: List<MenuAction>, circle: Boolean, modifier: Modifier) =
-    MaterialMenuButton(icon, contentDescription, actions, circle, modifier)
+actual fun PlatformMenuButton(symbol: String, icon: ImageVector, contentDescription: String, actions: List<MenuAction>, circle: Boolean, modifier: Modifier) {
+    val current by rememberUpdatedState(actions)
+    var anchor by remember { mutableStateOf<View?>(null) }
+    val show = {
+        anchor?.let { v ->
+            PopupMenu(v.context, v, Gravity.END).apply {
+                current.forEachIndexed { i, a -> menu.add(0, i, i, a.label) }
+                setOnMenuItemClickListener { item -> current.getOrNull(item.itemId)?.onClick?.invoke(); true }
+            }.show()
+        }
+        Unit
+    }
+    Box(modifier) {
+        AndroidView(factory = { View(it).also { v -> anchor = v } }, modifier = Modifier.matchParentSize())
+        if (circle) FloatingActionButton(onClick = show, shape = CircleShape, modifier = Modifier.size(56.dp)) { Icon(icon, contentDescription) }
+        else IconButton(onClick = show) { Icon(icon, contentDescription) }
+    }
+}
 
 @Composable
 actual fun PlatformCircleButton(symbol: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier) =
@@ -48,3 +71,7 @@ actual fun PlatformTitleMenu(title: String, options: List<String>, selected: Int
         }
     }
 }
+
+@Composable
+actual fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier) =
+    MaterialSearchField(value, onChange, placeholder, modifier)

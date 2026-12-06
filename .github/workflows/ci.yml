@@ -60,7 +60,9 @@ jobs:
             -f supabase/migrations/20261219000000_push_notifications.sql \
             -f supabase/tests/push_notifications_test.sql \
             -f supabase/migrations/20261219000100_legal_v1_3.sql \
-            -f supabase/tests/legal_v1_3_test.sql
+            -f supabase/tests/legal_v1_3_test.sql \
+            -f supabase/migrations/20261220000000_custom_user_code.sql \
+            -f supabase/tests/custom_user_code_test.sql
 
   build:
     name: 编译三端 + 单元测试

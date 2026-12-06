@@ -23,3 +23,7 @@ actual fun PlatformIconButton(symbol: String, icon: ImageVector, contentDescript
 @Composable
 actual fun PlatformTitleMenu(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier) =
     MaterialTitleMenu(title, options, selected, onSelect, modifier)
+
+@Composable
+actual fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier) =
+    MaterialSearchField(value, onChange, placeholder, modifier)

@@ -1,5 +1,6 @@
 package com.transitpulse.passenger
 
+import com.transitpulse.designsystem.CapsuleTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -189,7 +190,7 @@ private fun CallCarPanel(
                 }
             }
         }
-        OutlinedTextField(note, { note = it }, label = { Text(t.noteHint) }, modifier = Modifier.fillMaxWidth())
+        CapsuleTextField(note, { note = it }, label = { Text(t.noteHint) }, modifier = Modifier.fillMaxWidth())
         val cls = vehicleClass
         PrimaryButton(
             text = t.callNow,

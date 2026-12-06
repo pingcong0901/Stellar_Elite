@@ -153,7 +153,7 @@ fun PrivacyCenterScreen(profile: Profile, onBack: () -> Unit) {
                             Text(p.kind(k))
                         }
                     }
-                    OutlinedTextField(details, { details = it.take(2000) }, label = { Text(p.details) }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    CapsuleTextField(details, { details = it.take(2000) }, label = { Text(p.details) }, minLines = 2, modifier = Modifier.fillMaxWidth())
                     Button(enabled = !busy, onClick = { submit(kind, details) }) { Text(p.submit) }
                 }
             }
@@ -289,7 +289,7 @@ private fun PrivacyRequestsAdmin() {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 r.details?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 if (r.status.open) {
-                    OutlinedTextField(response, { response = it.take(2000) }, label = { Text(p.responseHint) }, modifier = Modifier.fillMaxWidth())
+                    CapsuleTextField(response, { response = it.take(2000) }, label = { Text(p.responseHint) }, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (r.status == PrivacyRequestStatus.PENDING) OutlinedButton(enabled = !busy, onClick = {
                             run { repo.handle(r.id, PrivacyRequestStatus.PROCESSING, response); null }
@@ -377,16 +377,16 @@ private fun BreachEditor(initial: BreachIncident, onDone: () -> Unit, onCancel: 
     fun optionalTime(s: String): Result<Instant?> =
         if (s.isBlank()) Result.success(null) else parseMalaysiaTime(s)?.let { Result.success(it) } ?: Result.failure(IllegalArgumentException())
     Text(p.breachHint, style = MaterialTheme.typography.bodySmall)
-    OutlinedTextField(title, { title = it.take(200) }, label = { Text(p.breachTitle) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(description, { description = it.take(4000) }, label = { Text(p.breachDescription) }, minLines = 3, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(detected, { detected = it }, label = { Text(p.detectedAt) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(categories, { categories = it }, label = { Text(p.categories) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(affected, { affected = it.filter(Char::isDigit).take(9) }, label = { Text(p.affected) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    CapsuleTextField(title, { title = it.take(200) }, label = { Text(p.breachTitle) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    CapsuleTextField(description, { description = it.take(4000) }, label = { Text(p.breachDescription) }, minLines = 3, modifier = Modifier.fillMaxWidth())
+    CapsuleTextField(detected, { detected = it }, label = { Text(p.detectedAt) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    CapsuleTextField(categories, { categories = it }, label = { Text(p.categories) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    CapsuleTextField(affected, { affected = it.filter(Char::isDigit).take(9) }, label = { Text(p.affected) }, singleLine = true, modifier = Modifier.fillMaxWidth())
     Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(significant, { significant = it }); Text(p.significant) }
-    OutlinedTextField(commissioner, { commissioner = it }, label = { Text(p.commissionerNotified + " · " + p.detectedAt.substringAfter("（").substringAfter("(").trimEnd('）', ')')) },
+    CapsuleTextField(commissioner, { commissioner = it }, label = { Text(p.commissionerNotified + " · " + p.detectedAt.substringAfter("（").substringAfter("(").trimEnd('）', ')')) },
         singleLine = true, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(subjects, { subjects = it }, label = { Text(p.subjectsNotified) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(containment, { containment = it.take(4000) }, label = { Text(p.containment) }, minLines = 2, modifier = Modifier.fillMaxWidth())
+    CapsuleTextField(subjects, { subjects = it }, label = { Text(p.subjectsNotified) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    CapsuleTextField(containment, { containment = it.take(4000) }, label = { Text(p.containment) }, minLines = 2, modifier = Modifier.fillMaxWidth())
     PlatformSegmented(BreachStatus.entries.map(p::breachStatus), BreachStatus.entries.indexOf(status), { status = BreachStatus.entries[it] })
     ErrorText(error)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -444,7 +444,7 @@ private fun PrivacySettingsAdmin() {
         MenuGroup(p.settingsTitle) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 @Composable fun field(label: String, value: String?, update: (String) -> PrivacyContact) =
-                    OutlinedTextField(value.orEmpty(), { c = update(it) }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    CapsuleTextField(value.orEmpty(), { c = update(it) }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 field(p.controllerName, cur.controllerName) { cur.copy(controllerName = it) }
                 field(p.registrationNo, cur.registrationNo) { cur.copy(registrationNo = it) }
                 field(p.address, cur.address) { cur.copy(address = it) }

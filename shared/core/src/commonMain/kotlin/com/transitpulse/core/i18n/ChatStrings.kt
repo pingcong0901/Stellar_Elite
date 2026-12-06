@@ -161,6 +161,17 @@ class ChatStrings private constructor(val language: AppLanguage) {
     val phoneDiscoverable = tr("允许别人用手机号找到我", "Let others find me by phone")
     val userCodeHint = tr("把用户号告诉对方，对方即可找到你并发起聊天", "Share your user ID so others can find and message you")
     val blockedUsers = tr("黑名单", "Blocked users")
+    // 自定义 ID（我页顶部卡片）
+    val privacySection = tr("隐私", "Privacy")
+    val editUserCode = tr("修改 ID", "Change ID")
+    val newUserCode = tr("新的 ID", "New ID")
+    val userCodeRules = tr("6–20 位，字母开头，可用字母、数字和下划线；全平台唯一，每 30 天只能修改一次。修改后旧 ID 会被释放，别人将无法再用旧 ID 找到你。",
+        "6–20 characters, starting with a letter; letters, digits and underscores only. Must be unique; can be changed once every 30 days. Your old ID is released and can no longer be used to find you.")
+    val userCodeSaved = tr("ID 已修改", "ID updated")
+    val userCodeInvalid = tr("ID 格式不对：6–20 位，字母开头，只能用字母、数字和下划线", "Invalid ID: 6–20 characters, starting with a letter; letters, digits and underscores only")
+    val userCodeReserved = tr("ID 不能包含平台、官方、客服等字样", "The ID can't contain platform, official or support words")
+    val userCodeTaken = tr("这个 ID 已被别人使用", "This ID is already taken")
+    val userCodeTooSoon = tr("每 30 天只能修改一次 ID", "You can change your ID once every 30 days")
     val noBlocked = tr("没有拉黑任何人", "You haven't blocked anyone")
     val block = tr("拉黑", "Block")
     val unblock = tr("解除拉黑", "Unblock")

@@ -1,5 +1,6 @@
 package com.transitpulse.admin
 
+import com.transitpulse.designsystem.CapsuleTextField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -214,13 +215,13 @@ private fun OrgContent(kind: OrgKind, state: AdminState, isOwner: Boolean) {
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(name, { name = it.take(60) }, label = { Text(a.name) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    CapsuleTextField(name, { name = it.take(60) }, label = { Text(a.name) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (kind == OrgKind.DEPARTMENT) {
-                        OutlinedTextField(note, { note = it.take(300) }, label = { Text(a.note) }, modifier = Modifier.fillMaxWidth())
+                        CapsuleTextField(note, { note = it.take(300) }, label = { Text(a.note) }, modifier = Modifier.fillMaxWidth())
                     } else {
                         ChoiceField(a.city, listOf<Pair<String?, String>>(null to a.unassigned) + state.cities.map { it.code to it.name(t.language) }, city) { city = it }
-                        OutlinedTextField(address, { address = it.take(300) }, label = { Text(a.address) }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(phone, { phone = it.take(30) }, label = { Text(a.phone) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        CapsuleTextField(address, { address = it.take(300) }, label = { Text(a.address) }, modifier = Modifier.fillMaxWidth())
+                        CapsuleTextField(phone, { phone = it.take(30) }, label = { Text(a.phone) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     }
                 }
             },
@@ -642,8 +643,8 @@ private fun ReconcileDialog(row: AgingRow, fleet: FleetRepository, repo: Advance
                         Text(money(owed(o), row.currency), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                OutlinedTextField(method, { method = it.take(40) }, label = { Text(a.paymentMethod) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(note, { note = it.take(200) }, label = { Text(a.paymentNote) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                CapsuleTextField(method, { method = it.take(40) }, label = { Text(a.paymentMethod) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                CapsuleTextField(note, { note = it.take(200) }, label = { Text(a.paymentNote) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 ErrorText(error)
             }
         },
@@ -719,7 +720,7 @@ private fun ApiKeysContent() {
             title = { Text(a.createKey) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(name, { name = it.take(60) }, label = { Text(a.keyName) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    CapsuleTextField(name, { name = it.take(60) }, label = { Text(a.keyName) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(a.allowWrite, modifier = Modifier.weight(1f))
                         PlatformSwitch(write, { write = it })

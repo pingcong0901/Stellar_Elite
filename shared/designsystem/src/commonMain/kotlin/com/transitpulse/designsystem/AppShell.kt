@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -150,68 +151,52 @@ fun SettingsButton(session: SessionController, showCurrency: Boolean = true) {
     if (open) SettingsDialog(session, showCurrency) { open = false }
 }
 
+/** 设置（顶栏按钮用）：全屏打开设置页。 */
 @Composable
 fun SettingsDialog(session: SessionController, showCurrency: Boolean, onDismiss: () -> Unit) {
-    val state by session.state.collectAsState()
-    val t = strings
-    var legalOpen by remember { mutableStateOf(false) }
-    var verifyOpen by remember { mutableStateOf<VerificationEntry?>(null) }
-    if (legalOpen) {
-        LegalCenterDialog(state.profile) { legalOpen = false }
-        return
-    }
-    val me = state.profile
-    when (verifyOpen) {
-        null -> Unit
-        else -> if (me != null) {
-            VerificationEntryDialog(verifyOpen!!, me) { verifyOpen = null }
-            return
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { SettingsScreen(session, showCurrency, onDismiss) }
         }
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(t.settings) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val c = t.compliance
-                val profile = state.profile
-                Text(t.languageLabel, style = MaterialTheme.typography.titleSmall)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = profile?.preferredLanguage == null, onClick = { session.setLanguage(null) }, label = { Text(c.followSystem) })
-                    AppLanguage.entries.forEach { lang ->
-                        FilterChip(selected = profile?.preferredLanguage == lang, onClick = { session.setLanguage(lang) }, label = { Text(lang.nativeName()) })
-                    }
-                }
-                Text(c.theme, style = MaterialTheme.typography.titleSmall)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = profile?.preferredTheme == null, onClick = { session.setTheme(null) }, label = { Text(c.followSystem) })
-                    FilterChip(selected = profile?.preferredTheme == ThemePreference.LIGHT, onClick = { session.setTheme(ThemePreference.LIGHT) }, label = { Text(c.themeLight) })
-                    FilterChip(selected = profile?.preferredTheme == ThemePreference.DARK, onClick = { session.setTheme(ThemePreference.DARK) }, label = { Text(c.themeDark) })
-                }
-                if (showCurrency) {
-                    Text(t.displayCurrency, style = MaterialTheme.typography.titleSmall)
-                    val current = state.profile?.preferredCurrency
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = current == null, onClick = { session.setDisplayCurrency(null) }, label = { Text(t.orderCurrencyOnly) })
-                        Currency.entries.forEach { c ->
-                            FilterChip(selected = current == c, onClick = { session.setDisplayCurrency(c) }, label = { Text(c.name) })
-                        }
-                    }
-                    Text(t.displayCurrencyHint, style = MaterialTheme.typography.bodySmall)
-                }
-                if (me != null) {
-                    val entries = VerificationEntry.forProfile(me)
-                    if (entries.isNotEmpty()) {
-                        Text(t.verification.sectionTitle, style = MaterialTheme.typography.titleSmall)
-                        entries.forEach { e -> OutlinedButton(onClick = { verifyOpen = e }, modifier = Modifier.fillMaxWidth()) { Text(e.label(t.verification)) } }
-                    }
-                }
-                OutlinedButton(onClick = { legalOpen = true }) { Text(t.compliance.legalCenter) }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
-    )
 }
+
+/**
+ * 设置子页面：语言、主题（原生分段控件：iOS UISegmentedControl）、参考币种。
+ * 认证与协议在“我”页有单独入口，这里不重复。
+ */
+@Composable
+fun SettingsScreen(session: SessionController, showCurrency: Boolean, onBack: () -> Unit) {
+    val state by session.state.collectAsState()
+    val t = strings
+    val c = t.compliance
+    val profile = state.profile
+    Column(Modifier.fillMaxSize()) {
+        PageHeader(t.settings, onBack = onBack)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)
+            .widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettingsLabel(t.languageLabel)
+            val languages = listOf<AppLanguage?>(null) + AppLanguage.entries
+            PlatformSegmented(languages.map { it?.nativeName() ?: c.followSystem }, languages.indexOf(profile?.preferredLanguage).coerceAtLeast(0),
+                { session.setLanguage(languages[it]) })
+            SettingsLabel(c.theme)
+            val themes = listOf(null, ThemePreference.LIGHT, ThemePreference.DARK)
+            PlatformSegmented(listOf(c.followSystem, c.themeLight, c.themeDark), themes.indexOf(profile?.preferredTheme).coerceAtLeast(0),
+                { session.setTheme(themes[it]) })
+            if (showCurrency) {
+                SettingsLabel(t.displayCurrency)
+                val currencies = listOf<Currency?>(null) + Currency.entries
+                PlatformSegmented(currencies.map { it?.name ?: t.orderCurrencyOnly }, currencies.indexOf(profile?.preferredCurrency).coerceAtLeast(0),
+                    { session.setDisplayCurrency(currencies[it]) })
+                Text(t.displayCurrencyHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsLabel(text: String) =
+    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp, start = 4.dp))
 
 /** 设置里的认证入口：老板四个，管理者与司机只有 KYC。 */
 enum class VerificationEntry {

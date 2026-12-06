@@ -98,6 +98,10 @@ class ChatRepository(private val supabase: SupabaseClient) {
 
     suspend fun myIdentity(): ChatIdentity? = supabase.postgrest.rpc("my_chat_identity").decodeList<ChatIdentity>().firstOrNull()
 
+    /** 自定义用户号（数据库校验格式、唯一与 30 天限制），返回保存后的 ID。 */
+    suspend fun setUserCode(code: String): String =
+        supabase.postgrest.rpc("set_user_code", buildJsonObject { put("p_code", code) }).decodeAs<String>()
+
     suspend fun setPhoneDiscoverable(on: Boolean) {
         supabase.postgrest.rpc("set_phone_discoverable", buildJsonObject { put("p_on", on) })
     }

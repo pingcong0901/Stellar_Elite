@@ -68,5 +68,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/supabase_stub.sql \
   -f supabase/migrations/20261219000000_push_notifications.sql \
   -f supabase/tests/push_notifications_test.sql \
   -f supabase/migrations/20261219000100_legal_v1_3.sql \
-  -f supabase/tests/legal_v1_3_test.sql   # 数据库测试（空 Postgres 16）
+  -f supabase/tests/legal_v1_3_test.sql \
+  -f supabase/migrations/20261220000000_custom_user_code.sql \
+  -f supabase/tests/custom_user_code_test.sql   # 数据库测试（空 Postgres 16）
 ```

@@ -7,6 +7,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -35,6 +37,11 @@ import platform.UIKit.UIMenuOptionsSingleSelection
 import platform.UIKit.NSDirectionalRectEdgeTrailing
 import platform.UIKit.UIMenuElementAttributesDestructive
 import platform.UIKit.UISegmentedControl
+import platform.UIKit.UISearchBar
+import platform.UIKit.UISearchBarDelegateProtocol
+import platform.UIKit.UISearchBarStyle
+import platform.UIKit.UIReturnKeyType
+import platform.darwin.NSObject
 
 private val iosMajor: Int = UIDevice.currentDevice.systemVersion.substringBefore('.').toIntOrNull() ?: 0
 
@@ -191,6 +198,38 @@ actual fun PlatformTitleMenu(title: String, options: List<String>, selected: Int
                 })
         },
         modifier = modifier.height(36.dp).widthIn(min = 120.dp, max = 280.dp),
+        properties = UIKitInteropProperties(interactionMode = UIKitInteropInteractionMode.NonCooperative, isNativeAccessibilityEnabled = true),
+    )
+}
+
+private class SearchBarDelegate : NSObject(), UISearchBarDelegateProtocol {
+    var onChange: (String) -> Unit = {}
+    override fun searchBar(searchBar: UISearchBar, textDidChange: String) = onChange(textDidChange)
+    override fun searchBarSearchButtonClicked(searchBar: UISearchBar) { searchBar.resignFirstResponder() }
+}
+
+/** iOS：系统原生 UISearchBar（简洁样式，自带清除按钮与键盘“搜索”键）。 */
+@OptIn(ExperimentalForeignApi::class)
+@Composable
+actual fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier) {
+    val style = interfaceStyle()
+    val delegate = remember { SearchBarDelegate() }
+    val change by rememberUpdatedState(onChange)
+    delegate.onChange = { change(it) }
+    UIKitView(
+        factory = {
+            UISearchBar().apply {
+                searchBarStyle = UISearchBarStyle.UISearchBarStyleMinimal
+                this.delegate = delegate
+                returnKeyType = UIReturnKeyType.UIReturnKeySearch
+            }
+        },
+        update = { bar ->
+            bar.overrideUserInterfaceStyle = style
+            bar.placeholder = placeholder
+            if ((bar.text ?: "") != value) bar.text = value
+        },
+        modifier = modifier.fillMaxWidth().height(44.dp),
         properties = UIKitInteropProperties(interactionMode = UIKitInteropInteractionMode.NonCooperative, isNativeAccessibilityEnabled = true),
     )
 }

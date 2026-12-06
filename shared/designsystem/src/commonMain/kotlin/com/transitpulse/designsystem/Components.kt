@@ -133,7 +133,7 @@ fun AuthScreen(
             }
             if (signUpMode && manager) {
                 Text(t.compliance.managerSignUpHint, style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(
+                CapsuleTextField(
                     inviteCode, { inviteCode = it.uppercase().filter { c -> c in 'A'..'Z' || c.isDigit() }.take(12) },
                     label = { Text(t.compliance.inviteCode) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
@@ -142,17 +142,17 @@ fun AuthScreen(
                 Text(v.ownerSignUpHint, style = MaterialTheme.typography.bodySmall)
             }
             if (signUpMode) {
-                OutlinedTextField(
+                CapsuleTextField(
                     fullName, { fullName = InputRules.nickname(it) }, label = { Text(v.nickname) }, singleLine = true,
                     supportingText = { Text(v.nicknameRule) }, modifier = Modifier.fillMaxWidth(),
                 )
                 MobileField(dial, localPhone, { dial = it }, { localPhone = it }, t.phone)
             }
-            OutlinedTextField(
+            CapsuleTextField(
                 email, { email = it.trim() }, label = { Text(t.email) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
+            CapsuleTextField(
                 password, { password = it }, label = { Text(t.password) }, singleLine = true,
                 supportingText = if (signUpMode) ({ Text(t.passwordRule) }) else null,
                 visualTransformation = PasswordVisualTransformation(),
@@ -195,7 +195,7 @@ fun AuthScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(w.resetPasswordHint, style = MaterialTheme.typography.bodyMedium)
-                    OutlinedTextField(
+                    CapsuleTextField(
                         resetEmail, { resetEmail = it.trim() }, label = { Text(t.email) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(),
                     )

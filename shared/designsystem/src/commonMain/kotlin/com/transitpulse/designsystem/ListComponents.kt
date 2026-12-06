@@ -27,12 +27,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 
-/** iOS 风格的搜索框（灰底圆角 + 放大镜）。 */
+/** 搜索栏：iOS = 系统原生 UISearchBar；Android / 桌面 = 胶囊搜索框（灰底 + 放大镜）。 */
 @Composable
-fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+expect fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier)
+
+@Composable
+internal fun MaterialSearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(10.dp))
+        modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(50))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),

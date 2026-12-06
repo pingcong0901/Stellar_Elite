@@ -1,5 +1,6 @@
 package com.transitpulse.admin
 
+import com.transitpulse.designsystem.CapsuleTextField
 import com.transitpulse.core.i18n.workspace
 import com.transitpulse.core.model.Feature
 import com.transitpulse.designsystem.LocalEntitlements
@@ -205,7 +206,7 @@ internal fun CompanyPanel(company: Company, model: AdminModel, isOwner: Boolean)
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(c.companyDocsHint, style = MaterialTheme.typography.labelSmall)
-                    OutlinedTextField(body, { body = it.take(50_000) }, modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp, max = 420.dp))
+                    CapsuleTextField(body, { body = it.take(50_000) }, modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp, max = 420.dp))
                 }
             },
             confirmButton = {

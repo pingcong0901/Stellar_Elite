@@ -1,5 +1,6 @@
 package com.transitpulse.driver
 
+import com.transitpulse.designsystem.CapsuleTextField
 import com.transitpulse.designsystem.ExpenseForm
 import com.transitpulse.core.model.today
 import com.transitpulse.core.model.ExpenseStatus
@@ -19,7 +20,7 @@ import com.transitpulse.core.i18n.verification
 import com.transitpulse.core.model.formatMoney
 import com.transitpulse.designsystem.BottomTabScaffold
 import com.transitpulse.designsystem.BottomBarSpacer
-import com.transitpulse.designsystem.LegalCenterDialog
+import com.transitpulse.designsystem.LegalCenterScreen
 import com.transitpulse.designsystem.LocationUpdates
 import com.transitpulse.designsystem.MenuGroup
 import com.transitpulse.designsystem.MenuRow
@@ -69,6 +70,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -414,35 +416,37 @@ private fun DriverMeTab(profile: Profile, session: SessionController, state: Dri
     var legal by remember { mutableStateOf(false) }
     var privacy by remember { mutableStateOf(false) }
     var permissions by remember { mutableStateOf(false) }
+    var blocked by remember { mutableStateOf(false) }
+    var editId by remember { mutableStateOf<String?>(null) }
     var verify by remember { mutableStateOf<VerificationEntry?>(null) }
+    // 子页面（不显示底部栏）
     if (permissions) { com.transitpulse.designsystem.PermissionsScreen(driver = true) { permissions = false }; return }
-    if (legal) { LegalCenterDialog(profile) { legal = false }; return }
+    if (settings) { com.transitpulse.designsystem.SettingsScreen(session, showCurrency = false) { settings = false }; return }
+    if (blocked) { com.transitpulse.designsystem.chat.BlockedUsersScreen { blocked = false }; return }
+    editId?.let { current -> key(current) { com.transitpulse.designsystem.chat.EditUserCodeScreen(current) { editId = null } }; return }
+    if (legal) { LegalCenterScreen(profile) { legal = false }; return }
     if (privacy) { com.transitpulse.designsystem.PrivacyCenterScreen(profile) { privacy = false }; return }
     verify?.let { VerificationEntryDialog(it, profile) { verify = null }; return }
-    if (settings) SettingsDialog(session, showCurrency = false) { settings = false }
     val company = state.company
     Column(Modifier.fillMaxSize()) {
     PageHeader(w.tabMe)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(profile.fullName ?: t.driverDefaultName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                company?.let { Text(t.myCompany(it.name(t.language)), style = MaterialTheme.typography.bodySmall) }
-                profile.phone?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                if (company != null) state.driver?.let { VerificationChip(it.verificationStatus) }
-            }
+    // 分组不用卡片：行铺满宽度、同组之间用分隔线；只有最上面的个人卡片保留卡片
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            com.transitpulse.designsystem.chat.MeProfileCard(profile.fullName ?: t.driverDefaultName, company?.name(t.language)) { editId = it }
+            if (company != null) state.driver?.let { VerificationChip(it.verificationStatus) }
         }
         MenuGroup(t.verification.sectionTitle) {
             VerificationEntry.forProfile(profile).forEachIndexed { i, e -> if (i > 0) HorizontalDivider(); MenuRow(e.label(t.verification)) { verify = e } }
         }
         MenuGroup(w.company) {
-            Column(Modifier.padding(12.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
                 if (company == null) JoinCompanyCard(state.loading, changing = false, onJoin = model::joinCompany)
                 else if (state.jobs.isEmpty()) ChangeCompany(state.loading, model::joinCompany)
                 else Text(t.myCompany(company.name(t.language)), style = MaterialTheme.typography.bodyMedium)
             }
         }
-        com.transitpulse.designsystem.chat.ChatIdentityGroup()
+        com.transitpulse.designsystem.chat.ChatPrivacyGroup { blocked = true }
         MenuGroup(w.settingsAndHelp) {
             MenuRow(t.settings) { settings = true }
             HorizontalDivider(); MenuRow(com.transitpulse.core.i18n.PermissionStrings.of(t.language).title) { permissions = true }
@@ -450,7 +454,7 @@ private fun DriverMeTab(profile: Profile, session: SessionController, state: Dri
             HorizontalDivider(); MenuRow(com.transitpulse.core.i18n.PrivacyStrings.of(t.language).center) { privacy = true }
         }
         var confirmSignOut by remember { mutableStateOf(false) }
-        OutlinedButton(onClick = { confirmSignOut = true }, modifier = Modifier.fillMaxWidth()) { Text(t.signOut) }
+        OutlinedButton(onClick = { confirmSignOut = true }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { Text(t.signOut) }
         if (confirmSignOut) PlatformAlert(
             title = t.signOut, message = w.signOutConfirm,
             actions = listOf(
@@ -507,7 +511,7 @@ private fun JoinCompanyCard(loading: Boolean, changing: Boolean, onJoin: (String
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (changing) t.changeCompany else t.joinCompanyTitle, fontWeight = FontWeight.SemiBold)
             Text(if (changing) t.changeCompanyHint else t.joinCompanyHint, style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(code, { code = it.uppercase() }, label = { Text(t.joinCode) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            CapsuleTextField(code, { code = it.uppercase() }, label = { Text(t.joinCode) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             PrimaryButton(text = t.join, loading = loading, enabled = code.isNotBlank(), onClick = { onJoin(code) })
         }
     }

@@ -1,5 +1,6 @@
 package com.transitpulse.admin
 
+import com.transitpulse.designsystem.CapsuleTextField
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -302,7 +303,7 @@ private fun ApplicationCard(company: Company, loading: Boolean, model: AdminMode
             if (showVerify) PlatformVerificationDialog(company.id, company.name(t.language)) { showVerify = false; model.loadCompanies() }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { model.review(company.id, true, null) }, enabled = !loading) { Text(f.approveTrial(14)) }
-                OutlinedTextField(reason, { reason = it }, label = { Text(f.returnReason) }, singleLine = true, modifier = Modifier.weight(1f))
+                CapsuleTextField(reason, { reason = it }, label = { Text(f.returnReason) }, singleLine = true, modifier = Modifier.weight(1f))
                 TextButton(onClick = { model.review(company.id, false, reason) }, enabled = !loading && reason.isNotBlank()) { Text(f.returnApplication) }
             }
         }
@@ -328,12 +329,12 @@ private fun NewCompanyForm(loading: Boolean, onCreate: (NewCompanyInput) -> Unit
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(t.newCompany, fontWeight = FontWeight.SemiBold)
-            OutlinedTextField(code, { code = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(8) }, label = { Text(t.companyCode) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(nameZh, { nameZh = it }, label = { Text(t.nameZh) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(nameEn, { nameEn = it }, label = { Text(t.nameEn) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(license, { license = it }, label = { Text(t.licenseNo) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(phone, { phone = it }, label = { Text(t.contactPhone) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(email, { email = it }, label = { Text(t.contactEmail) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            CapsuleTextField(code, { code = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(8) }, label = { Text(t.companyCode) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            CapsuleTextField(nameZh, { nameZh = it }, label = { Text(t.nameZh) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            CapsuleTextField(nameEn, { nameEn = it }, label = { Text(t.nameEn) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            CapsuleTextField(license, { license = it }, label = { Text(t.licenseNo) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            CapsuleTextField(phone, { phone = it }, label = { Text(t.contactPhone) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            CapsuleTextField(email, { email = it }, label = { Text(t.contactEmail) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(t.initialTerm)
                 FilterChip(selected = months == 1, onClick = { months = 1 }, label = { Text(t.oneMonth) })
@@ -404,7 +405,7 @@ private fun CompanyCard(company: Company, state: AdminState, model: AdminModel) 
             }
             var email by remember(company.id) { mutableStateOf("") }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(email, { email = it.trim() }, label = { Text(t.adminEmailHint) }, singleLine = true,
+                CapsuleTextField(email, { email = it.trim() }, label = { Text(t.adminEmailHint) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.weight(1f))
                 OutlinedButton(onClick = { model.assignAdmin(company.id, email); email = "" }, enabled = !loading && "@" in email) { Text(t.makeAdmin) }
             }
@@ -501,7 +502,7 @@ private fun FareRow(
 
 @Composable
 private fun MoneyField(label: String, value: String, onChange: (String) -> Unit) {
-    OutlinedTextField(
+    CapsuleTextField(
         value, { v -> onChange(v.filter { it.isDigit() || it == '.' }) },
         label = { Text(label) }, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

@@ -1,5 +1,6 @@
 package com.transitpulse.designsystem.chat
 
+import com.transitpulse.designsystem.CapsuleTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -84,7 +85,7 @@ internal fun NewChatScreen(group: Boolean, onBack: () -> Unit, onOpen: (OpenChat
         }
         Column(Modifier.padding(horizontal = 16.dp).widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!group) AddByCodeSection(busy, ::direct)
-            if (group) OutlinedTextField(title, { title = it.take(60) }, label = { Text(c.groupName) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            if (group) CapsuleTextField(title, { title = it.take(60) }, label = { Text(c.groupName) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             SearchField(query, { query = it }, c.search)
             if (group) Text(c.chooseMembers + if (selected.isNotEmpty()) " · ${selected.size}" else "",
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

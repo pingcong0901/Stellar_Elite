@@ -110,10 +110,8 @@ fun FullScreenDialog(title: String, onDismiss: () -> Unit, content: @Composable 
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                        TextButton(onClick = onDismiss) { Text(t.close) }
-                    }
+                    // 与子页面一致：标题居中、返回在左上角
+                    PageHeader(title, onBack = onDismiss)
                     HorizontalDivider()
                     Column(
                         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -169,7 +167,7 @@ fun FilteredField(
     isError: Boolean = false,
     enabled: Boolean = true,
 ) {
-    OutlinedTextField(
+    CapsuleTextField(
         value, { onChange(filter(it)) }, label = { Text(label) }, singleLine = true, enabled = enabled, isError = isError,
         supportingText = hint?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = keyboard), modifier = Modifier.fillMaxWidth(),
@@ -184,7 +182,7 @@ fun DateField(label: String, value: LocalDate?, onChange: (LocalDate?) -> Unit, 
     var open by remember { mutableStateOf(false) }
     val days = value?.daysFrom()
     Box(modifier) {
-        OutlinedTextField(
+        CapsuleTextField(
             value?.toString().orEmpty(), {}, label = { Text(label) }, readOnly = true, singleLine = true, enabled = enabled,
             placeholder = { Text(v.pickDate) },
             isError = showExpiry && days != null && days < 0,
@@ -201,7 +199,7 @@ fun DateField(label: String, value: LocalDate?, onChange: (LocalDate?) -> Unit, 
 fun TimeField(label: String, value: LocalTime?, onChange: (LocalTime) -> Unit, modifier: Modifier = Modifier.fillMaxWidth(), enabled: Boolean = true, isError: Boolean = false) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        OutlinedTextField(
+        CapsuleTextField(
             value?.let { "${it.hour.toString().padStart(2, '0')}:${it.minute.toString().padStart(2, '0')}" }.orEmpty(), {},
             label = { Text(label) }, readOnly = true, singleLine = true, enabled = enabled, isError = isError,
             placeholder = { Text("--:--") }, modifier = Modifier.fillMaxWidth(),
@@ -217,7 +215,7 @@ fun GenderField(value: Gender?, onChange: (Gender) -> Unit, enabled: Boolean = t
     val v = strings.verification
     var open by remember { mutableStateOf(false) }
     Box {
-        OutlinedTextField(
+        CapsuleTextField(
             if (value == null) "" else v.gender(value), {}, label = { Text(v.gender) }, readOnly = true, singleLine = true,
             enabled = enabled, placeholder = { Text(v.select) }, modifier = Modifier.fillMaxWidth(),
         )
@@ -259,7 +257,7 @@ fun MobileField(dial: String, local: String, onDial: (String) -> Unit, onLocal: 
                 }
             }
         }
-        OutlinedTextField(
+        CapsuleTextField(
             local, { onLocal(it.filter { c -> c.isDigit() || c in " -" }.take(16)) }, label = { Text(label) }, singleLine = true,
             enabled = enabled, isError = local.isNotBlank() && e164 == null,
             supportingText = if (local.isNotBlank() && e164 == null) ({ Text(t.phoneInvalid) }) else null,
@@ -305,7 +303,7 @@ fun AddressFields(
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box {
-            OutlinedTextField(
+            CapsuleTextField(
                 query, { query = it }, label = { Text(v.searchAddress) }, singleLine = true, enabled = enabled,
                 supportingText = { Text(message ?: v.searchHint) },
                 trailingIcon = if (searching) ({ CircularProgressIndicator(Modifier.height(20.dp).widthIn(max = 20.dp), strokeWidth = 2.dp) }) else null,

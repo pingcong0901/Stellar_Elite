@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableIntState
@@ -119,9 +121,26 @@ val LocalBottomBarInset = compositionLocalOf { 0.dp }
 @Composable
 fun BottomBarSpacer() = Spacer(Modifier.height(16.dp + LocalBottomBarInset.current))
 
+/** 子页面在场的数量（> 0 时底部五页框架隐藏底部栏）。 */
+private val LocalSubPageCount = staticCompositionLocalOf<MutableIntState?> { null }
+
+/**
+ * 声明“当前是子页面”：在场期间隐藏底部栏（返回上一级后自动恢复）。
+ * 带返回按钮的 [PageHeader] 会自动调用。
+ */
+@Composable
+fun HideTabBar() {
+    val counter = LocalSubPageCount.current ?: return
+    DisposableEffect(counter) {
+        counter.intValue++
+        onDispose { counter.intValue-- }
+    }
+}
+
 /**
  * 底部五页框架。iOS 用系统原生 UITabBar（iOS 26 起为液态玻璃，悬浮在内容上方）；
- * Android / 桌面用 Material 底部导航。
+ * Android / 桌面用 Material 底部导航。打开子页面（[HideTabBar]）时底部栏隐藏。
+ * 内容始终放在同一位置，显示 / 隐藏底部栏不会重建页面（不丢失页面状态）。
  */
 @Composable
 fun BottomTabScaffold(tabs: List<TabItem>, selected: String, onSelect: (String) -> Unit, content: @Composable () -> Unit) {
@@ -130,38 +149,52 @@ fun BottomTabScaffold(tabs: List<TabItem>, selected: String, onSelect: (String) 
         counter?.let { it.intValue++ }
         onDispose { counter?.let { it.intValue-- } }
     }
-    if (hasNativeTabBar) {
-        val bottom = WindowInsets.systemBars.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
-        Box(Modifier.fillMaxSize()) {
-            if (nativeTabBarExtendsToBottom) {
-                // iOS 26：系统液态玻璃胶囊（胶囊合并式），视图铺到屏幕底边，由系统决定胶囊位置
-                CompositionLocalProvider(LocalBottomBarInset provides nativeTabBarHeight.dp + bottom + 16.dp) { content() }
-                NativeTabBar(tabs, selected, onSelect,
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(nativeTabBarHeight.dp + bottom))
-            } else {
-                // iOS 15–25：毛玻璃圆角胶囊，左右留边、悬浮在底部手势条上方
-                CompositionLocalProvider(LocalBottomBarInset provides nativeTabBarHeight.dp + bottom + 4.dp) { content() }
-                NativeTabBar(tabs, selected, onSelect,
-                    Modifier.align(Alignment.BottomCenter).padding(start = 20.dp, end = 20.dp, bottom = bottom + 4.dp)
-                        .widthIn(max = 520.dp).fillMaxWidth().height(nativeTabBarHeight.dp))
+    val subPages = remember { mutableIntStateOf(0) }
+    val hidden = subPages.intValue > 0
+    // 底部栏隐藏时内容自己避开底部安全区（手势条）
+    val safeBottom = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+    CompositionLocalProvider(LocalSubPageCount provides subPages) {
+        if (hasNativeTabBar) {
+            val bottom = WindowInsets.systemBars.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
+            val inset = when {
+                hidden -> 0.dp
+                nativeTabBarExtendsToBottom -> nativeTabBarHeight.dp + bottom + 16.dp
+                else -> nativeTabBarHeight.dp + bottom + 4.dp
             }
+            Box(Modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalBottomBarInset provides inset) {
+                    Box(Modifier.fillMaxSize().then(if (hidden) safeBottom else Modifier)) { content() }
+                }
+                if (!hidden) {
+                    if (nativeTabBarExtendsToBottom) {
+                        // iOS 26：系统液态玻璃胶囊（胶囊合并式），视图铺到屏幕底边，由系统决定胶囊位置
+                        NativeTabBar(tabs, selected, onSelect,
+                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(nativeTabBarHeight.dp + bottom))
+                    } else {
+                        // iOS 15–25：毛玻璃圆角胶囊，左右留边、悬浮在底部手势条上方
+                        NativeTabBar(tabs, selected, onSelect,
+                            Modifier.align(Alignment.BottomCenter).padding(start = 20.dp, end = 20.dp, bottom = bottom + 4.dp)
+                                .widthIn(max = 520.dp).fillMaxWidth().height(nativeTabBarHeight.dp))
+                    }
+                }
+            }
+            return@CompositionLocalProvider
         }
-        return
-    }
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-        NavigationBar {
-            tabs.forEach { tab ->
-                NavigationBarItem(
-                    selected = tab.key == selected,
-                    onClick = { onSelect(tab.key) },
-                    icon = {
-                        if (tab.badge > 0) BadgedBox(badge = { Badge { Text(if (tab.badge > 99) "99+" else tab.badge.toString()) } }) {
-                            Icon(tab.icon, contentDescription = tab.label)
-                        } else Icon(tab.icon, contentDescription = tab.label)
-                    },
-                    label = { Text(tab.label) },
-                )
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth().then(if (hidden) safeBottom else Modifier)) { content() }
+            if (!hidden) NavigationBar {
+                tabs.forEach { tab ->
+                    NavigationBarItem(
+                        selected = tab.key == selected,
+                        onClick = { onSelect(tab.key) },
+                        icon = {
+                            if (tab.badge > 0) BadgedBox(badge = { Badge { Text(if (tab.badge > 99) "99+" else tab.badge.toString()) } }) {
+                                Icon(tab.icon, contentDescription = tab.label)
+                            } else Icon(tab.icon, contentDescription = tab.label)
+                        },
+                        label = { Text(tab.label) },
+                    )
+                }
             }
         }
     }
@@ -170,11 +203,13 @@ fun BottomTabScaffold(tabs: List<TabItem>, selected: String, onSelect: (String) 
 /** 页面标题栏：标题 + 右侧操作；[onBack] 不为空时显示返回。 */
 @Composable
 fun PageHeader(title: String, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}) {
+    if (onBack != null) HideTabBar()
     // 标题始终居中（iOS 导航栏风格）；返回在左、操作在右
     Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 8.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 96.dp))
-        if (onBack != null) TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) { Text("‹ " + strings.workspace.back) }
+        // 返回固定在左上角（iOS = 原生按钮 chevron.backward，iOS 26 起为玻璃圆钮；Android / 桌面 = Material 图标按钮）
+        if (onBack != null) PlatformIconButton("chevron.backward", AppIcons.Back, strings.workspace.back, onBack, Modifier.align(Alignment.CenterStart))
         Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) { actions() }
     }
 }
@@ -530,7 +565,7 @@ fun PlanPickerDialog(
         extraContent()
         if (showNote) {
             Text(w.requestHint, style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(note, { note = it.take(500) }, label = { Text(w.requestNote) }, modifier = Modifier.fillMaxWidth())
+            CapsuleTextField(note, { note = it.take(500) }, label = { Text(w.requestNote) }, modifier = Modifier.fillMaxWidth())
         }
         PrimaryButton(confirmLabel, onClick = { onConfirm(s, note) })
     }
@@ -548,9 +583,10 @@ fun MenuRow(label: String, value: String? = null, onClick: () -> Unit) {
 
 @Composable
 fun MenuGroup(title: String? = null, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        title?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp)) }
-        Card(Modifier.fillMaxWidth()) { Column { content() } }
+    // 不用卡片：分组标题 + 直接排列的行，同组之间由调用方放分隔线
+    Column(Modifier.fillMaxWidth()) {
+        title?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, bottom = 2.dp)) }
+        content()
     }
 }
 

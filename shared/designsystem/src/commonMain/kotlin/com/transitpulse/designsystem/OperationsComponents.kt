@@ -39,7 +39,7 @@ import kotlinx.datetime.LocalDate
 fun <T> ChoiceField(label: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        OutlinedTextField(options.firstOrNull { it.first == selected }?.second.orEmpty(), {}, label = { Text(label) },
+        CapsuleTextField(options.firstOrNull { it.first == selected }?.second.orEmpty(), {}, label = { Text(label) },
             readOnly = true, singleLine = true, modifier = Modifier.fillMaxWidth())
         Box(Modifier.matchParentSize().clickable { open = true })
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -77,7 +77,7 @@ fun ExpenseForm(
                 hint?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 ChoiceField(w.category, categories.map { it to w.categoryName(it) }, category) { category = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(amount, { v -> amount = v.filter { it.isDigit() || it == '.' }.take(10) }, label = { Text(w.amount) },
+                    CapsuleTextField(amount, { v -> amount = v.filter { it.isDigit() || it == '.' }.take(10) }, label = { Text(w.amount) },
                         singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
                     Box(Modifier.width(110.dp)) {
                         ChoiceField("", Currency.entries.map { it to it.name }, currency) { currency = it }
@@ -86,7 +86,7 @@ fun ExpenseForm(
                 DateField(w.expenseDate, date, { date = it })
                 if (vehicles != null) ChoiceField(w.shiftVehicle, listOf<Pair<String?, String>>(null to w.noVehicle) + vehicles, vehicleId) { vehicleId = it }
                 if (drivers != null) ChoiceField(w.relatedDriver, listOf<Pair<String?, String>>(null to "—") + drivers, driverId) { driverId = it }
-                OutlinedTextField(description, { description = it.take(500) }, label = { Text(w.description) }, modifier = Modifier.fillMaxWidth())
+                CapsuleTextField(description, { description = it.take(500) }, label = { Text(w.description) }, modifier = Modifier.fillMaxWidth())
                 ErrorText(error)
             }
         },

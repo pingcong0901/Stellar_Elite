@@ -411,7 +411,7 @@ fun KycReviewCard(userId: String, title: String, onChanged: () -> Unit = {}) {
                 if (k.issues.isNotEmpty()) Text(k.issues.joinToString("；") { v.issue(it) }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                 k.reviewNote?.let { Text(v.reviewedNote(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall) }
                 docs.forEach { doc -> DocumentLink(doc) }
-                OutlinedTextField(note, { note = it }, label = { Text(v.reviewNote) }, modifier = Modifier.fillMaxWidth())
+                CapsuleTextField(note, { note = it }, label = { Text(v.reviewNote) }, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { review(true) }) { Text(v.approve) }
                     TextButton(onClick = { review(false) }) { Text(v.reject, color = MaterialTheme.colorScheme.error) }
@@ -550,7 +550,7 @@ fun PlatformVerificationDialog(companyId: String, title: String, onDismiss: () -
             p.reviewNote?.let { Text(v.reviewedNote(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall) }
         }
         docs.forEach { DocumentLink(it) }
-        OutlinedTextField(note, { note = it }, label = { Text(v.reviewNote) }, modifier = Modifier.fillMaxWidth())
+        CapsuleTextField(note, { note = it }, label = { Text(v.reviewNote) }, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { act { repo.reviewCompanyProfile(companyId, true, note.ifBlank { null }) } }) { Text(v.approve) }
             TextButton(onClick = {
@@ -609,7 +609,7 @@ private fun PlatformVehicleCard(car: VehicleVerification, onChanged: () -> Unit)
                 ).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                 if (car.issues.isNotEmpty()) Text(car.issues.joinToString("；") { v.issue(it) }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                 docs.forEach { DocumentLink(it) }
-                OutlinedTextField(note, { note = it }, label = { Text(v.reviewNote) }, modifier = Modifier.fillMaxWidth())
+                CapsuleTextField(note, { note = it }, label = { Text(v.reviewNote) }, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { review(true) }) { Text(v.approve) }
                     TextButton(onClick = { review(false) }) { Text(v.reject, color = MaterialTheme.colorScheme.error) }

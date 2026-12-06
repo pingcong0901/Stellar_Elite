@@ -1,5 +1,7 @@
 package com.transitpulse.designsystem
 
+import androidx.compose.runtime.remember
+import kotlinx.cinterop.useContents
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -139,6 +141,9 @@ private fun NativePickerSheet(
 @OptIn(ExperimentalForeignApi::class)
 @Composable
 actual fun PlatformSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean) {
+    val switchSize = remember {
+        UISwitch().apply { sizeToFit() }.bounds.useContents { size.width.toFloat() to size.height.toFloat() }
+    }
     val current by rememberUpdatedState(checked)
     val change by rememberUpdatedState(onCheckedChange)
     val scope = rememberCoroutineScope()
@@ -152,7 +157,8 @@ actual fun PlatformSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, 
                 }, forControlEvents = UIControlEventValueChanged)
             }
         },
-        modifier = Modifier.size(51.dp, 31.dp),
+        // 按系统开关的实际尺寸排版（iOS 26 的开关比旧版宽，写死 51×31 会被裁掉一截）
+        modifier = Modifier.size(switchSize.first.dp, switchSize.second.dp),
         update = { sw ->
             if (sw.on != checked) sw.setOn(checked, animated = true)
             sw.enabled = enabled

@@ -1,5 +1,6 @@
 package com.transitpulse.admin
 
+import com.transitpulse.designsystem.CapsuleTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -205,7 +206,7 @@ private fun ShiftDialog(
                 }
                 ChoiceField(w.shiftVehicle, listOf<Pair<String?, String>>(null to w.noVehicle) + state.vehicles.map { it.id to it.plateNumber },
                     vehicleId) { vehicleId = it }
-                OutlinedTextField(note, { note = it.take(300) }, label = { Text(w.shiftNote) }, modifier = Modifier.fillMaxWidth())
+                CapsuleTextField(note, { note = it.take(300) }, label = { Text(w.shiftNote) }, modifier = Modifier.fillMaxWidth())
                 ErrorText(error)
             }
         },
@@ -341,7 +342,7 @@ private fun ExpensesContent(state: AdminState) {
         AlertDialog(
             onDismissRequest = { rejecting = null },
             title = { Text(w.reject) },
-            text = { OutlinedTextField(reason, { reason = it.take(300) }, label = { Text(w.rejectReason) }, modifier = Modifier.fillMaxWidth()) },
+            text = { CapsuleTextField(reason, { reason = it.take(300) }, label = { Text(w.rejectReason) }, modifier = Modifier.fillMaxWidth()) },
             confirmButton = {
                 TextButton(enabled = reason.isNotBlank(), onClick = { rejecting = null; act { repo.reviewExpense(e.id!!, ExpenseStatus.REJECTED, reason.trim()) } }) { Text(w.reject) }
             },

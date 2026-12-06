@@ -1,5 +1,6 @@
 package com.transitpulse.designsystem.chat
 
+import com.transitpulse.designsystem.CapsuleTextField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +64,7 @@ import com.transitpulse.designsystem.AlertAction
 import com.transitpulse.designsystem.AppIcons
 import com.transitpulse.designsystem.Avatar
 import com.transitpulse.designsystem.ErrorText
+import com.transitpulse.designsystem.CapsuleTextField
 import com.transitpulse.designsystem.MenuGroup
 import com.transitpulse.designsystem.MenuRow
 import com.transitpulse.designsystem.PageHeader
@@ -141,7 +143,7 @@ internal fun AddByCodeSection(busy: Boolean, onFound: (ChatContact) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(c.addByCode, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(query, { query = it.take(30); message = null }, placeholder = { Text(c.addByCodeHint) }, singleLine = true,
+            CapsuleTextField(query, { query = it.take(30); message = null }, placeholder = { Text(c.addByCodeHint) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { find() }),
                 modifier = Modifier.weight(1f))
@@ -268,29 +270,83 @@ internal fun ChatInfoScreen(chat: OpenChat, onBack: () -> Unit, onLeft: () -> Un
 // 「我的」页：用户号、手机号查找开关、黑名单
 // ---------------------------------------------------------------------
 @Suppress("DEPRECATION")
+/**
+ * 「我」页顶部卡片：圆形头像，右边三行——昵称、所属公司、ID（点 ID 复制，点“修改”自定义 ID）。
+ * ID 默认由后端生成，自定义后全平台唯一（set_user_code）。
+ */
 @Composable
-fun ChatIdentityGroup() {
+fun MeProfileCard(name: String, companyName: String?, onEditId: (current: String) -> Unit) {
+    val repo: ChatRepository = koinInject()
+    val c = strings.chat
+    val clipboard = LocalClipboardManager.current
+    var identity by remember { mutableStateOf<ChatIdentity?>(null) }
+    var copied by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { runCatching { repo.myIdentity() }.onSuccess { identity = it } }
+    androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Avatar(name, 64.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                companyName?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                identity?.let { id ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("ID: " + id.userCode, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false).clip(CircleShape).clickable {
+                                clipboard.setText(AnnotatedString(id.userCode)); copied = true
+                            })
+                        if (copied) Text("  " + c.copied, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+            identity?.let { id -> TextButton(onClick = { onEditId(id.userCode) }) { Text(c.editUserCode) } }
+        }
+    }
+}
+
+/** 修改 ID（子页面）。 */
+@Composable
+fun EditUserCodeScreen(current: String, onBack: () -> Unit) {
     val repo: ChatRepository = koinInject()
     val scope = rememberCoroutineScope()
     val t = strings
     val c = t.chat
-    val clipboard = LocalClipboardManager.current
+    var code by remember { mutableStateOf(current) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        PageHeader(c.editUserCode, onBack = onBack)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            CapsuleTextField(code, { v -> code = v.uppercase().filter { it.isLetterOrDigit() || it == '_' }.take(20) },
+                label = { Text(c.newUserCode) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done))
+            Text(c.userCodeRules, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ErrorText(error)
+            Button(onClick = {
+                busy = true; error = null
+                scope.launch {
+                    runCatching { repo.setUserCode(code) }.onSuccess { onBack() }.onFailure { error = it.toUserMessage(t) }
+                    busy = false
+                }
+            }, enabled = !busy && code.length >= 6 && code != current, modifier = Modifier.fillMaxWidth()) { Text(t.save) }
+        }
+    }
+}
+
+/** 「我」页的隐私分组：允许别人用手机号找到我、黑名单。 */
+@Composable
+fun ChatPrivacyGroup(onBlockedUsers: () -> Unit) {
+    val repo: ChatRepository = koinInject()
+    val scope = rememberCoroutineScope()
+    val c = strings.chat
     var identity by remember { mutableStateOf<ChatIdentity?>(null) }
-    var copied by remember { mutableStateOf(false) }
-    var showBlocked by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { runCatching { repo.myIdentity() }.onSuccess { identity = it } }
     val id = identity ?: return
-
-    MenuGroup(c.myUserCode) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(id.userCode.chunked(4).joinToString(" "), fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Text(c.userCodeHint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            OutlinedButton(onClick = { clipboard.setText(AnnotatedString(id.userCode)); copied = true }) { Text(if (copied) c.copied else c.copy) }
-        }
-        HorizontalDivider()
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    MenuGroup(c.privacySection) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(c.phoneDiscoverable, modifier = Modifier.weight(1f))
             PlatformSwitch(id.phoneDiscoverable, { on ->
                 identity = id.copy(phoneDiscoverable = on)
@@ -298,15 +354,13 @@ fun ChatIdentityGroup() {
             })
         }
         HorizontalDivider()
-        MenuRow(c.blockedUsers) { showBlocked = true }
-    }
-    if (showBlocked) Dialog(onDismissRequest = { showBlocked = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        BlockedUsersScreen { showBlocked = false }
+        MenuRow(c.blockedUsers, onClick = onBlockedUsers)
     }
 }
 
+/** 黑名单（子页面）。 */
 @Composable
-private fun BlockedUsersScreen(onBack: () -> Unit) {
+fun BlockedUsersScreen(onBack: () -> Unit) {
     val repo: ChatRepository = koinInject()
     val scope = rememberCoroutineScope()
     val t = strings
@@ -315,7 +369,7 @@ private fun BlockedUsersScreen(onBack: () -> Unit) {
     var loaded by remember { mutableStateOf(false) }
     var version by remember { mutableIntStateOf(0) }
     LaunchedEffect(version) { runCatching { repo.blockedUsers() }.onSuccess { list = it }; loaded = true }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         PageHeader(c.blockedUsers, onBack = onBack)
         LazyColumn(Modifier.fillMaxSize()) {
             if (loaded && list.isEmpty()) item { Text(c.noBlocked, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp)) }
