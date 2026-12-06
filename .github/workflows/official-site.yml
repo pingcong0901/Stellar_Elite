@@ -1,0 +1,101 @@
+name: 部署官网
+
+# 官网（https://www.app.stellarelite-xingyuzhenlv.com）：首页、Cookie 提示脚本与政策中心。
+# 政策中心每次都从数据库 legal_documents 重新生成（与 App 内容一致），再用 rsync 同步到服务器。
+# 只更新 index.html、official/consent.js、policies/；/client/ /driver/ /admin/ /files/ /assets/ 与 /official/ 里的图片不动。
+#
+# 需要的仓库 Secrets（Settings → Secrets and variables → Actions → Secrets）：
+#   OFFICIAL_SITE_SSH_KEY   部署专用 SSH 私钥（对应公钥已加入服务器 ~/.ssh/authorized_keys）
+#   OFFICIAL_SITE_HOST      服务器 IP 或域名
+#   OFFICIAL_SITE_USER      登录用户（例如 ubuntu）
+# 可选：OFFICIAL_SITE_PORT（默认 22）、OFFICIAL_SITE_PATH（默认 /var/www/app.stellarelite-xingyuzhenlv.com）
+# 需要的仓库变量（Variables）：SUPABASE_URL、SUPABASE_ANONKEY（已有，与打包 App 共用）
+
+on:
+  push:
+    branches: [claude/gifted-johnson-vxaodn, main]
+    paths:
+      - official-site/**
+      - tools/official-site/**
+      - supabase/migrations/**
+      - .github/workflows/official-site.yml
+  workflow_dispatch:
+
+concurrency:
+  group: official-site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANONKEY }}
+      SSH_KEY: ${{ secrets.OFFICIAL_SITE_SSH_KEY }}
+      HOST: ${{ secrets.OFFICIAL_SITE_HOST }}
+      SSH_USER: ${{ secrets.OFFICIAL_SITE_USER }}
+      PORT: ${{ secrets.OFFICIAL_SITE_PORT }}
+      DEST: ${{ secrets.OFFICIAL_SITE_PATH }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 检查设置
+        id: cfg
+        run: |
+          if [ -z "$SSH_KEY" ] || [ -z "$HOST" ] || [ -z "$SSH_USER" ]; then
+            echo "::warning::未设置 OFFICIAL_SITE_SSH_KEY / OFFICIAL_SITE_HOST / OFFICIAL_SITE_USER，跳过部署"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::未设置仓库变量 SUPABASE_URL / SUPABASE_ANONKEY，无法生成政策中心"
+            exit 1
+          fi
+
+      - name: 生成政策中心（读取线上 legal_documents）
+        run: |
+          rm -rf build/site && mkdir -p build && cp -r official-site build/site
+          python3 tools/official-site/gen_policies.py --out build/site
+          test -f build/site/policies/index.html
+          test "$(ls build/site/policies/*.html | wc -l)" -ge 22
+
+      - name: 同步到服务器
+        if: steps.cfg.outputs.skip != 'true'
+        run: |
+          PORT="${PORT:-22}"
+          DEST="${DEST:-/var/www/app.stellarelite-xingyuzhenlv.com}"
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$PORT" -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          SSH="ssh -i $HOME/.ssh/deploy_key -p $PORT -o BatchMode=yes"
+
+          # 网站目录不可写时用 sudo（腾讯云轻量服务器的 ubuntu 用户默认免密 sudo）
+          if $SSH "$SSH_USER@$HOST" "test -w '$DEST'"; then SUDO=""; else SUDO="sudo -n"; fi
+          RSYNC_PATH="${SUDO:+sudo -n }rsync"
+          $SSH "$SSH_USER@$HOST" "$SUDO mkdir -p '$DEST/official' '$DEST/policies'"
+
+          OPTS=(-rlz --checksum --chmod=D755,F644 --rsync-path="$RSYNC_PATH" -e "$SSH")
+          rsync "${OPTS[@]}" build/site/index.html "$SSH_USER@$HOST:$DEST/index.html"
+          rsync "${OPTS[@]}" build/site/official/consent.js "$SSH_USER@$HOST:$DEST/official/consent.js"
+          rsync "${OPTS[@]}" --delete build/site/policies/ "$SSH_USER@$HOST:$DEST/policies/"
+
+          # 旧备份、旧占位政策、旧生成器不应公开：移到网站目录外留档（不删除）
+          $SSH "$SSH_USER@$HOST" "set -e; A=\$HOME/official-site-archive/\$(date +%Y%m%d%H%M%S); \
+            for f in index.v1-backup.html legacy-root-redirect.html policies-v1-placeholder stellar-sync-site.bak stellar-sync-site.bak2 \
+                     gen_policies.py gen_policies2.py gen_policies_en.py gen_policies_ms.py README-official-site.txt official-consent.js; do \
+              if [ -e '$DEST'/\$f ]; then mkdir -p \$A; $SUDO mv '$DEST'/\$f \$A/; echo \"已移出网站目录：\$f\"; fi; \
+            done"
+          rm -f ~/.ssh/deploy_key
+
+      - name: 检查线上页面
+        if: steps.cfg.outputs.skip != 'true'
+        run: |
+          for p in / /policies/ /policies/end-user-privacy.html /policies/en/dpa.html /policies/ms/third-party-vendors.html /official/consent.js; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://www.app.stellarelite-xingyuzhenlv.com$p")
+            echo "$code $p"
+            [ "$code" = 200 ] || echo "::warning::$p 返回 $code（可能是 Cloudflare 缓存或防护，请人工确认）"
+          done
+          curl -s https://www.app.stellarelite-xingyuzhenlv.com/policies/ | grep -q 'V1.2' || echo "::warning::线上政策中心看起来不是最新版本（可能是 Cloudflare 缓存，必要时在 Cloudflare 清除缓存）"
+          for p in /index.v1-backup.html /policies-v1-placeholder/ ; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://www.app.stellarelite-xingyuzhenlv.com$p")
+            echo "$code $p（应为 404）"
+          done

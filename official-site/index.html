@@ -1,0 +1,913 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>途脉 Transit｜企业客运调度 SaaS 管理系统</title>
+<meta name="description" content="途脉 Transit 是面向马来西亚、新加坡客运公司的多租户调度 SaaS 软件系统，仅提供软件技术服务，不参与运输、不派单、不代收资金。">
+<meta name="theme-color" content="#040b22">
+<link rel="canonical" href="https://www.app.stellarelite-xingyuzhenlv.com/">
+<link rel="icon" type="image/png" sizes="32x32" href="/official/favicon-32.png">
+<link rel="apple-touch-icon" href="/official/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="途脉 Transit｜企业客运调度 SaaS 管理系统">
+<meta property="og:description" content="面向客运企业的多租户调度 SaaS 软件系统，纯软件技术服务，运输服务由入驻企业独立提供。">
+<meta property="og:image" content="https://www.app.stellarelite-xingyuzhenlv.com/official/logo-1024.png">
+<meta name="twitter:card" content="summary_large_image">
+<!--
+Audit note (for App Store / Play Store review):
+This is a multi-tenant SaaS dispatch system.
+We only provide software technology.
+All transportation services, payment transactions, driver management, insurance and compliance are fully undertaken by independent tenant companies.
+We DO NOT provide transportation service, DO NOT collect any fare, DO NOT match driver and user.
+-->
+<script>document.documentElement.classList.add("js");</script>
+<style>
+:root{
+  --bg:#040b22;--bg2:#071530;--panel:rgba(9,24,58,.72);--panel2:#0a1c44;
+  --line:rgba(96,140,235,.18);--line2:rgba(111,165,255,.34);
+  --blue:#2e7dff;--blue2:#0b5bd3;--sky:#6fc0ff;--cyan:#39d0ff;--orange:#f59e1b;
+  --text:#eef3ff;--muted:#9fb1d6;--dim:#6f82a8;--radius:20px;--max:1180px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:
+    radial-gradient(900px 620px at 12% -10%,rgba(46,125,255,.22),transparent 60%),
+    radial-gradient(700px 520px at 92% -2%,rgba(245,158,27,.10),transparent 55%),
+    linear-gradient(180deg,#040b22,#050d26 42%,#040b22);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",Roboto,"Noto Sans",sans-serif;
+  line-height:1.65;-webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+button{font:inherit}
+.container{max-width:var(--max);margin:0 auto;padding:0 24px}
+.skip{position:absolute;left:-9999px;top:0;background:#0a1c44;padding:10px 16px;border-radius:0 0 10px 0;z-index:99}
+.skip:focus{left:0}
+:focus-visible{outline:2px solid var(--sky);outline-offset:3px;border-radius:6px}
+
+/* header */
+.nav{position:sticky;top:0;z-index:50;background:rgba(4,11,34,.62);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid rgba(96,140,235,.14);transition:background .25s,box-shadow .25s}
+.nav.scrolled{background:rgba(4,11,34,.94);box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.nav-inner{display:flex;align-items:center;justify-content:space-between;height:72px;gap:18px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:800;font-size:17px;letter-spacing:-.01em;flex:none}
+.brand img{width:38px;height:38px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.brand small{display:block;font-size:8.5px;letter-spacing:.2em;color:var(--dim);font-weight:700;line-height:1.3;margin-top:1px}
+.nav-right{display:flex;align-items:center;gap:20px}
+.nav-links{display:flex;align-items:center;gap:22px;font-size:13.5px}
+.nav-links a{color:var(--muted);position:relative;padding:4px 0;transition:color .2s}
+.nav-links a::after{content:"";position:absolute;left:0;right:100%;bottom:0;height:1.5px;background:linear-gradient(90deg,var(--sky),var(--blue));transition:right .25s}
+.nav-links a:hover{color:#fff}
+.nav-links a:hover::after{right:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 22px;border-radius:12px;font-weight:700;font-size:14px;border:1px solid transparent;cursor:pointer;transition:transform .2s,box-shadow .2s,background .2s,border-color .2s;white-space:nowrap}
+.btn svg{width:16px;height:16px}
+.btn.primary{background:linear-gradient(180deg,#4b9bff,#1c6aef);color:#fff;box-shadow:0 10px 26px rgba(46,125,255,.32),inset 0 1px 0 rgba(255,255,255,.22)}
+.btn.primary:hover{transform:translateY(-2px);box-shadow:0 16px 34px rgba(46,125,255,.42)}
+.btn.ghost{background:rgba(255,255,255,.03);border-color:var(--line2);color:#dbe7ff}
+.btn.ghost:hover{background:rgba(111,192,255,.1);border-color:rgba(111,192,255,.55);transform:translateY(-2px)}
+.btn-sm{background:linear-gradient(180deg,#4b9bff,#1c6aef);padding:9px 18px;border-radius:10px;font-weight:700;font-size:13px;white-space:nowrap;box-shadow:0 8px 20px rgba(46,125,255,.28)}
+.btn-sm:hover{transform:translateY(-1px)}
+.langwrap{position:relative;flex:none}
+.langbtn{display:flex;align-items:center;gap:6px;background:rgba(12,32,78,.55);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:7px 12px;font-size:12.5px;cursor:pointer;transition:border-color .2s,background .2s}
+.langbtn:hover{border-color:var(--line2);background:rgba(18,44,102,.7)}
+.langbtn svg{width:15px;height:15px;stroke:var(--sky);fill:none;stroke-width:1.6}
+.langmenu{position:absolute;right:0;top:calc(100% + 10px);min-width:176px;background:#081a4c;border:1px solid var(--line2);border-radius:14px;padding:6px;margin:0;list-style:none;box-shadow:0 22px 54px rgba(0,0,0,.55);display:none;z-index:60}
+.langmenu.open{display:block;animation:pop .16s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.langmenu button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--muted);padding:9px 12px;border-radius:9px;font-size:13px;cursor:pointer}
+.langmenu button:hover{background:rgba(111,192,255,.1);color:#fff}
+.langmenu button.on{background:rgba(46,125,255,.18);color:#cfe4ff;font-weight:700}
+.navtoggle{display:none;width:40px;height:40px;align-items:center;justify-content:center;background:rgba(12,32,78,.55);border:1px solid var(--line);border-radius:10px;color:var(--text);cursor:pointer}
+.navtoggle svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8}
+.mobilemenu{display:none;border-top:1px solid var(--line);background:rgba(4,11,34,.98);padding:10px 24px 18px}
+.mobilemenu.open{display:block}
+.mobilemenu a{display:block;padding:11px 2px;font-size:14px;color:#c2d0ea;border-bottom:1px solid rgba(96,140,235,.1)}
+.mobilemenu .btn{margin-top:12px;width:100%}
+
+/* hero */
+.hero{position:relative;padding:92px 0 66px;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(96,140,235,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(96,140,235,.055) 1px,transparent 1px);background-size:56px 56px;mask-image:radial-gradient(70% 60% at 50% 30%,#000 40%,transparent 100%);-webkit-mask-image:radial-gradient(70% 60% at 50% 30%,#000 40%,transparent 100%);pointer-events:none}
+.hero-glow{position:absolute;width:520px;height:520px;right:-120px;top:-120px;background:radial-gradient(circle,rgba(46,125,255,.22),transparent 65%);filter:blur(10px);pointer-events:none}
+.hero-grid{position:relative;display:grid;grid-template-columns:1.04fr .96fr;gap:56px;align-items:center}
+.badge{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border:1px solid rgba(111,192,255,.3);background:rgba(46,125,255,.1);color:#bcd7ff;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.01em}
+.badge i{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 0 4px rgba(57,208,255,.14);animation:pulse 2.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+h1{margin:20px 0 18px;font-size:clamp(42px,4.8vw,66px);line-height:1.04;letter-spacing:-.035em;font-weight:800}
+h1 .accent{background:linear-gradient(100deg,#8fd0ff 0%,#4b9bff 48%,#2e7dff 72%,#f59e1b 120%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-lead{font-size:17px;color:#c3d0ea;max-width:520px;margin:0}
+.hero-sub{font-size:13px;color:var(--dim);margin:14px 0 0;max-width:540px}
+.hero-cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+
+/* console mockup */
+.console{position:relative;border-radius:20px;border:1px solid rgba(120,165,255,.26);background:linear-gradient(180deg,#0a1d45,#071431);box-shadow:0 34px 90px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.07);overflow:hidden;font-size:12px}
+.console::after{content:"";position:absolute;inset:0;border-radius:20px;pointer-events:none;box-shadow:inset 0 0 70px rgba(46,125,255,.08)}
+.console-top{display:flex;align-items:center;gap:10px;height:42px;padding:0 14px;background:rgba(255,255,255,.03);border-bottom:1px solid var(--line);color:var(--dim);font-size:11.5px}
+.dots{display:flex;gap:5px}
+.dots i{width:8px;height:8px;border-radius:50%;background:#33477a}
+.dots i:first-child{background:#ff6b6b}.dots i:nth-child(2){background:#ffc94d}.dots i:nth-child(3){background:#49d49d}
+.console-name{letter-spacing:.08em;font-weight:600}
+.console-badge{margin-left:auto;font-size:10px;color:#ffc46b;border:1px solid rgba(245,158,27,.35);background:rgba(245,158,27,.1);padding:3px 9px;border-radius:999px;white-space:nowrap}
+.console-body{display:grid;grid-template-columns:56px 1fr}
+.console-side{border-right:1px solid var(--line);padding:12px 0;display:flex;flex-direction:column;align-items:center;gap:10px;background:rgba(3,10,28,.45)}
+.cs-logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#4b9bff,#1c6aef);display:grid;place-items:center;font-weight:800;font-size:12px;color:#fff;margin-bottom:4px}
+.cs-ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#7186b3}
+.cs-ic svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.7}
+.cs-ic.on{background:rgba(46,125,255,.18);color:#9cc8ff}
+.console-main{padding:15px;min-width:0}
+.cm-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.cm-head h4{margin:0;font-size:14.5px;letter-spacing:-.01em}
+.cm-sub{margin:2px 0 0;color:var(--dim);font-size:10px}
+.cm-pill{font-size:9.5px;color:#9cc8ff;border:1px solid rgba(111,192,255,.3);border-radius:999px;padding:3px 8px;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:13px 0}
+.kpi{background:rgba(255,255,255,.035);border:1px solid rgba(96,140,235,.14);border-radius:10px;padding:9px 10px}
+.kpi b{display:block;font-size:17px;letter-spacing:-.02em;line-height:1.25}
+.kpi span{font-size:9.5px;color:var(--dim)}
+.chart{background:rgba(255,255,255,.03);border:1px solid rgba(96,140,235,.14);border-radius:12px;padding:11px 12px;margin-bottom:11px}
+.chart-head{display:flex;justify-content:space-between;align-items:center;color:#9fb1d6;font-size:10px;margin-bottom:9px}
+.bars{height:78px;display:flex;align-items:flex-end;gap:6px}
+.bars i{flex:1;height:var(--h);min-height:8%;border-radius:3px 3px 0 0;background:linear-gradient(180deg,#66baff,#2e7dff);opacity:.85}
+.bars i:nth-child(6){background:linear-gradient(180deg,#ffc266,#f59e1b)}
+.table{border:1px solid rgba(96,140,235,.14);border-radius:12px;overflow:hidden}
+.tr{display:grid;grid-template-columns:1fr 1.15fr .85fr;gap:8px;align-items:center;padding:7px 10px;font-size:10px;color:#a9bade;border-top:1px solid rgba(96,140,235,.1)}
+.tr.th{background:rgba(255,255,255,.035);color:var(--dim);font-size:9.5px;letter-spacing:.04em;border-top:0}
+.st{display:inline-flex;justify-self:start;font-size:9px;padding:2px 7px;border-radius:999px;background:rgba(57,208,255,.12);color:#8fd8ff;white-space:nowrap}
+.st.done{background:rgba(73,212,157,.13);color:#66e0b1}
+.st.wait{background:rgba(245,158,27,.13);color:#ffc46b}
+.wm{margin-top:9px;padding:5px 8px;border:1px dashed rgba(245,158,27,.28);border-radius:7px;background:rgba(245,158,27,.05);color:rgba(199,210,235,.8);font-size:9px;text-align:center;line-height:1.5}
+
+/* notice */
+.notice-bar{background:linear-gradient(90deg,rgba(245,158,27,.14),rgba(245,158,27,.05) 50%,rgba(245,158,27,.14));border-top:1px solid rgba(245,158,27,.24);border-bottom:1px solid rgba(245,158,27,.24)}
+.notice-inner{display:flex;align-items:center;justify-content:center;gap:12px;padding:17px 0;text-align:center}
+.notice-inner svg{width:20px;height:20px;flex:none;color:var(--orange);stroke:currentColor;fill:none;stroke-width:1.8}
+.notice-inner p{margin:0;max-width:1020px;font-size:13px;font-weight:600;color:#e8eefc;line-height:1.6}
+.notice-inner b{color:#ffc46b;margin-right:6px}
+
+/* stats */
+.stats{border-bottom:1px solid var(--line)}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr)}
+.stat{padding:24px 20px;border-left:1px solid var(--line)}
+.stat:first-child{border-left:0}
+.stat b{display:block;font-size:24px;letter-spacing:-.03em;line-height:1.2;background:linear-gradient(180deg,#fff,#9cc8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat span{font-size:12.5px;color:var(--dim)}
+
+/* sections */
+.section{padding:88px 0}
+.section-head{max-width:780px;margin:0 auto 46px;text-align:center}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--sky);font-weight:700}
+.kicker::before{content:"";width:18px;height:1px;background:linear-gradient(90deg,transparent,var(--sky))}
+.section-head h2{margin:14px 0 12px;font-size:clamp(28px,3.4vw,42px);letter-spacing:-.025em;line-height:1.15}
+.section-head p{margin:0;color:var(--muted);font-size:15.5px;line-height:1.75}
+
+/* capabilities */
+.cap-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.cap-card{padding:26px;border:1px solid var(--line);border-radius:18px;background:var(--panel);transition:transform .25s,border-color .25s,box-shadow .25s}
+.cap-card:hover{transform:translateY(-4px);border-color:var(--line2);box-shadow:0 20px 44px rgba(0,0,0,.32)}
+.cap-icon{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(46,125,255,.26),rgba(57,208,255,.07));border:1px solid rgba(111,192,255,.26);color:#9cc8ff}
+.cap-icon svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7}
+.cap-card h3{margin:18px 0 4px;font-size:19px;letter-spacing:-.015em}
+.cap-card .cap-sub{margin:0 0 14px;font-size:13px;color:var(--dim)}
+.cap-card > p{font-size:13.8px;color:#b7c6e4;margin:0 0 14px}
+.cap-card ul{list-style:none;margin:0;padding:0}
+.cap-card li{display:flex;gap:9px;align-items:flex-start;font-size:12.8px;color:#aebfdd;padding:5px 0}
+.cap-card li::before{content:"";flex:none;width:5px;height:5px;border-radius:2px;background:var(--sky);margin-top:8px;box-shadow:0 0 8px rgba(111,192,255,.6)}
+.cap-note{margin:22px auto 0;max-width:820px;text-align:center;font-size:12.8px;color:var(--dim)}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.step{position:relative;padding:24px 22px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.022);overflow:hidden}
+.step::before{content:"";position:absolute;left:0;top:0;width:100%;height:2px;background:linear-gradient(90deg,var(--blue),transparent);opacity:.5}
+.step .n{font-size:30px;font-weight:800;line-height:1;letter-spacing:-.04em;color:transparent;background:linear-gradient(180deg,#8fd0ff,#2e7dff);-webkit-background-clip:text;background-clip:text}
+.step h3{margin:12px 0 6px;font-size:16px}
+.step p{margin:0;font-size:13px;color:var(--muted);line-height:1.7}
+
+/* compliance */
+.band{background:linear-gradient(180deg,rgba(8,22,52,.72),rgba(4,11,34,0));border-top:1px solid rgba(96,140,235,.12);border-bottom:1px solid rgba(96,140,235,.12)}
+.comp-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.panel{padding:28px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}
+.panel h3{display:flex;align-items:center;gap:10px;margin:0 0 16px;font-size:18px;letter-spacing:-.015em}
+.panel h3 svg{width:20px;height:20px;stroke:var(--sky);fill:none;stroke-width:1.7;flex:none}
+.numlist,.checklist{list-style:none;margin:0;padding:0}
+.numlist li{display:flex;gap:12px;padding:10px 0;border-top:1px dashed rgba(96,140,235,.15);font-size:13.2px;color:#c2d0ea;line-height:1.7}
+.numlist li:first-child{border-top:0;padding-top:0}
+.numlist .n{font-size:10.5px;font-weight:800;color:var(--sky);min-width:20px;padding-top:2px}
+.checklist li{display:flex;gap:10px;padding:8px 0;font-size:13.2px;color:#c2d0ea;line-height:1.7}
+.checklist li::before{content:"";flex:none;width:16px;height:16px;margin-top:4px;border-radius:5px;background:rgba(73,212,157,.14);border:1px solid rgba(73,212,157,.35)}
+.pdp{display:inline-flex;align-items:center;gap:6px;margin-top:14px;font-size:11px;color:#8fe3c0;border:1px solid rgba(73,212,157,.3);background:rgba(73,212,157,.08);padding:4px 10px;border-radius:999px}
+.tech-block{margin-top:18px;padding:22px 26px;border:1px solid var(--line);border-radius:18px;background:rgba(255,255,255,.02)}
+.tech-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.tech-head h3{margin:0;font-size:15px}
+.tech-head p{margin:0;font-size:11.5px;color:var(--dim)}
+.tech-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{display:inline-flex;align-items:center;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:11.5px;color:#b9c8e6}
+.comp-cta{display:flex;justify-content:center;margin-top:24px}
+
+/* why */
+.why-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.why-card{padding:24px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.022);transition:border-color .25s,transform .25s}
+.why-card:hover{border-color:var(--line2);transform:translateY(-3px)}
+.why-card svg{width:22px;height:22px;stroke:var(--sky);fill:none;stroke-width:1.7}
+.why-card h3{margin:14px 0 6px;font-size:15.5px}
+.why-card p{margin:0;font-size:13px;color:var(--muted);line-height:1.7}
+
+/* about */
+.about-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:34px;align-items:start}
+.about-text p{font-size:14.8px;color:#bdcbe8;line-height:1.85;margin:0 0 16px}
+.about-text p:last-child{margin-bottom:0}
+.about-card{border:1px solid var(--line2);border-radius:20px;padding:26px;background:linear-gradient(160deg,#0a1f4c,#071331);box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.about-card h3{margin:0 0 14px;font-size:15px;color:#cfe0ff;letter-spacing:.02em}
+.info-row{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-top:1px solid rgba(96,140,235,.15);font-size:12.5px}
+.info-row:first-of-type{border-top:0;padding-top:0}
+.info-row span{color:var(--dim);flex:none}
+.info-row b{font-weight:600;text-align:right;color:#dbe7ff;word-break:break-word}
+
+/* cta */
+.cta-panel{position:relative;overflow:hidden;border:1px solid rgba(111,165,255,.28);border-radius:24px;padding:56px 36px;text-align:center;background:radial-gradient(600px 280px at 50% -10%,rgba(46,125,255,.32),transparent 70%),linear-gradient(180deg,#0a1f4c,#071331)}
+.cta-panel::before,.cta-panel::after{content:"";position:absolute;border-radius:50%;border:1px solid rgba(111,192,255,.14);pointer-events:none}
+.cta-panel::before{width:420px;height:420px;left:-160px;bottom:-240px}
+.cta-panel::after{width:320px;height:320px;right:-120px;top:-160px}
+.cta-panel h2{margin:0 0 12px;font-size:clamp(26px,3.2vw,36px);letter-spacing:-.025em}
+.cta-panel p{position:relative;margin:0 auto;max-width:620px;color:var(--muted);font-size:14.5px;line-height:1.8}
+.cta-actions{position:relative;display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin-top:26px}
+.cta-note{position:relative;margin-top:16px!important;font-size:12px!important;color:var(--dim)!important}
+
+/* closing */
+.closing-band{padding:34px 0 0}
+.closing-band p{margin:0;text-align:center;font-size:12.5px;color:var(--dim)}
+
+/* footer */
+.site-foot{background:#030a1c;border-top:1px solid rgba(96,140,235,.15);margin-top:64px;padding:54px 0 0}
+.foot-grid{display:grid;grid-template-columns:1.7fr 1fr 1fr 1.25fr;gap:36px}
+.foot-brand .brand img{width:40px;height:40px}
+.foot-tag{margin:14px 0 0;max-width:300px;font-size:13px;color:var(--dim);line-height:1.8}
+.foot-col h4{margin:4px 0 14px;font-size:10.5px;letter-spacing:.17em;text-transform:uppercase;color:#7e91b8;font-weight:700}
+.foot-col a{display:block;font-size:13px;color:#aebfdd;margin:0 0 9px;transition:color .2s}
+.foot-col a:hover{color:#fff}
+.foot-legal p{margin:0 0 5px;font-size:12.3px;color:#93a6c9;line-height:1.7;word-break:break-word}
+.tech-line{margin-top:36px;padding:16px 0;border-top:1px solid rgba(96,140,235,.12);font-size:11.5px;color:#6f82a8;line-height:1.8}
+.foot-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 0 22px;border-top:1px solid rgba(96,140,235,.12);font-size:11.5px;color:#5f7298}
+
+/* cookie */
+.cookie{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(140%);z-index:80;width:calc(100% - 40px);max-width:880px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 18px;border-radius:16px;border:1px solid var(--line2);background:rgba(7,20,50,.96);backdrop-filter:blur(16px);box-shadow:0 24px 60px rgba(0,0,0,.6);transition:transform .35s cubic-bezier(.2,.8,.2,1);font-size:12.5px}
+.cookie.show{transform:translateX(-50%) translateY(0)}
+.cookie p{margin:0;flex:1 1 380px;color:#c2d0ea;line-height:1.6}
+.cookie a{color:var(--sky);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.cookie button{padding:8px 16px;border-radius:9px;border:1px solid var(--line2);background:rgba(255,255,255,.03);color:#dbe7ff;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.cookie button.primary{background:linear-gradient(180deg,#4b9bff,#1c6aef);border-color:transparent;font-weight:700;color:#fff}
+
+/* reveal */
+.js .reveal{opacity:0;transform:translateY(18px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0s)}
+.js .reveal.in{opacity:1;transform:none}
+
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .js .reveal{opacity:1;transform:none;transition:none}
+  .badge i{animation:none}
+  *{transition:none!important}
+}
+
+@media (max-width:1000px){
+  .nav-links{gap:16px}
+  .hero-grid{gap:34px}
+  .console{font-size:11px}
+}
+@media (max-width:940px){
+  .nav-links,.navdl{display:none}
+  .navtoggle{display:flex}
+  .hero{padding:64px 0 48px}
+  .hero-grid{grid-template-columns:1fr;gap:42px}
+  .hero-lead{max-width:none}
+  .console{max-width:620px;margin:0 auto}
+  .section{padding:68px 0}
+  .cap-grid{grid-template-columns:1fr 1fr}
+  .steps{grid-template-columns:1fr 1fr}
+  .why-grid{grid-template-columns:1fr 1fr}
+  .comp-grid{grid-template-columns:1fr}
+  .about-grid{grid-template-columns:1fr}
+  .foot-grid{grid-template-columns:1fr 1fr;gap:30px}
+}
+@media (max-width:680px){
+  .container{padding:0 18px}
+  .nav-inner{height:64px}
+  .brand{font-size:16px}
+  .brand img{width:34px;height:34px}
+  .hero{padding:48px 0 40px}
+  h1{font-size:clamp(34px,10vw,44px)}
+  .hero-lead{font-size:15px}
+  .hero-cta .btn{flex:1 1 auto}
+  .console{font-size:10px}
+  .console-body{grid-template-columns:48px 1fr}
+  .console-main{padding:11px}
+  .kpi b{font-size:14px}
+  .stats-grid{grid-template-columns:1fr 1fr}
+  .stat{border-left:0;border-top:1px solid var(--line);padding:18px 12px}
+  .stat:nth-child(odd){border-right:1px solid var(--line)}
+  .section-head{margin-bottom:34px}
+  .section-head p{font-size:14px}
+  .cap-grid,.steps,.why-grid{grid-template-columns:1fr}
+  .panel{padding:22px}
+  .tech-block{padding:18px}
+  .cta-panel{padding:38px 20px}
+  .foot-grid{grid-template-columns:1fr;gap:26px}
+  .info-row{flex-direction:column;gap:2px}
+  .info-row b{text-align:left}
+  .notice-inner{align-items:flex-start;padding:15px 0}
+  .notice-inner p{font-size:12px;text-align:left}
+  .cookie{left:12px;right:12px;bottom:12px;width:auto;transform:translateY(160%)}
+  .cookie.show{transform:none}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav" id="siteHeader">
+  <div class="container nav-inner">
+    <a class="brand" href="/">
+      <img src="/official/logo.png" alt="Transit Pulse">
+      <span class="brand-text"><span data-i18n="brandName">途脉</span><small>ENTERPRISE DISPATCH</small></span>
+    </a>
+    <div class="nav-right">
+      <nav class="nav-links">
+        <a href="#capabilities" data-i18n="navProduct">平台能力</a>
+        <a href="#compliance" data-i18n="navCompliance">合规与安全</a>
+        <a href="#about" data-i18n="navAbout">关于我们</a>
+        <a href="/policies/" class="policy-link" data-i18n="navPolicies">政策中心</a>
+      </nav>
+      <div class="langwrap">
+        <button class="langbtn" id="langBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Language">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 4 5.7 4 9s-1.4 6.4-4 9c-2.6-2.6-4-5.7-4-9s1.4-6.4 4-9z"/></svg>
+          <span id="langLabel">中文</span>
+        </button>
+        <ul class="langmenu" id="langMenu" role="listbox">
+          <li><button type="button" data-lang="zh">中文</button></li>
+          <li><button type="button" data-lang="en">English</button></li>
+          <li><button type="button" data-lang="ms">Bahasa Melayu</button></li>
+        </ul>
+      </div>
+      <a class="btn-sm navdl" href="/client/" data-i18n="navDownload">下载 App</a>
+      <button class="navtoggle" id="navToggle" aria-label="Menu" aria-expanded="false" aria-controls="mobileMenu">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="mobilemenu" id="mobileMenu">
+    <a href="#capabilities" data-i18n="navProduct">平台能力</a>
+    <a href="#compliance" data-i18n="navCompliance">合规与安全</a>
+    <a href="#about" data-i18n="navAbout">关于我们</a>
+    <a href="/policies/" class="policy-link" data-i18n="navPolicies">政策中心</a>
+    <a class="btn primary" href="/client/" data-i18n="navDownload">下载 App</a>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero">
+  <div class="hero-glow"></div>
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      <span class="badge"><i></i><span data-i18n="heroBadge">多租户客运调度 SaaS</span></span>
+      <h1><span data-i18n="heroTitle1">途脉 Transit</span><br><span class="accent" data-i18n="heroTitle2">企业客运调度管理系统</span></h1>
+      <p class="hero-lead" data-i18n="heroLead">专为客运企业打造的多租户调度平台，用一套系统连接乘客端、司机端与企业后台。</p>
+      <p class="hero-sub" data-i18n="heroSub">纯软件技术服务 · 不参与营运 · 不代收资金 · 企业自主履约</p>
+      <div class="hero-cta">
+        <a class="btn primary" href="#capabilities"><span data-i18n="ctaPrimary">了解平台能力</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+        <a class="btn ghost" href="#compliance" data-i18n="ctaSecondary">查看合规说明</a>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <div class="console" aria-hidden="true">
+        <div class="console-top"><span class="dots"><i></i><i></i><i></i></span><span class="console-name">TRANSIT ADMIN</span><span class="console-badge" data-i18n="consoleBadge">界面示意 · 示例数据</span></div>
+        <div class="console-body">
+          <aside class="console-side">
+            <div class="cs-logo">T</div>
+            <div class="cs-ic on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M9 9h12"/></svg></div>
+            <div class="cs-ic"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg></div>
+            <div class="cs-ic"><svg viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.2 17 15.8 7"/></svg></div>
+            <div class="cs-ic"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg></div>
+            <div class="cs-ic"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/></svg></div>
+          </aside>
+          <div class="console-main">
+            <div class="cm-head">
+              <div><h4 data-i18n="consoleTitle">调度总览</h4><p class="cm-sub">2026 · Transit Admin</p></div>
+              <span class="cm-pill">PDPA 2010</span>
+            </div>
+            <div class="kpis">
+              <div class="kpi"><b>128</b><span data-i18n="kpi1l">企业租户</span></div>
+              <div class="kpi"><b>1,286</b><span data-i18n="kpi2l">在册司机</span></div>
+              <div class="kpi"><b>24,908</b><span data-i18n="kpi3l">订单记录</span></div>
+            </div>
+            <div class="chart">
+              <div class="chart-head"><span data-i18n="chartTitle">近 7 日调度记录</span><span>7D</span></div>
+              <div class="bars"><i style="--h:42%"></i><i style="--h:58%"></i><i style="--h:48%"></i><i style="--h:72%"></i><i style="--h:63%"></i><i style="--h:92%"></i><i style="--h:76%"></i></div>
+            </div>
+            <div class="table">
+              <div class="tr th"><span data-i18n="thOrder">订单</span><span data-i18n="thTenant">所属企业</span><span data-i18n="thStatus">状态</span></div>
+              <div class="tr"><span>#TP-1024</span><span data-i18n="row1t">示例客运企业</span><span class="st done" data-i18n="row1s">已完成</span></div>
+              <div class="tr"><span>#TP-1025</span><span data-i18n="row2t">示例客运企业</span><span class="st" data-i18n="row2s">调度中</span></div>
+              <div class="tr"><span>#TP-1026</span><span data-i18n="row3t">示例客运企业</span><span class="st wait" data-i18n="row3s">待确认</span></div>
+            </div>
+            <div class="wm" data-i18n="watermark">软件界面示意，数字均为示例｜派车、定价由入驻企业自主操作</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="notice-bar" role="note" aria-label="Important notice">
+  <div class="container notice-inner">
+    <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+    <p><b data-i18n="noticeTitle">重要声明</b><span data-i18n="noticeText">途脉仅提供 SaaS 软件技术能力，不提供任何客运运输服务。所有派单、定价、收款、运输履约、安全责任、跨境合规均由入驻运营企业独立承担。</span></p>
+  </div>
+</section>
+
+<section class="stats">
+  <div class="container stats-grid">
+    <div class="stat"><b>3</b><span data-i18n="stat1l">应用端协同</span></div>
+    <div class="stat"><b>21</b><span data-i18n="stat2l">合规文档</span></div>
+    <div class="stat"><b>3</b><span data-i18n="stat3l">语言支持</span></div>
+    <div class="stat"><b>PDPA</b><span data-i18n="stat4l">数据合规标准</span></div>
+  </div>
+</section>
+
+<section class="section" id="capabilities">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="kicker" data-i18n="capKicker">产品能力</span>
+      <h2 data-i18n="capTitle">一套系统，连接三端业务</h2>
+      <p data-i18n="capLead">面向马来西亚与新加坡客运企业的多租户调度工具，覆盖乘客、司机与企业管理全流程。</p>
+    </div>
+    <div class="cap-grid">
+      <article class="cap-card reveal" style="--d:.04s">
+        <div class="cap-icon"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></svg></div>
+        <h3 data-i18n="cap1t">乘客端</h3>
+        <p class="cap-sub" data-i18n="cap1p">Transit Pulse，将来只通过入驻企业的专属入口供其客户使用（第一阶段暂未开放）。</p>
+        <ul>
+          <li data-i18n="cap1b1">查看企业订单与行程记录</li>
+          <li data-i18n="cap1b2">司机与车辆信息展示</li>
+          <li data-i18n="cap1b3">服务与售后由所属企业负责</li>
+        </ul>
+      </article>
+      <article class="cap-card reveal" style="--d:.1s">
+        <div class="cap-icon"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h16"/><path d="M6 17V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v10"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/><path d="M7 9h10"/></svg></div>
+        <h3 data-i18n="cap2t">司机端</h3>
+        <p class="cap-sub" data-i18n="cap2p">Transit Driver，供入驻企业旗下司机使用。</p>
+        <ul>
+          <li data-i18n="cap2b1">接收所属企业内部调度任务</li>
+          <li data-i18n="cap2b2">行程状态与记录回传</li>
+          <li data-i18n="cap2b3">合作与结算按企业规则执行</li>
+        </ul>
+      </article>
+      <article class="cap-card reveal" style="--d:.16s">
+        <div class="cap-icon"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M9 9h12"/></svg></div>
+        <h3 data-i18n="cap3t">企业后台</h3>
+        <p class="cap-sub" data-i18n="cap3p">Transit Admin，为入驻企业提供完整管理能力。</p>
+        <ul>
+          <li data-i18n="cap3b1">多租户与企业配置管理</li>
+          <li data-i18n="cap3b2">司机审核与车队台账</li>
+          <li data-i18n="cap3b3">订单数据与报表统计</li>
+        </ul>
+      </article>
+    </div>
+    <p class="cap-note reveal" data-i18n="capNote">平台不撮合供需、不参与派单、不设定车费、不代收资金；所有服务关系与运输责任归属入驻企业。</p>
+  </div>
+</section>
+
+<section class="section" id="how">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="kicker" data-i18n="howKicker">接入流程</span>
+      <h2 data-i18n="howTitle">从入驻到上线，四步完成</h2>
+      <p data-i18n="howLead">标准化的企业接入流程，配置完成后即可启用三端。</p>
+    </div>
+    <div class="steps">
+      <div class="step reveal" style="--d:.03s"><div class="n">01</div><h3 data-i18n="step1t">企业入驻</h3><p data-i18n="step1d">签署服务协议，完成企业主体登记与租户创建。</p></div>
+      <div class="step reveal" style="--d:.08s"><div class="n">02</div><h3 data-i18n="step2t">租户配置</h3><p data-i18n="step2d">配置企业信息、调度规则、司机与车辆台账。</p></div>
+      <div class="step reveal" style="--d:.13s"><div class="n">03</div><h3 data-i18n="step3t">启用 App</h3><p data-i18n="step3d">企业后台与司机端开通；乘客端将来只通过企业专属入口开放。</p></div>
+      <div class="step reveal" style="--d:.18s"><div class="n">04</div><h3 data-i18n="step4t">持续运营</h3><p data-i18n="step4d">订单、行程与报表数据全程留痕，按权限管理。</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section band" id="compliance">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="kicker" data-i18n="compKicker">合规与安全</span>
+      <h2 data-i18n="compTitle">平台权责与数据合规</h2>
+      <p data-i18n="compLead">途脉定位为纯技术 SaaS 软件服务商，运输服务与资金流转均由入驻企业独立完成。</p>
+    </div>
+    <div class="comp-grid">
+      <div class="panel reveal" style="--d:.04s">
+        <h3><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg><span data-i18n="respTitle">平台权责隔离说明</span></h3>
+        <ol class="numlist">
+          <li><span class="n">01</span><span data-i18n="resp1">本平台为纯技术 SaaS 软件，无运输营运资质、不从事客运经营</span></li>
+          <li><span class="n">02</span><span data-i18n="resp2">所有运输服务由入驻认证企业独立提供</span></li>
+          <li><span class="n">03</span><span data-i18n="resp3">所有车费、退款、结算、资金流转仅发生在用户与入驻企业之间</span></li>
+          <li><span class="n">04</span><span data-i18n="resp4">司机管理、车辆审核、保险合规由入驻企业全权负责</span></li>
+          <li><span class="n">05</span><span data-i18n="resp5">跨境出行合规、边检规则、跨境资质由入驻企业自行承担</span></li>
+        </ol>
+      </div>
+      <div class="panel reveal" style="--d:.1s">
+        <h3><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span data-i18n="dataTitle">数据合规说明</span></h3>
+        <ul class="checklist">
+          <li data-i18n="data1">严格遵循马来西亚 PDPA 2010 法规</li>
+          <li data-i18n="data2">订单、乘客、司机人事等企业业务资料，由对应入驻企业作为资料使用者</li>
+          <li data-i18n="data3">平台对账号、身份认证、聊天资料为资料使用者，对企业业务资料为资料处理者</li>
+          <li data-i18n="data4">资料存放于新加坡（Supabase / AWS），按保存期限到期自动清理；用户可在 App 内导出、更正、删除本人资料</li>
+        </ul>
+        <span class="pdp">PDPA 2010 · Malaysia</span>
+      </div>
+    </div>
+    <div class="tech-block reveal" style="--d:.14s">
+      <div class="tech-head"><h3 data-i18n="techTitle">技术架构公示</h3><p data-i18n="techNote">以下技术服务商仅提供基础设施与软件能力，不参与运输业务。</p></div>
+      <div class="tech-row">
+        <span class="chip">Supabase · AWS Singapore</span><span class="chip">Google Cloud</span><span class="chip">Tencent Cloud TRTC</span><span class="chip">Tencent Cloud Lighthouse</span><span class="chip">Cloudflare</span><span class="chip">Maileroo (Gmail)</span><span class="chip">GitHub</span><span class="chip">Apple</span>
+      </div>
+    </div>
+    <div class="comp-cta reveal"><a class="btn ghost policy-link" href="/policies/" data-i18n="compCta">前往政策中心</a></div>
+  </div>
+</section>
+
+<section class="section" id="why">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="kicker" data-i18n="whyKicker">为什么选择途脉</span>
+      <h2 data-i18n="whyTitle">为企业级调度而设计</h2>
+      <p data-i18n="whyLead">从租户隔离到合规文档，每一项能力都为客运企业的日常运营而准备。</p>
+    </div>
+    <div class="why-grid">
+      <div class="why-card reveal" style="--d:.02s"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg><h3 data-i18n="why1t">多租户企业隔离</h3><p data-i18n="why1d">每个入驻企业拥有独立的数据与配置空间，互不干扰。</p></div>
+      <div class="why-card reveal" style="--d:.06s"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg><h3 data-i18n="why2t">企业自主调度管理</h3><p data-i18n="why2d">派单、定价与运营规则由企业自主配置，平台不介入。</p></div>
+      <div class="why-card reveal" style="--d:.1s"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg><h3 data-i18n="why3t">全程数据留痕</h3><p data-i18n="why3d">订单、行程与操作记录可追溯，便于对账与审计。</p></div>
+      <div class="why-card reveal" style="--d:.14s"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 4 5.7 4 9s-1.4 6.4-4 9c-2.6-2.6-4-5.7-4-9s1.4-6.4 4-9z"/></svg><h3 data-i18n="why4t">跨境业务配置</h3><p data-i18n="why4d">支持跨境线路与企业级规则配置，合规责任由企业承担。</p></div>
+      <div class="why-card reveal" style="--d:.18s"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg><h3 data-i18n="why5t">完整合规文档</h3><p data-i18n="why5d">内置三语政策中心，协议、政策与手册集中管理。</p></div>
+      <div class="why-card reveal" style="--d:.22s"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 21v-5h5"/><path d="M21 3v5h-5"/></svg><h3 data-i18n="why6t">三端数据同步</h3><p data-i18n="why6d">乘客端、司机端与管理后台共享同一套业务台账。</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="about">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="kicker" data-i18n="aboutKicker">关于我们</span>
+      <h2 data-i18n="aboutTitle">关于途脉 Transit</h2>
+    </div>
+    <div class="about-grid">
+      <div class="about-text reveal">
+        <p data-i18n="aboutP1">途脉 Transit 由 Stellar Elite Enterprise 研发运营，专注为东南亚客运企业提供标准化、合规化的出行调度 SaaS 软件系统。</p>
+        <p data-i18n="aboutP2">平台仅输出技术工具，不从事交通运输经营活动。所有客运服务、资质合规、资金交易与安全事故责任，全部由入驻合作企业独立承担。</p>
+      </div>
+      <div class="about-card reveal" style="--d:.08s">
+        <h3 data-i18n="infoTitle">企业信息</h3>
+        <div class="info-row"><span data-i18n="info1l">运营主体</span><b data-i18n="info1v">Stellar Elite Enterprise</b></div>
+        <div class="info-row"><span data-i18n="info2l">注册号</span><b data-i18n="info2v">SSM 202603215560</b></div>
+        <div class="info-row"><span data-i18n="info3l">所在地</span><b data-i18n="info3v">Johor, Malaysia</b></div>
+        <div class="info-row"><span data-i18n="info4l">数据保护官</span><b data-i18n="info4v">info@stellartechstudio.com</b></div>
+        <div class="info-row"><span data-i18n="info5l">紧急支持</span><b data-i18n="info5v">+601167936058</b></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="download">
+  <div class="container">
+    <div class="cta-panel reveal">
+      <h2 data-i18n="ctaTitle">开始使用途脉 Transit</h2>
+      <p data-i18n="ctaLead">运输公司可下载后台端自助申请入驻，审核通过后即可试用；司机端由所属企业邀请加入。</p>
+      <div class="cta-actions">
+        <a class="btn primary" href="/client/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg><span data-i18n="ctaDownload">下载 App</span></a>
+        <a class="btn ghost policy-link" href="/policies/" data-i18n="ctaPolicies">查看政策中心</a>
+      </div>
+      <p class="cta-note" data-i18n="ctaNote">乘客服务只通过入驻企业的专属入口提供，平台不提供公开的企业列表或撮合。</p>
+    </div>
+  </div>
+</section>
+
+<section class="closing-band">
+  <div class="container"><p data-i18n="closing">所有 App 功能仅为企业业务记录与调度工具，不代表平台直接提供出行运输服务。</p></div>
+</section>
+</main>
+
+<footer class="site-foot">
+  <div class="container">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="/">
+          <img src="/official/logo.png" alt="Transit Pulse">
+          <span class="brand-text"><span data-i18n="brandName">途脉</span><small>ENTERPRISE DISPATCH</small></span>
+        </a>
+        <p class="foot-tag" data-i18n="footTagline">面向客运企业的多租户调度 SaaS 软件系统。</p>
+      </div>
+      <div class="foot-col">
+        <h4 data-i18n="footProduct">产品</h4>
+        <a href="#capabilities" data-i18n="footCapabilities">平台能力</a>
+        <a href="#compliance" data-i18n="footCompliance">合规与安全</a>
+        <a href="#about" data-i18n="footAbout">关于我们</a>
+        <a href="/client/" data-i18n="footDownload">下载 App</a>
+      </div>
+      <div class="foot-col">
+        <h4 data-i18n="footPolicies">政策与合规</h4>
+        <a href="/policies/index.html">【政策汇总】</a>
+        <a href="/policies/platform-privacy.html">【平台隐私政策】</a>
+        <a href="/policies/eula.html">【终端用户协议】</a>
+        <a href="/policies/manuals/">【使用手册】</a>
+      </div>
+      <div class="foot-col foot-legal">
+        <h4 data-i18n="footContact">联系信息</h4>
+        <p>© 2026 Stellar Elite Enterprise</p>
+        <p>SSM: 202603215560</p>
+        <p>Official Address: Johor, Malaysia</p>
+        <p>DPO Contact: info@stellartechstudio.com</p>
+        <p>Emergency Support WhatsApp: +601167936058</p>
+      </div>
+    </div>
+    <div class="tech-line" data-i18n="techText">本平台技术架构：后端 Supabase（AWS 新加坡区域）· 证件识别与地图 Google Cloud · 通话 腾讯云 TRTC · 官网托管 腾讯云轻量服务器 · CDN &amp; 安全防护 Cloudflare · 邮件 Maileroo(Gmail) · 安装包分发 GitHub / Apple</div>
+    <div class="foot-bottom"><span data-i18n="footBottom">多租户 · 合规优先 · 纯软件技术服务</span></div>
+  </div>
+</footer>
+
+<div class="cookie" id="cookieBar" role="dialog" aria-live="polite">
+  <p data-i18n="cookieText">本网站只使用必要的 Cookie（安全防护、记住你的选择），不使用统计或广告 Cookie。</p>
+  <a href="/policies/cookie-policy.html" data-i18n="cookieMore">了解详情</a>
+  <button type="button" class="primary" data-consent="all" data-i18n="cookieAccept">知道了</button>
+</div>
+
+<script>
+(function(){
+  var I18N = {
+    zh: {
+      brandName:"途脉",
+      navProduct:"平台能力", navCompliance:"合规与安全", navAbout:"关于我们", navPolicies:"政策中心", navDownload:"下载 App",
+      heroBadge:"多租户客运调度 SaaS",
+      heroTitle1:"途脉 Transit", heroTitle2:"企业客运调度管理系统",
+      heroLead:"专为客运企业打造的多租户调度平台，用一套系统连接乘客端、司机端与企业后台。",
+      heroSub:"纯软件技术服务 · 不参与营运 · 不代收资金 · 企业自主履约",
+      ctaPrimary:"了解平台能力", ctaSecondary:"查看合规说明",
+      stat1l:"应用端协同", stat2l:"合规文档", stat3l:"语言支持", stat4l:"数据合规标准",
+      consoleTitle:"调度总览", consoleBadge:"界面示意 · 示例数据",
+      kpi1l:"企业租户", kpi2l:"在册司机", kpi3l:"订单记录",
+      chartTitle:"近 7 日调度记录", thOrder:"订单", thTenant:"所属企业", thStatus:"状态",
+      row1t:"示例客运企业", row1s:"已完成", row2t:"示例客运企业", row2s:"调度中", row3t:"示例客运企业", row3s:"待确认",
+      watermark:"软件界面示意，数字均为示例｜派车、定价由入驻企业自主操作",
+      noticeTitle:"重要声明",
+      noticeText:"途脉仅提供 SaaS 软件技术能力，不提供任何客运运输服务。所有派单、定价、收款、运输履约、安全责任、跨境合规均由入驻运营企业独立承担。",
+      capKicker:"产品能力", capTitle:"一套系统，连接三端业务",
+      capLead:"面向马来西亚与新加坡客运企业的多租户调度工具，覆盖乘客、司机与企业管理全流程。",
+      cap1t:"乘客端", cap1p:"Transit Pulse，将来只通过入驻企业的专属入口供其客户使用（第一阶段暂未开放）。",
+      cap1b1:"查看企业订单与行程记录", cap1b2:"司机与车辆信息展示", cap1b3:"服务与售后由所属企业负责",
+      cap2t:"司机端", cap2p:"Transit Driver，供入驻企业旗下司机使用。",
+      cap2b1:"接收所属企业内部调度任务", cap2b2:"行程状态与记录回传", cap2b3:"合作与结算按企业规则执行",
+      cap3t:"企业后台", cap3p:"Transit Admin，为入驻企业提供完整管理能力。",
+      cap3b1:"多租户与企业配置管理", cap3b2:"司机审核与车队台账", cap3b3:"订单数据与报表统计",
+      capNote:"平台不撮合供需、不参与派单、不设定车费、不代收资金；所有服务关系与运输责任归属入驻企业。",
+      howKicker:"接入流程", howTitle:"从入驻到上线，四步完成", howLead:"标准化的企业接入流程，配置完成后即可启用三端。",
+      step1t:"企业入驻", step1d:"签署服务协议，完成企业主体登记与租户创建。",
+      step2t:"租户配置", step2d:"配置企业信息、调度规则、司机与车辆台账。",
+      step3t:"启用 App", step3d:"企业后台与司机端开通；乘客端将来只通过企业专属入口开放。",
+      step4t:"持续运营", step4d:"订单、行程与报表数据全程留痕，按权限管理。",
+      compKicker:"合规与安全", compTitle:"平台权责与数据合规",
+      compLead:"途脉定位为纯技术 SaaS 软件服务商，运输服务与资金流转均由入驻企业独立完成。",
+      respTitle:"平台权责隔离说明",
+      resp1:"本平台为纯技术 SaaS 软件，无运输营运资质、不从事客运经营",
+      resp2:"所有运输服务由入驻认证企业独立提供",
+      resp3:"所有车费、退款、结算、资金流转仅发生在用户与入驻企业之间",
+      resp4:"司机管理、车辆审核、保险合规由入驻企业全权负责",
+      resp5:"跨境出行合规、边检规则、跨境资质由入驻企业自行承担",
+      dataTitle:"数据合规说明",
+      data1:"严格遵循马来西亚 PDPA 2010 法规",
+      data2:"订单、乘客、司机人事等企业业务资料，由对应入驻企业作为资料使用者",
+      data3:"平台对账号、身份认证、聊天资料为资料使用者，对企业业务资料为资料处理者",
+      data4:"资料存放于新加坡（Supabase / AWS），按保存期限到期自动清理；用户可在 App 内导出、更正、删除本人资料",
+      techTitle:"技术架构公示", techNote:"以下技术服务商仅提供基础设施与软件能力，不参与运输业务。",
+      compCta:"前往政策中心",
+      whyKicker:"为什么选择途脉", whyTitle:"为企业级调度而设计",
+      whyLead:"从租户隔离到合规文档，每一项能力都为客运企业的日常运营而准备。",
+      why1t:"多租户企业隔离", why1d:"每个入驻企业拥有独立的数据与配置空间，互不干扰。",
+      why2t:"企业自主调度管理", why2d:"派单、定价与运营规则由企业自主配置，平台不介入。",
+      why3t:"全程数据留痕", why3d:"订单、行程与操作记录可追溯，便于对账与审计。",
+      why4t:"跨境业务配置", why4d:"支持跨境线路与企业级规则配置，合规责任由企业承担。",
+      why5t:"完整合规文档", why5d:"内置三语政策中心，协议、政策与手册集中管理。",
+      why6t:"三端数据同步", why6d:"乘客端、司机端与管理后台共享同一套业务台账。",
+      aboutKicker:"关于我们", aboutTitle:"关于途脉 Transit",
+      aboutP1:"途脉 Transit 由 Stellar Elite Enterprise 研发运营，专注为东南亚客运企业提供标准化、合规化的出行调度 SaaS 软件系统。",
+      aboutP2:"平台仅输出技术工具，不从事交通运输经营活动。所有客运服务、资质合规、资金交易与安全事故责任，全部由入驻合作企业独立承担。",
+      infoTitle:"企业信息", info1l:"运营主体", info1v:"Stellar Elite Enterprise",
+      info2l:"注册号", info2v:"SSM 202603215560", info3l:"所在地", info3v:"Johor, Malaysia",
+      info4l:"数据保护官", info4v:"info@stellartechstudio.com", info5l:"紧急支持", info5v:"+601167936058",
+      ctaTitle:"开始使用途脉 Transit", ctaLead:"运输公司可下载后台端自助申请入驻，审核通过后即可试用；司机端由所属企业邀请加入。",
+      ctaDownload:"下载 App", ctaPolicies:"查看政策中心", ctaNote:"乘客服务只通过入驻企业的专属入口提供，平台不提供公开的企业列表或撮合。",
+      closing:"所有 App 功能仅为企业业务记录与调度工具，不代表平台直接提供出行运输服务。",
+      footTagline:"面向客运企业的多租户调度 SaaS 软件系统。",
+      footProduct:"产品", footPolicies:"政策与合规", footContact:"联系信息",
+      footCapabilities:"平台能力", footCompliance:"合规与安全", footAbout:"关于我们", footDownload:"下载 App",
+      techText:"本平台技术架构：后端 Supabase（AWS 新加坡区域）· 证件识别与地图 Google Cloud · 通话 腾讯云 TRTC · 官网托管 腾讯云轻量服务器 · CDN & 安全防护 Cloudflare · 邮件 Maileroo(Gmail) · 安装包分发 GitHub / Apple",
+      footBottom:"多租户 · 合规优先 · 纯软件技术服务",
+      cookieText:"本网站只使用必要的 Cookie（安全防护、记住你的选择），不使用统计或广告 Cookie。",
+      cookieMore:"了解详情", cookieNecessary:"仅必要", cookieAccept:"知道了"
+    },
+    en: {
+      brandName:"Transit Pulse",
+      navProduct:"Platform", navCompliance:"Compliance", navAbout:"About", navPolicies:"Policies", navDownload:"Download App",
+      heroBadge:"Multi-tenant passenger dispatch SaaS",
+      heroTitle1:"Transit Pulse", heroTitle2:"Enterprise passenger dispatch, reimagined",
+      heroLead:"A multi-tenant dispatch platform built for passenger transport companies — connecting passengers, drivers and administrators in one system.",
+      heroSub:"Software technology only · No transport operations · No fund collection · Tenant-fulfilled services",
+      ctaPrimary:"Explore the platform", ctaSecondary:"Read compliance",
+      stat1l:"Connected apps", stat2l:"Compliance documents", stat3l:"Languages supported", stat4l:"Data compliance standard",
+      consoleTitle:"Dispatch overview", consoleBadge:"UI preview · sample data",
+      kpi1l:"Tenants", kpi2l:"Registered drivers", kpi3l:"Order records",
+      chartTitle:"Dispatch records · last 7 days", thOrder:"Order", thTenant:"Tenant company", thStatus:"Status",
+      row1t:"Sample transport company", row1s:"Completed", row2t:"Sample transport company", row2s:"Dispatching", row3t:"Sample transport company", row3s:"Pending",
+      watermark:"Software preview — all figures are samples | Dispatch and pricing are operated by each company",
+      noticeTitle:"Important notice",
+      noticeText:"Transit Pulse provides SaaS software technology only and does not provide any passenger transport service. All dispatch, pricing, collection, transport fulfilment, safety responsibilities and cross-border compliance are independently borne by the tenant operating companies.",
+      capKicker:"Capabilities", capTitle:"One system, three connected apps",
+      capLead:"A multi-tenant dispatch tool for passenger transport companies in Malaysia and Singapore, covering passengers, drivers and enterprise administration.",
+      cap1t:"Passenger app", cap1p:"Transit Pulse, to be offered only through each company's dedicated entry for its own customers (not yet released).",
+      cap1b1:"View company orders and trip records", cap1b2:"Driver and vehicle information", cap1b3:"Service and after-sales handled by the tenant",
+      cap2t:"Driver app", cap2p:"Transit Driver, for drivers of tenant companies.",
+      cap2b1:"Receive internal dispatch tasks from the tenant", cap2b2:"Trip status and records reported back", cap2b3:"Cooperation and settlement follow tenant rules",
+      cap3t:"Admin console", cap3p:"Transit Admin, full management for tenant companies.",
+      cap3b1:"Multi-tenant and enterprise configuration", cap3b2:"Driver review and fleet records", cap3b3:"Order data and reporting",
+      capNote:"The platform does not match supply and demand, dispatch, set fares or collect funds. All service relationships and transport responsibilities rest with tenant companies.",
+      howKicker:"Onboarding", howTitle:"From onboarding to go-live in four steps", howLead:"A standardised onboarding process. Once configured, all three apps are ready to use.",
+      step1t:"Enterprise onboarding", step1d:"Sign the service agreement, register the company entity and create the tenant.",
+      step2t:"Tenant configuration", step2d:"Configure company details, dispatch rules, driver and vehicle records.",
+      step3t:"Start using the apps", step3d:"The admin and driver apps go live; the passenger app will only open through each company's dedicated entry.",
+      step4t:"Ongoing operations", step4d:"Orders, trips and reports are recorded and managed by role.",
+      compKicker:"Compliance & security", compTitle:"Responsibility separation and data compliance",
+      compLead:"Transit Pulse is a pure software SaaS provider. Transport services and fund flows are handled independently by tenant companies.",
+      respTitle:"Platform responsibility separation",
+      resp1:"The platform is pure SaaS software with no transport operating licence and does not operate passenger transport",
+      resp2:"All transport services are independently provided by certified tenant companies",
+      resp3:"All fares, refunds, settlements and fund flows occur only between users and tenant companies",
+      resp4:"Driver management, vehicle review and insurance compliance are the sole responsibility of tenant companies",
+      resp5:"Cross-border travel compliance, immigration rules and cross-border qualifications are borne by tenant companies",
+      dataTitle:"Data compliance",
+      data1:"Strictly complies with Malaysia's Personal Data Protection Act 2010 (PDPA)",
+      data2:"Company business data (bookings, passengers, driver HR) is controlled by the respective company",
+      data3:"The platform controls account, identity-verification and chat data, and processes company business data on the company's behalf",
+      data4:"Data is stored in Singapore (Supabase / AWS) and deleted automatically when retention periods end; users can export, correct or delete their data in the app",
+      techTitle:"Technology disclosure", techNote:"The providers below supply infrastructure and software capabilities only and do not participate in transport operations.",
+      compCta:"Visit the Policy Centre",
+      whyKicker:"Why Transit Pulse", whyTitle:"Built for enterprise dispatch",
+      whyLead:"From tenant isolation to compliance documentation, every capability is designed for the daily operations of passenger transport companies.",
+      why1t:"Multi-tenant isolation", why1d:"Each tenant has independent data and configuration space.",
+      why2t:"Tenant-managed dispatch", why2d:"Dispatch, pricing and operating rules are configured by the tenant; the platform does not intervene.",
+      why3t:"Full audit trail", why3d:"Orders, trips and operations are traceable for reconciliation and audit.",
+      why4t:"Cross-border configuration", why4d:"Cross-border routes and enterprise rules are configurable; compliance responsibility rests with the tenant.",
+      why5t:"Complete compliance library", why5d:"A trilingual policy centre keeps agreements, policies and manuals in one place.",
+      why6t:"Synced across three apps", why6d:"Passenger app, driver app and admin console share the same business records.",
+      aboutKicker:"About", aboutTitle:"About Transit Pulse",
+      aboutP1:"Transit Pulse is developed and operated by Stellar Elite Enterprise, focused on standardised, compliant dispatch SaaS software for passenger transport companies in Southeast Asia.",
+      aboutP2:"The platform provides technology tools only and does not engage in transport operations. All passenger services, licensing compliance, financial transactions and safety incident responsibilities are borne independently by tenant companies.",
+      infoTitle:"Company information", info1l:"Operating entity", info1v:"Stellar Elite Enterprise",
+      info2l:"Registration", info2v:"SSM 202603215560", info3l:"Location", info3v:"Johor, Malaysia",
+      info4l:"Data Protection Officer", info4v:"info@stellartechstudio.com", info5l:"Emergency support", info5v:"+601167936058",
+      ctaTitle:"Get started with Transit Pulse", ctaLead:"Transport companies can download the admin app and apply to onboard; after approval the trial starts. Drivers join through their company's invite.",
+      ctaDownload:"Download the apps", ctaPolicies:"View Policy Centre", ctaNote:"Passenger services are offered only through each company's dedicated entry; the platform has no public company listing or matching.",
+      closing:"All app functions are business record and dispatch tools for enterprises and do not mean the platform directly provides transport services.",
+      footTagline:"Multi-tenant dispatch SaaS for passenger transport companies.",
+      footProduct:"Product", footPolicies:"Policies & compliance", footContact:"Contact",
+      footCapabilities:"Platform", footCompliance:"Compliance & security", footAbout:"About", footDownload:"Download App",
+      techText:"Technology stack: Backend Supabase (AWS Singapore) · Document recognition & maps Google Cloud · Calls Tencent Cloud TRTC · Website hosting Tencent Cloud Lighthouse · CDN & security Cloudflare · Email Maileroo (Gmail) · Distribution GitHub / Apple",
+      footBottom:"Multi-tenant · Compliance-first · Software only",
+      cookieText:"This website uses only necessary cookies (security and remembering your choice). We do not use analytics or advertising cookies.",
+      cookieMore:"Learn more", cookieNecessary:"Necessary only", cookieAccept:"Got it"
+    },
+    ms: {
+      brandName:"Transit Pulse",
+      navProduct:"Platform", navCompliance:"Pematuhan", navAbout:"Tentang", navPolicies:"Polisi", navDownload:"Muat Turun App",
+      heroBadge:"SaaS penghantaran penumpang berbilang penyewa",
+      heroTitle1:"Transit Pulse", heroTitle2:"Penghantaran penumpang perusahaan, diperbaharui",
+      heroLead:"Platform penghantaran berbilang penyewa untuk syarikat pengangkutan penumpang — menghubungkan penumpang, pemandu dan pentadbir dalam satu sistem.",
+      heroSub:"Teknologi perisian sahaja · Tiada operasi pengangkutan · Tiada kutipan dana · Perkhidmatan dipenuhi penyewa",
+      ctaPrimary:"Terokai platform", ctaSecondary:"Lihat pematuhan",
+      stat1l:"Aplikasi bersepadu", stat2l:"Dokumen pematuhan", stat3l:"Bahasa disokong", stat4l:"Standard pematuhan data",
+      consoleTitle:"Gambaran penghantaran", consoleBadge:"Pratonton · data contoh",
+      kpi1l:"Penyewa", kpi2l:"Pemandu berdaftar", kpi3l:"Rekod pesanan",
+      chartTitle:"Rekod penghantaran · 7 hari lepas", thOrder:"Pesanan", thTenant:"Syarikat penyewa", thStatus:"Status",
+      row1t:"Syarikat pengangkutan contoh", row1s:"Selesai", row2t:"Syarikat pengangkutan contoh", row2s:"Sedang dihantar", row3t:"Syarikat pengangkutan contoh", row3s:"Menunggu pengesahan",
+      watermark:"Pratonton perisian — semua angka ialah contoh | Penghantaran dan harga dikendalikan oleh setiap syarikat",
+      noticeTitle:"Notis penting",
+      noticeText:"Transit Pulse hanya menyediakan teknologi perisian SaaS dan tidak menyediakan sebarang perkhidmatan pengangkutan penumpang. Semua penghantaran, penetapan harga, kutipan, pemenuhan pengangkutan, tanggungjawab keselamatan dan pematuhan rentas sempadan ditanggung sepenuhnya oleh syarikat pengendali penyewa.",
+      capKicker:"Keupayaan", capTitle:"Satu sistem, tiga aplikasi bersepadu",
+      capLead:"Alat penghantaran berbilang penyewa untuk syarikat pengangkutan penumpang di Malaysia dan Singapura, merangkumi penumpang, pemandu dan pentadbiran perusahaan.",
+      cap1t:"Aplikasi penumpang", cap1p:"Transit Pulse, akan ditawarkan hanya melalui pintu masuk khas setiap syarikat untuk pelanggannya sendiri (belum dilancarkan).",
+      cap1b1:"Lihat pesanan dan rekod perjalanan syarikat", cap1b2:"Maklumat pemandu dan kenderaan", cap1b3:"Perkhidmatan dan selepas jualan diurus oleh penyewa",
+      cap2t:"Aplikasi pemandu", cap2p:"Transit Driver, untuk pemandu syarikat penyewa.",
+      cap2b1:"Terima tugas penghantaran dalaman penyewa", cap2b2:"Status dan rekod perjalanan dilaporkan", cap2b3:"Kerjasama dan penyelesaian mengikut peraturan penyewa",
+      cap3t:"Konsol pentadbir", cap3p:"Transit Admin, pengurusan penuh untuk syarikat penyewa.",
+      cap3b1:"Konfigurasi berbilang penyewa dan perusahaan", cap3b2:"Semakan pemandu dan rekod armada", cap3b3:"Data pesanan dan laporan",
+      capNote:"Platform tidak memadankan permintaan dan penawaran, tidak membuat penghantaran, tidak menetapkan tambang dan tidak mengutip dana. Semua hubungan perkhidmatan dan tanggungjawab pengangkutan terletak pada syarikat penyewa.",
+      howKicker:"Pendaftaran", howTitle:"Dari pendaftaran ke pelancaran dalam empat langkah", howLead:"Proses pendaftaran yang standard. Selepas konfigurasi, ketiga-tiga aplikasi sedia digunakan.",
+      step1t:"Pendaftaran perusahaan", step1d:"Tandatangan perjanjian perkhidmatan, daftar entiti syarikat dan cipta penyewa.",
+      step2t:"Konfigurasi penyewa", step2d:"Konfigurasi maklumat syarikat, peraturan penghantaran, rekod pemandu dan kenderaan.",
+      step3t:"Mula guna aplikasi", step3d:"Aplikasi pentadbir dan pemandu diaktifkan; aplikasi penumpang hanya akan dibuka melalui pintu masuk khas setiap syarikat.",
+      step4t:"Operasi berterusan", step4d:"Pesanan, perjalanan dan laporan direkod dan diurus mengikut peranan.",
+      compKicker:"Pematuhan & keselamatan", compTitle:"Pengasingan tanggungjawab dan pematuhan data",
+      compLead:"Transit Pulse ialah penyedia perisian SaaS tulen. Perkhidmatan pengangkutan dan aliran dana diurus secara berasingan oleh syarikat penyewa.",
+      respTitle:"Pengasingan tanggungjawab platform",
+      resp1:"Platform ini ialah perisian SaaS teknologi tulen, tiada kelayakan pengendalian pengangkutan dan tidak menjalankan perniagaan pengangkutan penumpang",
+      resp2:"Semua perkhidmatan pengangkutan disediakan secara berasingan oleh syarikat penyewa yang diperakui",
+      resp3:"Semua tambang, bayaran balik, penyelesaian dan aliran dana hanya berlaku antara pengguna dan syarikat penyewa",
+      resp4:"Pengurusan pemandu, semakan kenderaan dan pematuhan insurans adalah tanggungjawab penuh syarikat penyewa",
+      resp5:"Pematuhan perjalanan rentas sempadan, peraturan imigresen dan kelayakan rentas sempadan ditanggung sendiri oleh syarikat penyewa",
+      dataTitle:"Pematuhan data",
+      data1:"Mematuhi sepenuhnya Akta Perlindungan Data Peribadi 2010 (PDPA) Malaysia",
+      data2:"Data perniagaan syarikat (tempahan, penumpang, sumber manusia pemandu) dikawal oleh syarikat berkenaan",
+      data3:"Platform mengawal data akaun, pengesahan identiti dan sembang, serta memproses data perniagaan bagi pihak syarikat",
+      data4:"Data disimpan di Singapura (Supabase / AWS) dan dipadam secara automatik apabila tempoh penyimpanan tamat; pengguna boleh mengeksport, membetulkan atau memadam data mereka dalam aplikasi",
+      techTitle:"Pendedahan teknologi", techNote:"Penyedia di bawah hanya menyediakan infrastruktur dan keupayaan perisian dan tidak terlibat dalam operasi pengangkutan.",
+      compCta:"Lawati Pusat Polisi",
+      whyKicker:"Mengapa Transit Pulse", whyTitle:"Dibina untuk penghantaran perusahaan",
+      whyLead:"Daripada pengasingan penyewa kepada dokumentasi pematuhan, setiap keupayaan direka untuk operasi harian syarikat pengangkutan penumpang.",
+      why1t:"Pengasingan berbilang penyewa", why1d:"Setiap penyewa mempunyai ruang data dan konfigurasi tersendiri.",
+      why2t:"Penghantaran diurus penyewa", why2d:"Penghantaran, harga dan peraturan operasi dikonfigurasi oleh penyewa; platform tidak campur tangan.",
+      why3t:"Jejak audit penuh", why3d:"Pesanan, perjalanan dan operasi boleh dijejak untuk penyelesaian dan audit.",
+      why4t:"Konfigurasi rentas sempadan", why4d:"Laluan rentas sempadan dan peraturan perusahaan boleh dikonfigurasi; tanggungjawab pematuhan terletak pada penyewa.",
+      why5t:"Pustaka pematuhan lengkap", why5d:"Pusat polisi tiga bahasa menyimpan perjanjian, polisi dan manual di satu tempat.",
+      why6t:"Segerak merentas tiga aplikasi", why6d:"Aplikasi penumpang, pemandu dan konsol pentadbir berkongsi rekod perniagaan yang sama.",
+      aboutKicker:"Tentang", aboutTitle:"Tentang Transit Pulse",
+      aboutP1:"Transit Pulse dibangunkan dan dikendalikan oleh Stellar Elite Enterprise, memberi tumpuan kepada perisian SaaS penghantaran yang standard dan patuh untuk syarikat pengangkutan penumpang di Asia Tenggara.",
+      aboutP2:"Platform hanya menyediakan alat teknologi dan tidak menjalankan operasi pengangkutan. Semua perkhidmatan penumpang, pematuhan lesen, transaksi kewangan dan tanggungjawab insiden keselamatan ditanggung sepenuhnya oleh syarikat penyewa.",
+      infoTitle:"Maklumat syarikat", info1l:"Entiti pengendali", info1v:"Stellar Elite Enterprise",
+      info2l:"Pendaftaran", info2v:"SSM 202603215560", info3l:"Lokasi", info3v:"Johor, Malaysia",
+      info4l:"Pegawai Perlindungan Data", info4v:"info@stellartechstudio.com", info5l:"Sokongan kecemasan", info5v:"+601167936058",
+      ctaTitle:"Mula menggunakan Transit Pulse", ctaLead:"Syarikat pengangkutan boleh memuat turun aplikasi pentadbir dan memohon untuk menyertai; selepas diluluskan, tempoh percubaan bermula. Pemandu menyertai melalui jemputan syarikat.",
+      ctaDownload:"Muat turun aplikasi", ctaPolicies:"Lihat Pusat Polisi", ctaNote:"Perkhidmatan penumpang hanya ditawarkan melalui pintu masuk khas setiap syarikat; platform tiada senarai syarikat awam atau padanan.",
+      closing:"Semua fungsi aplikasi hanyalah alat rekod dan penghantaran perniagaan perusahaan, dan tidak mewakili platform menyediakan perkhidmatan pengangkutan secara langsung.",
+      footTagline:"SaaS penghantaran berbilang penyewa untuk syarikat pengangkutan penumpang.",
+      footProduct:"Produk", footPolicies:"Polisi & pematuhan", footContact:"Hubungi",
+      footCapabilities:"Platform", footCompliance:"Pematuhan & keselamatan", footAbout:"Tentang", footDownload:"Muat Turun App",
+      techText:"Seni bina teknologi: Backend Supabase (AWS Singapura) · Pengecaman dokumen & peta Google Cloud · Panggilan Tencent Cloud TRTC · Pengehosan laman web Tencent Cloud Lighthouse · CDN & keselamatan Cloudflare · E-mel Maileroo (Gmail) · Pengedaran GitHub / Apple",
+      footBottom:"Berbilang penyewa · Utamakan pematuhan · Perisian sahaja",
+      cookieText:"Laman web ini hanya menggunakan kuki yang perlu (keselamatan dan mengingati pilihan anda). Kami tidak menggunakan kuki analitik atau pengiklanan.",
+      cookieMore:"Ketahui lagi", cookieNecessary:"Perlu sahaja", cookieAccept:"Faham"
+    }
+  };
+  var LABEL = {zh:"中文", en:"English", ms:"Bahasa Melayu"};
+  var TITLE = {
+    zh:"途脉 Transit｜企业客运调度 SaaS 管理系统",
+    en:"Transit Pulse | Enterprise Passenger Dispatch SaaS",
+    ms:"Transit Pulse | SaaS Penghantaran Penumpang Perusahaan"
+  };
+  var btn = document.getElementById("langBtn"), menu = document.getElementById("langMenu"), label = document.getElementById("langLabel");
+  function apply(lang){
+    if(!I18N[lang]) lang = "zh";
+    document.querySelectorAll("[data-i18n]").forEach(function(el){
+      var k = el.getAttribute("data-i18n");
+      if(I18N[lang][k] != null && el.children.length === 0){ el.textContent = I18N[lang][k]; }
+    });
+    document.documentElement.lang = lang === "zh" ? "zh-CN" : lang;
+    document.title = TITLE[lang];
+    label.textContent = LABEL[lang];
+    var href = lang === "en" ? "/policies/en/" : (lang === "ms" ? "/policies/ms/" : "/policies/");
+    document.querySelectorAll(".policy-link").forEach(function(a){ a.setAttribute("href", href); });
+    document.querySelectorAll("#langMenu button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-lang") === lang); });
+    try{ localStorage.setItem("tp-lang", lang); }catch(e){}
+  }
+  function closeMenu(){ menu.classList.remove("open"); btn.setAttribute("aria-expanded","false"); }
+  btn.addEventListener("click", function(e){ e.stopPropagation(); var o = menu.classList.toggle("open"); btn.setAttribute("aria-expanded", o?"true":"false"); });
+  menu.addEventListener("click", function(e){ var b=e.target.closest("button[data-lang]"); if(!b) return; apply(b.getAttribute("data-lang")); closeMenu(); });
+  document.addEventListener("click", closeMenu);
+  document.addEventListener("keydown", function(e){ if(e.key === "Escape") closeMenu(); });
+  var saved = "zh";
+  try{ saved = localStorage.getItem("tp-lang") || "zh"; }catch(e){}
+  apply(saved);
+
+  var header = document.getElementById("siteHeader");
+  window.addEventListener("scroll", function(){ header.classList.toggle("scrolled", window.scrollY > 8); }, {passive:true});
+
+  var toggle = document.getElementById("navToggle"), mobile = document.getElementById("mobileMenu");
+  toggle.addEventListener("click", function(){
+    var o = mobile.classList.toggle("open");
+    toggle.setAttribute("aria-expanded", o?"true":"false");
+  });
+  mobile.addEventListener("click", function(e){ if(e.target.closest("a")){ mobile.classList.remove("open"); toggle.setAttribute("aria-expanded","false"); } });
+
+  var bar = document.getElementById("cookieBar");
+  var choice = null;
+  try{ choice = localStorage.getItem("tp-consent"); }catch(e){}
+  if(!choice){ setTimeout(function(){ bar.classList.add("show"); }, 700); }
+  bar.addEventListener("click", function(e){
+    var b = e.target.closest("button[data-consent]");
+    if(!b) return;
+    try{ localStorage.setItem("tp-consent", b.getAttribute("data-consent")); }catch(e){}
+    bar.classList.remove("show");
+  });
+
+  var items = document.querySelectorAll(".reveal");
+  if("IntersectionObserver" in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add("in"); io.unobserve(en.target); } });
+    }, {threshold:.12, rootMargin:"0px 0px -40px 0px"});
+    items.forEach(function(el){ io.observe(el); });
+  } else {
+    items.forEach(function(el){ el.classList.add("in"); });
+  }
+})();
+</script>
+</body>
+</html>

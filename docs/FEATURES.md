@@ -222,7 +222,7 @@
 
 ### 3.13 合规与运营支持
 - 平台政策与协议（21 份，编号 1–21，中 / 英 / 马来三语，`legal_documents`），App 内「协议与联系我们」，未登录也能看；现行版本见迁移 `20261218000000_legal_v1_2.sql`（12 份为 V1.2）。
-- 官网政策中心由 `tools/official-site/gen_policies.py` 从 `legal_documents` 生成三语页面，与 App 内容一致。
+- 官网（`official-site/`）：首页与 Cookie 提示入库；政策中心由 `tools/official-site/gen_policies.py` 从 `legal_documents` 生成三语页面，与 App 内容一致；推送后工作流「部署官网」用 rsync 自动部署（Secrets：`OFFICIAL_SITE_SSH_KEY` / `OFFICIAL_SITE_HOST` / `OFFICIAL_SITE_USER`）。
 - 企业自有文件（`company_documents`）：乘客协议、乘客隐私政策、乘车规则、司机协议、保险说明；司机可以看司机相关文件。
 - 企业联系方式（`update_company_contact`）。
 - 司机端「紧急求助 SOS」：拨打公司电话（`my_company_contact`）或 999。
@@ -327,7 +327,7 @@
 | 腾讯云 TRTC | 语音 / 视频通话的音视频传输（待开通） | SDKAppID / 密钥待放 Supabase Secrets |
 | Storage `verification` | 认证证件（私有） | — |
 | Storage `chat` | 聊天附件（私有，单个 50MB） | — |
-| GitHub Actions | CI 测试、iOS TestFlight、三端四平台安装包发布到 `downloads` 分支 | — |
+| GitHub Actions | CI 测试、iOS TestFlight、三端四平台安装包发布到 `downloads` 分支、官网部署（rsync） | 官网部署用 `OFFICIAL_SITE_*` Secrets |
 
 支持的平台：iOS、Android、Windows、macOS（不做网页版）。第一阶段只发布后台端与司机端，客户端不发布。
 
@@ -345,7 +345,7 @@
 - 客户端（乘客端）：已有下单功能，但第一阶段不发布；以后只能做「企业专属入口」。
 - 推送通知（FCM / APNs）未接入：App 不在前台时收不到聊天和来电提醒。
 - 登录只有邮箱 + 密码，没有手机短信验证码。
-- PDPA：政策 V1.2 需马来西亚律师审阅；官网需用 `tools/official-site/gen_policies.py` 重新生成并部署；DPO 需正式委任并向个人资料保护专员登记；与 Supabase / Google / 腾讯云的资料处理协议需存档（见 `docs/PDPA_COMPLIANCE.md` 第 4 节）。
+- PDPA：政策 V1.2 需马来西亚律师审阅；DPO 需正式委任并向个人资料保护专员登记；与 Supabase / Google / 腾讯云的资料处理协议需存档（见 `docs/PDPA_COMPLIANCE.md` 第 4 节）。
 
 ---
 

@@ -12,7 +12,7 @@
 - 派车只能由公司在后台通过 `assign_booking()` 完成，司机端没有抢单池；平台管理员对订单只读。
 - 修改订单状态机时同时改 `OrderStatus.kt` 与迁移中的 `order_transition_allowed()`，并更新两边的测试。
 - 数据库变更一律新增迁移文件（`supabase/migrations/<时间戳>_<描述>.sql`），不要修改已发布的迁移。
-- 平台政策与协议全文在 `legal_documents` 表（中 / 英 / 马来三语：`body_zh` / `body_en` / `body_ms`，App 按系统语言显示）；改文字时新增迁移同时更新三种语言并升级 `version`，需同意的文件改版后用户会被要求重新同意。官网政策中心由 `tools/official-site/gen_policies.py` 从同一张表生成（编号 1–21、网址不变），不要在官网手写政策文字；正文只用 App 支持的简单 Markdown（`###` 标题、`-` / `1.` 列表、`**粗体**`，不支持表格）。
+- 平台政策与协议全文在 `legal_documents` 表（中 / 英 / 马来三语：`body_zh` / `body_en` / `body_ms`，App 按系统语言显示）；改文字时新增迁移同时更新三种语言并升级 `version`，需同意的文件改版后用户会被要求重新同意。官网源码在 `official-site/`，政策中心由 `tools/official-site/gen_policies.py` 从同一张表生成（编号 1–21、网址不变），推送后 `.github/workflows/official-site.yml` 自动部署到服务器，不要在官网手写政策文字；正文只用 App 支持的简单 Markdown（`###` 标题、`-` / `1.` 列表、`**粗体**`，不支持表格）。
 - 界面语言与主题默认跟随系统（登录 / 注册页没有语言切换）；用户可在设置里手动选择语言、浅色 / 深色主题（存在 `profiles.preferred_language` / `preferred_theme`，为空即跟随系统）。
 - 客户端（乘客端）只能以“企业专属入口”（`companies.customer_channel = 'invite_only'`，平台开通）方式开放：不得做公开的企业列表、推荐或撮合，以免被认定为需要牌照的中介平台。
 - 认证：老板的企业资料（含 K_BIS_INFO）、所有人的 KYC、车辆认证由数据库函数自动检测（`company_profile_issues` / `kyc_issues` / `vehicle_issues`），证件存私有 bucket `verification`；过期或未通过即冻结（`company_verification_ok`、`actor_frozen()`、`assign_booking` 校验）。证件识别与地图搜索走 Edge Functions（`supabase/functions`，密钥 `GOOGLE_CLOUD_API_KEY` 只放在 Supabase Secrets）。
