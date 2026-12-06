@@ -155,7 +155,17 @@ private fun DriverHome(profile: Profile, session: SessionController) {
         onVerify = { verifyOpen = VerificationEntry.KYC },
     )
 
-    // 上班期间持续上报位置（只在前台）；下班即停止
+    // 首次登录：权限页（每台设备一次，之后从“我 → 设置与帮助 → 权限管理”进入）
+    var onboardPermissions by remember { mutableStateOf(!com.transitpulse.designsystem.LocalFlags.get(com.transitpulse.designsystem.PERMISSIONS_ONBOARDED)) }
+    if (onboardPermissions) {
+        com.transitpulse.designsystem.PermissionsScreen(driver = true) {
+            com.transitpulse.designsystem.LocalFlags.set(com.transitpulse.designsystem.PERMISSIONS_ONBOARDED, true)
+            onboardPermissions = false
+        }
+        return
+    }
+
+    // 上班期间持续上报位置（App 在后台也继续：Android 前台服务、iOS 后台定位）；下班即停止
     var locationDenied by remember { mutableStateOf(false) }
     LocationUpdates(
         active = state.onDuty,
@@ -403,7 +413,9 @@ private fun DriverMeTab(profile: Profile, session: SessionController, state: Dri
     var settings by remember { mutableStateOf(false) }
     var legal by remember { mutableStateOf(false) }
     var privacy by remember { mutableStateOf(false) }
+    var permissions by remember { mutableStateOf(false) }
     var verify by remember { mutableStateOf<VerificationEntry?>(null) }
+    if (permissions) { com.transitpulse.designsystem.PermissionsScreen(driver = true) { permissions = false }; return }
     if (legal) { LegalCenterDialog(profile) { legal = false }; return }
     if (privacy) { com.transitpulse.designsystem.PrivacyCenterScreen(profile) { privacy = false }; return }
     verify?.let { VerificationEntryDialog(it, profile) { verify = null }; return }
@@ -433,6 +445,7 @@ private fun DriverMeTab(profile: Profile, session: SessionController, state: Dri
         com.transitpulse.designsystem.chat.ChatIdentityGroup()
         MenuGroup(w.settingsAndHelp) {
             MenuRow(t.settings) { settings = true }
+            HorizontalDivider(); MenuRow(com.transitpulse.core.i18n.PermissionStrings.of(t.language).title) { permissions = true }
             HorizontalDivider(); MenuRow(t.compliance.legalCenter) { legal = true }
             HorizontalDivider(); MenuRow(com.transitpulse.core.i18n.PrivacyStrings.of(t.language).center) { privacy = true }
         }

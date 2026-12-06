@@ -41,8 +41,9 @@ targets:
         NSPhotoLibraryUsageDescription: 用于从相册选择证件照片完成认证，以及在聊天中发送照片和视频。
         NSMicrophoneUsageDescription: 用于在聊天中录制语音讯息、录制小视频，以及语音 / 视频通话。
         NSLocationWhenInUseUsageDescription: 上班期间把你的位置共享给所属运输公司，便于调度，下班后立即停止并清除；在聊天中你也可以主动发送或共享位置。
-        # 通话中切到后台时声音不断（腾讯云 TRTC）
-        UIBackgroundModes: [audio]
+        NSLocationAlwaysAndWhenInUseUsageDescription: 上班期间即使 App 在后台或未在使用中，也会把你的位置共享给所属运输公司用于调度；下班后立即停止并清除，平台管理员看不到你的位置。
+        # 后台能力：通话中声音不断（audio）、上班期间后台共享位置（location）、后台 App 刷新（fetch）、推送（remote-notification）
+        UIBackgroundModes: [audio, location, fetch, remote-notification]
         UILaunchScreen: {}
         # Compose Multiplatform 要求：允许 120Hz 刷新，缺少时运行即报错
         CADisableMinimumFrameDurationOnPhone: true

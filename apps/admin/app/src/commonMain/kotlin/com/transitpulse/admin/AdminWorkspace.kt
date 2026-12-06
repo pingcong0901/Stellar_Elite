@@ -155,6 +155,15 @@ internal fun CompanyWorkspace(profile: Profile, session: SessionController, stat
         TabItem(WsTab.ME.name, w.tabMe, TabIcons.Me, symbol = "person.crop.circle.fill"),
     )
     val company = state.myCompany ?: return
+    // 首次登录：权限页（每台设备一次，之后从“我 → 设置与帮助 → 权限管理”进入）
+    var onboardPermissions by remember { mutableStateOf(!com.transitpulse.designsystem.LocalFlags.get(com.transitpulse.designsystem.PERMISSIONS_ONBOARDED)) }
+    if (onboardPermissions) {
+        com.transitpulse.designsystem.PermissionsScreen(driver = false) {
+            com.transitpulse.designsystem.LocalFlags.set(com.transitpulse.designsystem.PERMISSIONS_ONBOARDED, true)
+            onboardPermissions = false
+        }
+        return
+    }
     val active = company.status == CompanyStatus.ACTIVE
     // 认证状态：决定点功能时是否弹“尚未完成认证”
     val verificationRepo: VerificationRepository = koinInject()
@@ -505,7 +514,9 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
     var settings by remember { mutableStateOf(false) }
     var legal by remember { mutableStateOf(false) }
     var privacy by remember { mutableStateOf(false) }
+    var permissions by remember { mutableStateOf(false) }
     var verify by remember { mutableStateOf<VerificationEntry?>(null) }
+    if (permissions) { com.transitpulse.designsystem.PermissionsScreen(driver = false) { permissions = false }; return }
     if (legal) { LegalCenterDialog(profile) { legal = false }; return }
     if (privacy) { com.transitpulse.designsystem.PrivacyCenterScreen(profile) { privacy = false }; return }
     verify?.let { VerificationEntryDialog(it, profile) { verify = null }; return }
@@ -545,6 +556,7 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
         com.transitpulse.designsystem.chat.ChatIdentityGroup()
         MenuGroup(w.settingsAndHelp) {
             MenuRow(t.settings) { settings = true }
+            HorizontalDivider(); MenuRow(com.transitpulse.core.i18n.PermissionStrings.of(t.language).title) { permissions = true }
             HorizontalDivider(); MenuRow(t.compliance.legalCenter) { legal = true }
             HorizontalDivider(); MenuRow(com.transitpulse.core.i18n.PrivacyStrings.of(t.language).center) { privacy = true }
         }

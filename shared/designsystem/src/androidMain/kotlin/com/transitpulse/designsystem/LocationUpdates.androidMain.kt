@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.transitpulse.core.i18n.permissions
 
 private fun Context.hasLocationPermission() =
     checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
@@ -35,6 +36,7 @@ private fun Location.toFix() = GeoFix(
 @Composable
 actual fun LocationUpdates(active: Boolean, onFix: (GeoFix) -> Unit, onDenied: () -> Unit) {
     val context = LocalContext.current
+    val ps = strings.permissions
     val fix by rememberUpdatedState(onFix)
     val denied by rememberUpdatedState(onDenied)
     var granted by remember { mutableStateOf(context.hasLocationPermission()) }
@@ -58,6 +60,11 @@ actual fun LocationUpdates(active: Boolean, onFix: (GeoFix) -> Unit, onDenied: (
         providers.forEach { p ->
             runCatching { manager.requestLocationUpdates(p, 30_000L, 25f, listener, Looper.getMainLooper()) }
         }
-        onDispose { runCatching { manager.removeUpdates(listener) } }
+        // 前台服务：App 切到后台也继续定位（通知栏显示“上班中 · 正在共享位置”）
+        BackgroundServices.startDuty(context, ps.dutyNotificationTitle, ps.dutyNotificationText, ps.dutyChannel)
+        onDispose {
+            runCatching { manager.removeUpdates(listener) }
+            BackgroundServices.stopDuty(context)
+        }
     }
 }

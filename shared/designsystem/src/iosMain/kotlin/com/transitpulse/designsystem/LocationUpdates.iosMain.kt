@@ -13,6 +13,7 @@ import platform.CoreLocation.CLLocationManagerDelegateProtocol
 import platform.CoreLocation.kCLAuthorizationStatusDenied
 import platform.CoreLocation.kCLAuthorizationStatusRestricted
 import platform.CoreLocation.kCLLocationAccuracyNearestTenMeters
+import platform.Foundation.NSBundle
 import platform.Foundation.NSError
 import platform.Foundation.timeIntervalSince1970
 import platform.darwin.NSObject
@@ -58,6 +59,14 @@ actual fun LocationUpdates(active: Boolean, onFix: (GeoFix) -> Unit, onDenied: (
         manager.delegate = delegate
         manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
         manager.distanceFilter = 25.0
+        // 司机端声明了后台定位（UIBackgroundModes 含 location）：上班期间切到后台继续定位，状态栏显示定位标志。
+        // 没有声明时设置 allowsBackgroundLocationUpdates 会直接崩溃，所以先检查。
+        val modes = NSBundle.mainBundle.objectForInfoDictionaryKey("UIBackgroundModes") as? List<*>
+        if (modes?.contains("location") == true) {
+            manager.allowsBackgroundLocationUpdates = true
+            manager.pausesLocationUpdatesAutomatically = false
+            manager.showsBackgroundLocationIndicator = true
+        }
         manager.requestWhenInUseAuthorization()
         manager.startUpdatingLocation()
         onDispose { manager.stopUpdatingLocation() }

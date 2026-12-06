@@ -14,15 +14,20 @@ import com.tencent.rtmp.ui.TXCloudVideoView
 import com.tencent.trtc.TRTCCloud
 import com.tencent.trtc.TRTCCloudDef
 import com.tencent.trtc.TRTCCloudListener
+import com.transitpulse.core.i18n.PermissionStrings
+import com.transitpulse.core.i18n.permissions
 import com.transitpulse.core.model.CallCredential
+import com.transitpulse.designsystem.BackgroundServices
+import com.transitpulse.designsystem.strings
 
 /**
  * Android：腾讯云 TRTC（com.tencent.liteav:LiteAVSDK_TRTC）。
  * 所有调用与回调都在主线程；画面用 TXCloudVideoView（内部是 TextureView，可以叠放小窗）。
  */
-private class TrtcCallMedia(context: Context) : BaseCallMedia() {
+private class TrtcCallMedia(context: Context, private val texts: PermissionStrings) : BaseCallMedia() {
     override val supported = true
-    private val trtc: TRTCCloud = TRTCCloud.sharedInstance(context.applicationContext)
+    private val app = context.applicationContext
+    private val trtc: TRTCCloud = TRTCCloud.sharedInstance(app)
 
     private var inRoom = false
     private var cameraOn = false
@@ -70,6 +75,8 @@ private class TrtcCallMedia(context: Context) : BaseCallMedia() {
         trtc.enterRoom(params, if (video) TRTCCloudDef.TRTC_APP_SCENE_VIDEOCALL else TRTCCloudDef.TRTC_APP_SCENE_AUDIOCALL)
         trtc.startLocalAudio(TRTCCloudDef.TRTC_AUDIO_QUALITY_SPEECH)
         setSpeaker(speaker)
+        // 前台服务：通话中切到后台麦克风 / 镜头不被系统停用
+        BackgroundServices.startCall(app, video, texts.callNotificationTitle, texts.callNotificationText, texts.callChannel)
     }
 
     override fun leave() {
@@ -79,6 +86,7 @@ private class TrtcCallMedia(context: Context) : BaseCallMedia() {
             trtc.stopLocalAudio()
             trtc.exitRoom()
             inRoom = false
+            BackgroundServices.stopCall(app)
         }
         cameraOn = false
         resetState()
@@ -140,7 +148,8 @@ private class TrtcCallMedia(context: Context) : BaseCallMedia() {
 @Composable
 actual fun rememberCallMedia(): CallMedia {
     val context = LocalContext.current
-    val media = remember { TrtcCallMedia(context) }
+    val texts = strings.permissions
+    val media = remember { TrtcCallMedia(context, texts) }
     DisposableEffect(media) { onDispose { media.dispose() } }
     return media
 }

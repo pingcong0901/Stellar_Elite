@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- 腾讯云 TRTC SDK 自带屏幕共享与厂商通道的声明，我们不用：移除，免得应用商店要求额外申报 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" tools:node="remove" />
+    <uses-permission android:name="com.oplus.ocs.permission.third" tools:node="remove" />
+    <application>
+        <service android:name="com.tencent.rtmp.video.ScreenCaptureService" tools:node="remove" />
+        <!-- 记下 Application Context（LocalFlags 等用） -->
+        <provider
+            android:name="com.transitpulse.designsystem.AppContextProvider"
+            android:authorities="${applicationId}.transitpulse-context"
+            android:exported="false"
+            android:initOrder="200" />
+        <!-- 司机上班时的位置共享（通知栏常驻，下班即停）；后台端在自己的清单里移除 -->
+        <service
+            android:name="com.transitpulse.designsystem.DutyLocationService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+        <!-- 通话进行中（切到后台声音不断） -->
+        <service
+            android:name="com.transitpulse.designsystem.CallService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|camera" />
+    </application>
+</manifest>
