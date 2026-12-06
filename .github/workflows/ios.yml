@@ -110,6 +110,9 @@ jobs:
             printf '%s' '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>aps-environment</key><string>production</string></dict></plist>' > "$RUNNER_TEMP/push.entitlements"
             codesign --force --deep --sign - "$APP_PATH"
             codesign --force --sign - --entitlements "$RUNNER_TEMP/push.entitlements" "$APP_PATH"
+            echo "推送（APNs）：已签入 aps-environment=production"
+          else
+            echo "推送（APNs）：未启用（仓库变量 IOS_PUSH_ENABLED 不是 true）"
           fi
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
