@@ -19,6 +19,12 @@ android {
         versionCode = stellarBuild
         versionName = "0.1.$stellarBuild"
         manifestPlaceholders["appLabel"] = "途脉司机"
+        // 推送（Firebase Cloud Messaging）：都是公开标识（不是密钥），CI 从 GitHub 仓库变量读取；为空时不启用推送
+        fun env(name: String) = System.getenv(name)?.trim().orEmpty()
+        manifestPlaceholders["firebaseAppId"] = env("FIREBASE_DRIVER_APP_ID")
+        manifestPlaceholders["firebaseApiKey"] = env("FIREBASE_API_KEY")
+        manifestPlaceholders["firebaseProjectId"] = env("FIREBASE_PROJECT_ID")
+        manifestPlaceholders["firebaseSenderId"] = env("FIREBASE_SENDER_ID")
         // App 内更新检查用：在下载站 version.json 中对应的键
         buildConfigField("String", "UPDATE_KEY", "\"driver\"")
     }

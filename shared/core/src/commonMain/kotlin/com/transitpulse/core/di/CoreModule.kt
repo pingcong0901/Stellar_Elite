@@ -39,6 +39,7 @@ fun coreModule(config: SupabaseConfig = SupabaseConfig.Default): Module = module
     single { FleetRepository(get()) }
     single { ComplianceRepository(get()) }
     single { com.transitpulse.core.data.PrivacyRepository(get()) }
+    single { com.transitpulse.core.data.PushRepository(get()) }
     single { StaffRepository(get()) }
     single { VerificationRepository(get()) }
     single { SubscriptionRepository(get()) }

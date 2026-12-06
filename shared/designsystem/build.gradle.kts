@@ -48,6 +48,8 @@ kotlin {
             implementation(libs.androidx.camera.view)
             // 通话音视频（腾讯云 TRTC）
             implementation(libs.tencent.trtc)
+            // 推送（Firebase Cloud Messaging）
+            implementation(libs.firebase.messaging)
         }
     }
 }

@@ -59,6 +59,9 @@ class PermissionStrings private constructor(val language: AppLanguage) {
     val callChannel = tr("通话", "Calls")
     val callNotificationTitle = tr("通话中", "In a call")
     val callNotificationText = tr("点按返回通话", "Tap to return to the call")
+    // 推送通知渠道（Android 系统设置里显示）
+    val channelMessages = tr("聊天讯息", "Chat messages")
+    val channelGeneral = tr("站内通知", "Notifications")
 
     companion object {
         private val zhStrings = PermissionStrings(AppLanguage.ZH)

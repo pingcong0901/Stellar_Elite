@@ -10,14 +10,14 @@
 |---|---|---|
 | 资料使用者（Data Controller） | Stellar Elite Enterprise（途脉平台） | 平台账号、KYC、聊天、平台自身运营的资料 |
 | 资料使用者 | 各入驻运输公司 | 自己的司机、乘客、订单资料；途脉只提供软件 |
-| 资料处理者（Data Processor） | 途脉（代运输公司处理）、Supabase（AWS 新加坡）、Google Cloud、腾讯云 TRTC | 2024 修订后处理者也要遵守保安原则（s.9） |
+| 资料处理者（Data Processor） | 途脉（代运输公司处理）、Supabase（AWS 新加坡）、Google Cloud、腾讯云 TRTC、Google Firebase Cloud Messaging、Apple 推送通知服务（APNs） | 2024 修订后处理者也要遵守保安原则（s.9） |
 
 ## 2. 七项原则与修订条文 → 实现对照
 
 | 要求 | 实现 | 位置 |
 |---|---|---|
 | 一般原则 / 同意（s.6） | 注册时勾选同意；政策改版后强制重新同意；同意记录保留 7 年不能改删 | `legal_documents`、`legal_consents`、`pending_legal_documents()` |
-| 通知与选择原则（s.7） | 三语隐私政策（终端用户 / 后台）V1.2：资料项目与用途、谁能找到你、披露对象、跨境、保存期限、权利、外泄、DPO；官网由同一张表生成 | 迁移 `20261218000000_legal_v1_2.sql`、`tools/official-site/gen_policies.py` |
+| 通知与选择原则（s.7） | 三语隐私政策（终端用户 / 后台）V1.3：资料项目与用途、谁能找到你、披露对象、跨境、保存期限、权利、外泄、DPO；官网由同一张表生成 | 迁移 `20261218000000_legal_v1_2.sql` / `20261219000100_legal_v1_3.sql`、`tools/official-site/gen_policies.py` |
 | 披露原则（s.8） | 多公司隔离全靠 RLS；平台管理员看不到司机位置和用户之间的聊天；不做公开用户 / 企业目录 | 各迁移 RLS、`find_chat_user` |
 | 保安原则（s.9） | 全部表 RLS；全部函数固定 `search_path`；`anon` 不能调用任何函数（`privacy_contact` 除外）；触发器函数不能直接调用；新函数默认不给 `anon`；证件 / 聊天附件放私有 bucket；service_role 只在 Edge Functions 内部；操作日志不可篡改 | `20261217000000_pdpa_compliance.sql` 第 1 节、`audit_log` |
 | 保存原则（s.10） | 保存期限表（三语，公开可读）；每天自动清理到期资料；注销时删除非法定资料 | `data_retention_policies`、`purge_expired_data()`、pg_cron `purge-expired-data` |
@@ -45,9 +45,9 @@
 
 ## 4. 需要人工完成的事项（代码做不到）
 
-1. **律师审阅**：政策 V1.2（12 份）（中 / 英 / 马来）与本对照表，特别是控制者 / 处理者划分、跨境依据、保存期限。
+1. **律师审阅**：政策 V1.3（V1.2 的 12 份，其中 5 份已升 V1.3）（中 / 英 / 马来）与本对照表，特别是控制者 / 处理者划分、跨境依据、保存期限。
 2. **委任 DPO**：按个人资料保护专员（JPDP）的 DPO 指引正式委任，并在规定期限内向专员登记 DPO 联系方式；然后在后台「合规 → 资料使用者与 DPO」填入 DPO 姓名、邮箱、电话。
-3. **资料处理协议（DPA）存档**：Supabase DPA、Google Cloud DPA、腾讯云 TRTC（已接入）——下载签署版本并存档。
+3. **资料处理协议（DPA）存档**：Supabase DPA、Google Cloud DPA、腾讯云 TRTC（已接入）、Google Firebase（推送，适用 Google Cloud / Firebase 数据处理条款）、Apple（APNs，适用 Apple Developer Program License Agreement）——下载签署版本并存档。
 4. **外泄应对流程**：指定负责人；发现后 72 小时内通报专员，可能造成重大伤害时尽快通知当事人；全部记录在「合规 → 资料外泄事件登记」。
 5. **与入驻企业的协议**：确认企业服务协议中写明企业是其司机 / 乘客资料的资料使用者、途脉是处理者，并约定处理者义务（已在平台政策中，需律师确认）。
 6. **Supabase 设置**：考虑开启 Auth「泄露密码保护」（需付费方案）；定期查看 Security Advisor。

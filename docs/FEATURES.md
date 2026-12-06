@@ -227,7 +227,7 @@
 - 群聊暂不支持通话。
 
 ### 3.13 合规与运营支持
-- 平台政策与协议（21 份，编号 1–21，中 / 英 / 马来三语，`legal_documents`），App 内「协议与联系我们」，未登录也能看；现行版本见迁移 `20261218000000_legal_v1_2.sql`（12 份为 V1.2）。
+- 平台政策与协议（21 份，编号 1–21，中 / 英 / 马来三语，`legal_documents`），App 内「协议与联系我们」，未登录也能看；现行版本见迁移 `20261218000000_legal_v1_2.sql`（整篇重写）与 `20261219000100_legal_v1_3.sql`（推送服务商、后台定位：第三方、DPA、两份隐私政策、司机手册升为 V1.3）。
 - 官网（`official-site/`）：首页与 Cookie 提示入库；政策中心由 `tools/official-site/gen_policies.py` 从 `legal_documents` 生成三语页面，与 App 内容一致；推送后工作流「部署官网」用 rsync 自动部署（Secrets：`OFFICIAL_SITE_SSH_KEY` / `OFFICIAL_SITE_HOST` / `OFFICIAL_SITE_USER`）。
 - 企业自有文件（`company_documents`）：乘客协议、乘客隐私政策、乘车规则、司机协议、保险说明；司机可以看司机相关文件。
 - 企业联系方式（`update_company_contact`）。
@@ -250,6 +250,7 @@
 - 安全加固（迁移 `20261217000000_pdpa_compliance.sql`）：全部函数固定 `search_path`；未登录（`anon`）不能调用任何函数（`privacy_contact` 除外）；触发器函数不能被直接调用；以后新建的函数默认不给 `anon`；全部表开启 RLS。
 - 到期自动清理（`purge_expired_data()`，pg_cron 每天 03:17 UTC）：90 天前的聊天查找记录、30 天前的查找 / 识别计数、一年前已读或两年前的通知、两年前的通话记录、400 天前的 API 计数、超过一天未更新的司机位置、7 年前已结案的权利请求。
 - 平台政策 V1.2（2026-12-06）：DPA、租户隔离、导出与删除、内容审核、可接受使用、服务商隐私、Cookie、安全事件、第三方、终端隐私政策与两本手册整篇重写，PDPA 2024 修订内容并入正文（三语），需同意的文件用户要重新同意。
+- 平台政策 V1.3（2026-12-06）：第三方披露新增 Firebase Cloud Messaging 与 Apple APNs、TRTC 去掉“开通后”；隐私政策写明推送令牌与“始终”位置（上班期间后台上报）；司机手册同步。
 
 ### 3.14 设置
 - 语言（中文 / 英文 / 马来文；默认跟随系统）。
@@ -270,6 +271,16 @@
   - 通话中切到后台不断：Android 前台服务 `CallService`（麦克风 / 镜头类型），iOS `UIBackgroundModes: audio`；
   - iOS 另声明 `fetch`、`remote-notification`（后台刷新、推送）。
 - 腾讯云 TRTC 自带的屏幕共享服务与厂商权限已在清单中移除（不用屏幕共享）。
+
+### 3.16 推送通知（司机端、后台端 Android / iOS）
+- 登录后 App 把设备推送令牌登记到 `push_devices`（`register_push_device`，每人最多 10 台；同一台设备换人登录时令牌归新用户），退出登录时注销（`unregister_push_device`）。
+- 触发：新站内通知（`notifications`）→ 本人；新聊天讯息 → 会话其他成员（客服会话里用户发的讯息 → 平台管理员）；来电（`calls` 响铃）→ 被叫。通话记录讯息不另推送。
+- 流程：数据库触发器经 `pg_net` 调用 Edge Function `push-dispatch`，只传「类型 + 记录 ID」，请求头 `x-push-secret` 与 `push_config.secret` 比对；函数用 service_role 读取后组装推送并发给 FCM（Android）/ APNs（iOS），失效令牌自动删除。
+- 推送文字按收件人的 App 语言（中 / 英 / 马来）；**不含聊天正文**（只写“发来一条讯息”“[图片]”等）。
+- Android 通知渠道：聊天讯息、来电（铃声）、站内通知、上班中、通话中；App 在前台时不弹系统通知（界面里已有实时讯息与来电页）。
+- 未配置 Firebase / APNs 或 `push_config` 为空时不推送，原有写入不受影响。
+- PDPA：导出只含令牌后 8 位；注销账号时删除；270 天未更新自动清理（`data_retention_policies` 的 `push_devices`）。
+- 配置：Supabase Secrets `FCM_SERVICE_ACCOUNT`、`APNS_KEY_ID`、`APNS_TEAM_ID`、`APNS_PRIVATE_KEY`；GitHub 仓库变量 `FIREBASE_API_KEY`、`FIREBASE_PROJECT_ID`、`FIREBASE_SENDER_ID`、`FIREBASE_DRIVER_APP_ID`、`FIREBASE_ADMIN_APP_ID`（公开标识）、`IOS_PUSH_ENABLED=true`（App ID 打开 Push Notifications 后再设）。
 
 ---
 
@@ -347,6 +358,8 @@
 | Google Maps SDK | 后台端实时地图（Android / iOS），桌面版用静态图 | App 内 Maps Key |
 | Edge Function `trtc-usersig` | 通话进房凭证（UserSig + 不可猜的房间号），只给通话双方 | `TRTC_SDK_APP_ID` / `TRTC_SECRET_KEY`（Supabase Secrets） |
 | 腾讯云 TRTC | 语音 / 视频通话的音视频传输（Android / iOS SDK 13.6） | 凭证由 `trtc-usersig` 签发，App 内无密钥 |
+| Edge Function `push-dispatch` | 推送通知（FCM HTTP v1 / APNs），由数据库触发器经 pg_net 调用 | `FCM_SERVICE_ACCOUNT`、`APNS_*`（Supabase Secrets）；`x-push-secret` 存 `push_config` |
+| Firebase Cloud Messaging / Apple APNs | Android / iOS 推送通道 | App 内只有 Firebase 公开标识 |
 | Storage `verification` | 认证证件（私有） | — |
 | Storage `chat` | 聊天附件（私有，单个 50MB） | — |
 | GitHub Actions | CI 测试、iOS TestFlight、三端四平台安装包发布到 `downloads` 分支、官网部署（rsync） | 官网部署用 `OFFICIAL_SITE_*` Secrets |
@@ -367,9 +380,9 @@
 - 腾讯云人脸核身（KYC 活体）：等腾讯云申请批准后接入。
 - 生产环境已同步到迁移 `20261218000000_legal_v1_2.sql`，Edge Functions（`ocr-document`、`places`、`static-map`、`company-api`、`privacy-purge`、`trtc-usersig`）已部署，pg_cron `purge-expired-data` 已排程（2026-12-05）。GitHub 仓库尚未设置 `SUPABASE_ACCESS_TOKEN` Secret，所以推送时的自动部署会跳过。
 - 客户端（乘客端）：已有下单功能，但第一阶段不发布；以后只能做「企业专属入口」。
-- 推送通知（FCM / APNs）未接入：App 不在前台时收不到聊天和来电提醒。
+- 推送需要先完成配置（见 3.16）；未配置时 App 不在前台收不到聊天和来电提醒。来电推送是普通通知（未接 iOS CallKit / VoIP 推送），App 被系统杀掉时点通知进入 App 后再接听。
 - 登录只有邮箱 + 密码，没有手机短信验证码。
-- PDPA：政策 V1.2 需马来西亚律师审阅；DPO 需正式委任并向个人资料保护专员登记；与 Supabase / Google / 腾讯云的资料处理协议需存档（见 `docs/PDPA_COMPLIANCE.md` 第 4 节）。
+- PDPA：政策 V1.3 需马来西亚律师审阅；DPO 需正式委任并向个人资料保护专员登记；与 Supabase / Google / 腾讯云的资料处理协议需存档（见 `docs/PDPA_COMPLIANCE.md` 第 4 节）。
 
 ---
 

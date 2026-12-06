@@ -19,6 +19,11 @@ android {
         versionCode = stellarBuild
         versionName = "0.1.$stellarBuild"
         manifestPlaceholders["appLabel"] = "途脉"
+        // 乘客端暂不推送
+        manifestPlaceholders["firebaseAppId"] = ""
+        manifestPlaceholders["firebaseApiKey"] = ""
+        manifestPlaceholders["firebaseProjectId"] = ""
+        manifestPlaceholders["firebaseSenderId"] = ""
         // App 内更新检查用：在下载站 version.json 中对应的键
         buildConfigField("String", "UPDATE_KEY", "\"passenger\"")
     }

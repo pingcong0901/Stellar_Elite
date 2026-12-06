@@ -17,6 +17,18 @@
             android:name="com.transitpulse.designsystem.DutyLocationService"
             android:exported="false"
             android:foregroundServiceType="location" />
+        <!-- 推送（Firebase Cloud Messaging）：配置来自 App 的 manifestPlaceholders，为空时不启用 -->
+        <meta-data android:name="transitpulse.firebase.app_id" android:value="${firebaseAppId}" />
+        <meta-data android:name="transitpulse.firebase.api_key" android:value="${firebaseApiKey}" />
+        <meta-data android:name="transitpulse.firebase.project_id" android:value="${firebaseProjectId}" />
+        <meta-data android:name="transitpulse.firebase.sender_id" android:value="${firebaseSenderId}" />
+        <service
+            android:name="com.transitpulse.designsystem.PushMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
         <!-- 通话进行中（切到后台声音不断） -->
         <service
             android:name="com.transitpulse.designsystem.CallService"

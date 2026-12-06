@@ -40,6 +40,8 @@ class SessionController(
     private val scope: CoroutineScope,
     private val requiredRole: UserRole,
     initialLanguage: AppLanguage = AppLanguage.ZH,
+    /** 退出登录前执行（例如注销本机推送令牌）；失败不影响退出。 */
+    private val beforeSignOut: suspend () -> Unit = {},
 ) {
     /** 系统语言：没有手动指定语言时使用。 */
     private val systemLanguage = initialLanguage
@@ -105,7 +107,7 @@ class SessionController(
         }
     }
 
-    fun signOut() = run { auth.signOut() }
+    fun signOut() = run { runCatching { beforeSignOut() }; auth.signOut() }
 
     private suspend fun loadProfile() {
         val profile = runCatching { auth.currentProfile() }.getOrNull()

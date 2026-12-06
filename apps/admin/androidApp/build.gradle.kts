@@ -19,6 +19,12 @@ android {
         versionCode = stellarBuild
         versionName = "0.1.$stellarBuild"
         manifestPlaceholders["appLabel"] = "途脉后台"
+        // 推送（Firebase Cloud Messaging）：都是公开标识（不是密钥），CI 从 GitHub 仓库变量读取；为空时不启用推送
+        fun env(name: String) = System.getenv(name)?.trim().orEmpty()
+        manifestPlaceholders["firebaseAppId"] = env("FIREBASE_ADMIN_APP_ID")
+        manifestPlaceholders["firebaseApiKey"] = env("FIREBASE_API_KEY")
+        manifestPlaceholders["firebaseProjectId"] = env("FIREBASE_PROJECT_ID")
+        manifestPlaceholders["firebaseSenderId"] = env("FIREBASE_SENDER_ID")
         // Google 地图 Key（只限本 App 包名 + 签名指纹使用）：CI 从 GitHub Secret MAPS_API_KEY_ANDROID 读取，
         // 本机调试可写在 local.properties 的 maps.androidKey；为空时定位页只显示列表
         manifestPlaceholders["mapsApiKey"] = System.getenv("MAPS_API_KEY_ANDROID")?.takeIf { it.isNotBlank() }

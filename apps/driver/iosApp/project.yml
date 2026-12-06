@@ -26,6 +26,11 @@ targets:
       - package: TRTC
         product: TRTC_SwiftPM
     scheme: {}
+    # 推送（APNs）权限；导出 App Store / TestFlight 时 Xcode 自动改为 production
+    entitlements:
+      path: iosApp/iosApp.entitlements
+      properties:
+        aps-environment: development
     info:
       path: iosApp/Info.plist
       properties:

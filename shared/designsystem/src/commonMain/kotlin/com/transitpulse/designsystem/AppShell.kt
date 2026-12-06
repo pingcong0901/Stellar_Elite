@@ -77,7 +77,11 @@ fun TransitPulseAppShell(
     val systemLanguage = remember { AppLanguage.fromSystem(systemTag) }
     val session: SessionController? = if (SupabaseConfig.Default.isConfigured) {
         val auth: AuthRepository = koinInject()
-        remember(role) { SessionController(auth = auth, scope = scope, requiredRole = role, initialLanguage = systemLanguage) }
+        val push: com.transitpulse.core.data.PushRepository = koinInject()
+        remember(role) {
+            SessionController(auth = auth, scope = scope, requiredRole = role, initialLanguage = systemLanguage,
+                beforeSignOut = { push.unregisterCurrent() })
+        }
     } else null
     val state = session?.state?.collectAsState()?.value
     val t = stringsFor(state?.language ?: systemLanguage)
@@ -123,7 +127,11 @@ fun TransitPulseAppShell(
                         var rates by remember { mutableStateOf(ExchangeRates.Empty) }
                         LaunchedEffect(profile.id) { runCatching { reference.exchangeRates() }.onSuccess { rates = it } }
                         CompositionLocalProvider(LocalMoneyDisplay provides MoneyDisplay(profile.preferredCurrency, rates)) {
-                            LegalGate(profile, onSignOut = session::signOut) { content(profile, session) }
+                            LegalGate(profile, onSignOut = session::signOut) {
+                                // 登录后登记本机推送令牌（用户允许通知时）
+                                PushRegistration(profile.id, role, state.language)
+                                content(profile, session)
+                            }
                         }
                     }
                 }

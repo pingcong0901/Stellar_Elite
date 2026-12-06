@@ -65,6 +65,12 @@ jobs:
         env:
           # 后台端定位页的 Google 地图 Key（限定包名 + 签名指纹）
           MAPS_API_KEY_ANDROID: ${{ secrets.MAPS_API_KEY_ANDROID }}
+          # 推送（Firebase）：公开标识，放仓库变量（Variables）；没设置时 App 不启用推送
+          FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          FIREBASE_SENDER_ID: ${{ vars.FIREBASE_SENDER_ID }}
+          FIREBASE_DRIVER_APP_ID: ${{ vars.FIREBASE_DRIVER_APP_ID }}
+          FIREBASE_ADMIN_APP_ID: ${{ vars.FIREBASE_ADMIN_APP_ID }}
         run: |
           BUILD=$(git rev-list --count HEAD)
           # 第一阶段只发布司机端与后台端；客户端（乘客）暂不发布
