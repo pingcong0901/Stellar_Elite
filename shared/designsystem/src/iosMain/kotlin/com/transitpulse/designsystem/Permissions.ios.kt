@@ -52,8 +52,10 @@ actual val isAndroidPlatform: Boolean = false
 private fun main(block: () -> Unit) = dispatch_async(dispatch_get_main_queue()) { block() }
 
 /** 位置授权：系统回调或 App 回到前台（授权框关闭）时完成等待中的申请。 */
-private object LocationAuth : NSObject(), CLLocationManagerDelegateProtocol {
-    val manager = CLLocationManager().also { it.delegate = this }
+private object LocationAuth {
+    // Kotlin/Native 的 object 不能直接继承 NSObject（Release 链接时编译器崩溃），委托单独做成类
+    private val delegate = LocationAuthDelegate()
+    val manager: CLLocationManager = CLLocationManager().also { it.delegate = delegate }
     private var pending: (() -> Unit)? = null
 
     fun await(block: () -> Unit) {
@@ -62,9 +64,11 @@ private object LocationAuth : NSObject(), CLLocationManagerDelegateProtocol {
     }
 
     fun finish() { val p = pending; pending = null; p?.invoke() }
+}
 
+private class LocationAuthDelegate : NSObject(), CLLocationManagerDelegateProtocol {
     override fun locationManagerDidChangeAuthorization(manager: CLLocationManager) {
-        if (manager.authorizationStatus != kCLAuthorizationStatusNotDetermined) finish()
+        if (manager.authorizationStatus != kCLAuthorizationStatusNotDetermined) LocationAuth.finish()
     }
 }
 
