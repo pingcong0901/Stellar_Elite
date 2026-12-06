@@ -117,6 +117,8 @@ actual fun ChatCameraView(maxVideoMs: Long, onCaptured: (CapturedMedia) -> Unit,
 
 actual fun editPhoto(bytes: ByteArray, quarterTurns: Int, squareCrop: Boolean): ByteArray? = skiaEditPhoto(bytes, quarterTurns, squareCrop)
 
+actual fun avatarJpeg(bytes: ByteArray, side: Int): ByteArray? = skiaAvatarJpeg(bytes, side)
+
 @androidx.compose.runtime.Composable
 actual fun CameraPreview(front: Boolean, modifier: androidx.compose.ui.Modifier) {
     androidx.compose.foundation.layout.Box(modifier.background(androidx.compose.ui.graphics.Color.Black))

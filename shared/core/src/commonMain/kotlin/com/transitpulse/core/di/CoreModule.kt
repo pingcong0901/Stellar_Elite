@@ -48,4 +48,5 @@ fun coreModule(config: SupabaseConfig = SupabaseConfig.Default): Module = module
     single { OperationsRepository(get()) }
     single { AdvancedRepository(get()) }
     single { ChatRepository(get()) }
+    single { com.transitpulse.core.data.ProfileRepository(get()) }
 }

@@ -111,7 +111,11 @@ import com.transitpulse.designsystem.PrimaryButton
 import com.transitpulse.designsystem.SectionTitle
 import com.transitpulse.designsystem.SelectionSummary
 import com.transitpulse.designsystem.SettingsDialog
-import com.transitpulse.designsystem.ShortcutRow
+import com.transitpulse.designsystem.TripProgressCard
+import com.transitpulse.designsystem.NotificationsScreen
+import com.transitpulse.designsystem.PlatformIconButton
+import com.transitpulse.designsystem.AppIcons
+import com.transitpulse.core.i18n.chat
 import com.transitpulse.designsystem.StatTile
 import com.transitpulse.designsystem.StatusChip
 import com.transitpulse.designsystem.SubscriptionScreen
@@ -204,7 +208,7 @@ internal fun CompanyWorkspace(profile: Profile, session: SessionController, stat
                 if (page != null) {
                     SubPageScreen(page, profile, company, state, model) { sub = null; entKey++ }
                 } else when (tab) {
-                    WsTab.HOME -> HomeTab(profile, state, model, entitlements, open = open, openOrders = { tab = WsTab.ORDERS })
+                    WsTab.HOME -> HomeTab(profile, state, model, open = open, openOrders = { tab = WsTab.ORDERS })
                     WsTab.MESSAGES -> MessagesScreen(onChanged = { messagesKey++ })
                     WsTab.ORDERS -> OrdersTab(state, model)
                     WsTab.LOCATION -> LocationTab()
@@ -222,7 +226,7 @@ private fun SubPageScreen(page: SubPage, profile: Profile, company: Company, sta
     val t = strings
     val f = t.fleet
     if (page == SubPage.SUBSCRIPTION) {
-        SubscriptionScreen(profile.isCompanyOwner, onBack)
+        SubscriptionScreen(profile.isCompanyOwner, onBack, company = company, onCompanyChanged = { model.loadCompanies() })
         return
     }
     LaunchedEffect(page) {
@@ -281,25 +285,47 @@ private fun money(amount: Double, currency: String) =
 
 @Composable
 private fun HomeTab(
-    profile: Profile, state: AdminState, model: AdminModel, entitlements: Entitlements?,
+    profile: Profile, state: AdminState, model: AdminModel,
     open: (SubPage) -> Unit, openOrders: () -> Unit,
 ) {
     val messages: MessageRepository = koinInject()
     val t = strings
     val w = t.workspace
     val f = t.fleet
+    val fleet: com.transitpulse.core.data.FleetRepository = koinInject()
     var alerts by remember { mutableStateOf<List<ExpiryAlert>>(emptyList()) }
-    // 自动刷新：每 30 秒更新今日概况、提醒
+    var progress by remember { mutableStateOf<List<com.transitpulse.core.model.TripProgress>>(emptyList()) }
+    var gone by remember { mutableStateOf(setOf<String>()) }
+    val geoTried = remember { mutableSetOf<String>() }
+    var showNotifications by remember { mutableStateOf(false) }
+    // 自动刷新：每 15 秒更新订单进度，每 30 秒更新今日概况、提醒
     LaunchedEffect(Unit) {
+        var tick = 0
         while (true) {
-            model.loadHome()
-            runCatching { messages.alerts() }.onSuccess { alerts = it }
-            delay(30_000)
+            if (tick % 2 == 0) {
+                model.loadHome()
+                runCatching { messages.alerts() }.onSuccess { alerts = it }
+            }
+            runCatching { fleet.tripProgress() }.onSuccess { list ->
+                progress = list
+                // 旧订单还没有坐标：补做一次地址解析（每张单只试一次）
+                list.filter { it.needsGeo && geoTried.add(it.orderId) }.forEach { p ->
+                    runCatching {
+                        fleet.syncBookingGeo(p.orderId, p.pickupAddress, p.dropoffAddress, needPickup = true, needDropoff = true,
+                            country = p.country, language = t.language.code)
+                    }
+                }
+            }
+            tick++
+            delay(15_000)
         }
     }
+    if (showNotifications) { NotificationsScreen(onBack = { showNotifications = false }); return }
     val today = state.homeToday
     Column(Modifier.fillMaxSize()) {
-    PageHeader(w.tabHome)
+    PageHeader(w.tabHome) {
+        PlatformIconButton("bell", AppIcons.Bell, t.chat.notifications, { showNotifications = true })
+    }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { ErrorText(state.error) }
         item { Text(w.todayOverview, style = MaterialTheme.typography.titleMedium) }
@@ -319,37 +345,14 @@ private fun HomeTab(
                 StatTile(w.onDutyDrivers, "$onDuty / ${state.drivers.size}", Modifier.weight(1f)) { open(SubPage.DRIVERS) }
             }
         }
-        entitlements?.let { e ->
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${w.currentPlan}：${w.tierName(e.tier)}", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                            if (profile.isCompanyOwner) TextButton(onClick = { open(SubPage.SUBSCRIPTION) }) { Text(w.changePlan) }
-                        }
-                        UsageRow(w.vehicles, e.vehiclesUsed, e.vehicleLimit)
-                        UsageRow(w.drivers, e.driversUsed, e.driverLimit)
-                        UsageRow(w.managers, e.managersUsed, e.managerLimit)
-                    }
-                }
-            }
-        }
-        item { Text(w.quickEntries, style = MaterialTheme.typography.titleMedium) }
+        // 订单进度：一个订单一张长条卡片，背景填充 = 完成比例；完成后提亮打勾并往左滑走
+        val shownProgress = progress.filter { it.orderId !in gone }
         item {
-            ShortcutRow(listOfNotNull(
-                f.tabDrivers to { open(SubPage.DRIVERS) },
-                f.tabVehicles to { open(SubPage.VEHICLES) },
-                f.tabReports to { open(SubPage.REPORTS) },
-                w.schedule to { open(SubPage.SCHEDULE) },
-                w.expenses to { open(SubPage.EXPENSES) },
-                t.tabFares to { open(SubPage.FARES) },
-                t.advanced.advancedFinance to { open(SubPage.FINANCE) },
-                t.advanced.departments to { open(SubPage.DEPARTMENTS) },
-                t.advanced.branches to { open(SubPage.BRANCHES) },
-                t.compliance.tabAudit to { open(SubPage.AUDIT) },
-                if (profile.isCompanyOwner) w.subscription to { open(SubPage.SUBSCRIPTION) } else null,
-                if (profile.isCompanyOwner) t.advanced.apiIntegration to { open(SubPage.API) } else null,
-            ))
+            Text(t.chat.tripProgress, style = MaterialTheme.typography.titleMedium)
+        }
+        if (shownProgress.isEmpty()) item { Text(t.chat.noTripProgress, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        items(shownProgress, key = { "p-" + it.orderId }) { p ->
+            TripProgressCard(p, onGone = { gone = gone + p.orderId }, modifier = Modifier.animateItem(), onClick = openOrders)
         }
         if (alerts.isNotEmpty()) {
             item { Text(w.alertsTitle, style = MaterialTheme.typography.titleMedium) }
@@ -518,13 +521,13 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
     var privacy by remember { mutableStateOf(false) }
     var permissions by remember { mutableStateOf(false) }
     var blocked by remember { mutableStateOf(false) }
-    var editId by remember { mutableStateOf<String?>(null) }
+    var details by remember { mutableStateOf(false) }
     var verify by remember { mutableStateOf<VerificationEntry?>(null) }
     // 子页面（不显示底部栏）
     if (permissions) { com.transitpulse.designsystem.PermissionsScreen(driver = false) { permissions = false }; return }
     if (settings) { com.transitpulse.designsystem.SettingsScreen(session, showCurrency = false) { settings = false }; return }
     if (blocked) { com.transitpulse.designsystem.chat.BlockedUsersScreen { blocked = false }; return }
-    editId?.let { current -> key(current) { com.transitpulse.designsystem.chat.EditUserCodeScreen(current) { editId = null } }; return }
+    if (details) { com.transitpulse.designsystem.chat.ProfileDetailScreen(profile, onBack = { details = false }, onChanged = session::refreshProfile); return }
     if (legal) { LegalCenterScreen(profile) { legal = false }; return }
     if (privacy) { com.transitpulse.designsystem.PrivacyCenterScreen(profile) { privacy = false }; return }
     verify?.let { VerificationEntryDialog(it, profile) { verify = null }; return }
@@ -533,7 +536,7 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
     // 分组不用卡片：行铺满宽度、同组之间用分隔线；只有最上面的个人卡片保留卡片
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp).widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Box(Modifier.padding(horizontal = 16.dp)) {
-            com.transitpulse.designsystem.chat.MeProfileCard(profile.fullName ?: t.adminDefaultName, company.name(t.language)) { editId = it }
+            com.transitpulse.designsystem.chat.MeProfileCard(profile, profile.fullName ?: t.adminDefaultName, company.name(t.language)) { details = true }
         }
         MenuGroup(w.companyCenter) {
             MenuRow(t.compliance.tabCompany) { open(SubPage.COMPANY) }

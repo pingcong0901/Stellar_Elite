@@ -230,3 +230,34 @@ data class DriverHrUpdate(
 
 /** 解析 YYYY-MM-DD；空字符串返回 null，格式错误抛异常由调用方提示。 */
 fun parseDateOrNull(text: String): LocalDate? = text.trim().takeIf { it.isNotEmpty() }?.let { LocalDate.parse(it) }
+
+/** 首页订单进度（RPC company_trip_progress）：剩余 / 总公里数按司机上班时上报的位置计算。 */
+@Serializable
+data class TripProgress(
+    @SerialName("order_id") val orderId: String,
+    @SerialName("order_no") val orderNo: String,
+    val status: OrderStatus,
+    @SerialName("created_at") val createdAt: Instant? = null,
+    @SerialName("scheduled_at") val scheduledAt: Instant? = null,
+    @SerialName("plate_number") val plateNumber: String? = null,
+    @SerialName("pickup_city") val pickupCity: String? = null,
+    @SerialName("dropoff_city") val dropoffCity: String? = null,
+    @SerialName("total_km") val totalKm: Double? = null,
+    @SerialName("remaining_km") val remainingKm: Double? = null,
+    @SerialName("located_at") val locatedAt: Instant? = null,
+    @SerialName("pickup_address") val pickupAddress: String = "",
+    @SerialName("dropoff_address") val dropoffAddress: String = "",
+    val country: String? = null,
+    @SerialName("needs_geo") val needsGeo: Boolean = false,
+) {
+    /** 完成比例 0–1：已完成 = 1；没有里程数据 = 0。 */
+    val fraction: Float get() = when {
+        status == OrderStatus.COMPLETED -> 1f
+        totalKm == null || totalKm <= 0.0 || remainingKm == null -> 0f
+        else -> (1 - remainingKm / totalKm).toFloat().coerceIn(0f, 1f)
+    }
+}
+
+/** 地址解析结果（Edge Function places 的 geocode）。 */
+@Serializable
+data class GeocodeResult(val found: Boolean = false, val lat: Double = 0.0, val lng: Double = 0.0, val city: String = "")

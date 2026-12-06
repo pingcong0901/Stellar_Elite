@@ -3,6 +3,9 @@ package com.transitpulse.designsystem
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import com.transitpulse.core.model.Company
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import com.transitpulse.core.data.MessageRepository
 import com.transitpulse.core.data.SubscriptionRepository
 import com.transitpulse.core.i18n.workspace
+import com.transitpulse.core.i18n.compliance
 import com.transitpulse.core.model.AppNotification
 import com.transitpulse.core.model.Entitlements
 import com.transitpulse.core.model.ExpiryAlert
@@ -210,7 +214,8 @@ fun PageHeader(title: String, onBack: (() -> Unit)? = null, actions: @Composable
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 96.dp))
         // 返回固定在左上角（iOS = 原生按钮 chevron.backward，iOS 26 起为玻璃圆钮；Android / 桌面 = Material 图标按钮）
         if (onBack != null) PlatformIconButton("chevron.backward", AppIcons.Back, strings.workspace.back, onBack, Modifier.align(Alignment.CenterStart))
-        Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) { actions() }
+        // 右侧多个按钮之间留间距（iOS 26 玻璃圆钮带外发光，贴在一起会重叠）
+        Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { actions() }
     }
 }
 
@@ -358,18 +363,27 @@ fun rm(amount: Double): String {
     return "RM$grouped" + if (cents != 0) "." + cents.toString().padStart(2, '0') else ""
 }
 
+/**
+ * 订阅与套餐（老板专属）：顶部可按压的套餐卡片 + 已开通功能 + 订阅状态（取消 / 恢复）+ 变更申请。
+ * [company] 用来显示与修改“到期不续费”状态；[onCompanyChanged] 在取消 / 恢复后刷新公司资料。
+ */
 @Composable
-fun SubscriptionScreen(isOwner: Boolean, onBack: (() -> Unit)? = null) {
+fun SubscriptionScreen(isOwner: Boolean, onBack: (() -> Unit)? = null, company: Company? = null, onCompanyChanged: () -> Unit = {}) {
     val repo: SubscriptionRepository = koinInject()
+    val compliance: com.transitpulse.core.data.ComplianceRepository = koinInject()
     val scope = rememberCoroutineScope()
     val t = strings
     val w = t.workspace
+    val cs = t.compliance
     var ent by remember { mutableStateOf<Entitlements?>(null) }
     var requests by remember { mutableStateOf<List<SubscriptionRequest>>(emptyList()) }
     var picking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
+    var cancelAtEnd by remember(company?.id, company?.cancelAtPeriodEnd) { mutableStateOf(company?.cancelAtPeriodEnd == true) }
+    var confirmCancel by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     LaunchedEffect(reload) {
         runCatching { ent = repo.entitlements(); if (isOwner) requests = repo.requests() }.onFailure { error = it.toUserMessage(t) }
     }
@@ -385,55 +399,95 @@ fun SubscriptionScreen(isOwner: Boolean, onBack: (() -> Unit)? = null) {
         }
         return
     }
+    fun setCancel(cancel: Boolean) {
+        busy = true; error = null
+        scope.launch {
+            runCatching { compliance.setSubscriptionCancellation(cancel) }
+                .onSuccess { cancelAtEnd = it.cancelAtPeriodEnd; onCompanyChanged() }
+                .onFailure { error = it.toUserMessage(t) }
+            busy = false
+        }
+    }
+    val endDate = (e?.subscriptionEndsAt ?: company?.subscriptionEndsAt)?.toString()?.take(10) ?: "—"
+    if (confirmCancel) {
+        PlatformAlert(cs.cancelSubscription, cs.cancelConfirm(endDate), listOf(
+            AlertAction(cs.keepSubscription, AlertAction.Style.CANCEL),
+            AlertAction(cs.confirmCancel, AlertAction.Style.DESTRUCTIVE) { setCancel(true) },
+        )) { confirmCancel = false }
+    }
     Column(Modifier.fillMaxSize()) {
         PageHeader(w.subscription, onBack)
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp).widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!isOwner) { item { Text(w.ownerOnlySubscription) }; return@LazyColumn }
-            item { ErrorText(error) }
-            notice?.let { item { Text(it, color = BrandColors.Success) } }
+        LazyColumn(Modifier.fillMaxSize().widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (!isOwner) { item { Text(w.ownerOnlySubscription, modifier = Modifier.padding(horizontal = 16.dp)) }; return@LazyColumn }
+            item { Box(Modifier.padding(horizontal = 16.dp)) { ErrorText(error) } }
+            notice?.let { item { Text(it, color = BrandColors.Success, modifier = Modifier.padding(horizontal = 16.dp)) } }
             if (e != null) {
                 item {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(w.currentPlan, style = MaterialTheme.typography.labelMedium)
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(w.tierName(e.tier), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                StatusChip(when (e.plan) { SubscriptionPlan.TRIAL -> w.trial; SubscriptionPlan.YEARLY -> w.yearly; else -> w.monthly },
-                                    if (e.plan == SubscriptionPlan.TRIAL) BrandColors.Sky else BrandColors.Success)
+                    // 可按压的套餐卡片：第一行套餐名；第二行每月费用 / 有效日期；第三行配额使用 / 变更套餐圆钮
+                    PressTiltCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(w.tierName(e.tier), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                                    color = Color.White, modifier = Modifier.weight(1f))
+                                Text(when { cancelAtEnd -> cs.cancelledChip; e.plan == SubscriptionPlan.TRIAL -> w.trial; e.plan == SubscriptionPlan.YEARLY -> w.yearly; else -> w.monthly },
+                                    style = MaterialTheme.typography.labelMedium, color = Color.White,
+                                    modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.2f)).padding(horizontal = 10.dp, vertical = 4.dp))
                             }
-                            e.subscriptionEndsAt?.let { Text("${w.validUntil} ${it.toString().take(10)}", style = MaterialTheme.typography.bodySmall) }
-                            Text("${w.monthlyTotal}：${rm(e.monthlyFee)}" + if (e.plan == SubscriptionPlan.YEARLY) "　${w.yearly} ${rm(e.yearlyFee)}" else "",
-                                fontWeight = FontWeight.SemiBold)
-                            HorizontalDivider()
-                            Text(w.usage, style = MaterialTheme.typography.titleSmall)
-                            UsageRow(w.vehicles, e.vehiclesUsed, e.vehicleLimit)
-                            UsageRow(w.managers, e.managersUsed, e.managerLimit)
-                            UsageRow(w.drivers, e.driversUsed, e.driverLimit)
-                            PrimaryButton(w.changePlan, onClick = { picking = true })
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(w.monthlyTotal, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.75f))
+                                    Text(rm(e.monthlyFee) + " " + w.perMonth, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(w.validUntil, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.75f))
+                                    Text(endDate, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(w.usage, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.75f))
+                                    Text("${w.vehicles} ${e.vehiclesUsed}/${e.vehicleLimit} · ${w.drivers} ${e.driversUsed}/${e.driverLimit} · ${w.managers} ${e.managersUsed}/${e.managerLimit}",
+                                        style = MaterialTheme.typography.bodyMedium, color = Color.White)
+                                }
+                                PlatformCircleButton("arrow.triangle.2.circlepath", AppIcons.Renew, w.changePlan, { picking = true }, onDark = true)
+                            }
                         }
                     }
                 }
+                // 已开通功能：卡片下方直接列出，同类之间用分隔线
                 item {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(w.featuresTitle, style = MaterialTheme.typography.titleSmall)
-                            Feature.entries.forEach { f ->
-                                val on = e.has(f)
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(if (on) "✓" else "—", color = if (on) BrandColors.Success else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.width(24.dp))
-                                    Text(w.featureName(f), modifier = Modifier.weight(1f),
-                                        color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
-                                    if (!on) Text(w.lockedFeature(f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
+                    MenuGroup(w.featuresTitle) {
+                        Feature.entries.filter { e.has(it) }.forEachIndexed { i, f ->
+                            if (i > 0) HorizontalDivider()
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("✓", color = BrandColors.Success, modifier = Modifier.width(26.dp))
+                                Text(w.featureName(f), modifier = Modifier.weight(1f))
                             }
                         }
                     }
                 }
             }
+            // 订阅状态：到期不续费 / 恢复（原在企业管理）
+            if (company != null) item {
+                MenuGroup(cs.subscription) {
+                    if (cancelAtEnd) {
+                        Text(cs.cancelledLine(endDate), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                        HorizontalDivider()
+                        MenuRow(cs.resumeSubscription) { if (!busy) setCancel(false) }
+                    } else {
+                        Row(Modifier.fillMaxWidth().clickable(enabled = !busy) { confirmCancel = true }.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                            Text(cs.cancelSubscription, color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    HorizontalDivider()
+                    Text(cs.renewHint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                }
+            }
             requests.firstOrNull { it.status == RequestStatus.PENDING }?.let { r ->
                 item {
-                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = BrandColors.SkyLight)) {
+                    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp), colors = CardDefaults.cardColors(containerColor = BrandColors.SkyLight)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(w.pendingRequest, fontWeight = FontWeight.SemiBold, color = BrandColors.Ink)
                             SelectionSummary(r.selection(), color = BrandColors.Ink)
@@ -445,7 +499,7 @@ fun SubscriptionScreen(isOwner: Boolean, onBack: (() -> Unit)? = null) {
             }
             val history = requests.filter { it.status != RequestStatus.PENDING }.take(5)
             if (history.isNotEmpty()) item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     history.forEach { r ->
                         Text("${r.createdAt?.toString()?.take(10).orEmpty()}  ${w.tierName(r.tier)}  ${rm(r.monthlyFee)}${w.perMonth}  · ${w.requestStatus(r.status)}" +
                             (r.platformNote?.let { "（$it）" } ?: ""), style = MaterialTheme.typography.bodySmall)

@@ -214,8 +214,14 @@ private fun DriverHomeTab(state: DriverHomeState, model: DriverHomeModel, locati
     val driver = state.driver
     val company = state.company
     val approved = company != null && driver?.verificationStatus == DriverVerificationStatus.APPROVED
+    var showNotifications by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (showNotifications) { com.transitpulse.designsystem.NotificationsScreen(onBack = { showNotifications = false }); return }
     Column(Modifier.fillMaxSize()) {
-    PageHeader(w.tabHome)
+    // 右上角铃铛：与讯息页相同的通知入口
+    PageHeader(w.tabHome) {
+        com.transitpulse.designsystem.PlatformIconButton("bell", com.transitpulse.designsystem.AppIcons.Bell,
+            com.transitpulse.core.i18n.ChatStrings.of(t.language).notifications, { showNotifications = true })
+    }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { ErrorText(state.error) }
         item { DutyCard(state, locationDenied, model) }
@@ -417,13 +423,13 @@ private fun DriverMeTab(profile: Profile, session: SessionController, state: Dri
     var privacy by remember { mutableStateOf(false) }
     var permissions by remember { mutableStateOf(false) }
     var blocked by remember { mutableStateOf(false) }
-    var editId by remember { mutableStateOf<String?>(null) }
+    var details by remember { mutableStateOf(false) }
     var verify by remember { mutableStateOf<VerificationEntry?>(null) }
     // 子页面（不显示底部栏）
     if (permissions) { com.transitpulse.designsystem.PermissionsScreen(driver = true) { permissions = false }; return }
     if (settings) { com.transitpulse.designsystem.SettingsScreen(session, showCurrency = false) { settings = false }; return }
     if (blocked) { com.transitpulse.designsystem.chat.BlockedUsersScreen { blocked = false }; return }
-    editId?.let { current -> key(current) { com.transitpulse.designsystem.chat.EditUserCodeScreen(current) { editId = null } }; return }
+    if (details) { com.transitpulse.designsystem.chat.ProfileDetailScreen(profile, onBack = { details = false }, onChanged = session::refreshProfile); return }
     if (legal) { LegalCenterScreen(profile) { legal = false }; return }
     if (privacy) { com.transitpulse.designsystem.PrivacyCenterScreen(profile) { privacy = false }; return }
     verify?.let { VerificationEntryDialog(it, profile) { verify = null }; return }
@@ -433,7 +439,7 @@ private fun DriverMeTab(profile: Profile, session: SessionController, state: Dri
     // 分组不用卡片：行铺满宽度、同组之间用分隔线；只有最上面的个人卡片保留卡片
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            com.transitpulse.designsystem.chat.MeProfileCard(profile.fullName ?: t.driverDefaultName, company?.name(t.language)) { editId = it }
+            com.transitpulse.designsystem.chat.MeProfileCard(profile, profile.fullName ?: t.driverDefaultName, company?.name(t.language)) { details = true }
             if (company != null) state.driver?.let { VerificationChip(it.verificationStatus) }
         }
         MenuGroup(t.verification.sectionTitle) {

@@ -13,6 +13,8 @@ data class Profile(
     @SerialName("full_name") val fullName: String? = null,
     val phone: String? = null,
     @SerialName("avatar_url") val avatarUrl: String? = null,
+    /** 微信号（个人资料，可选）。 */
+    val wechat: String? = null,
     @SerialName("preferred_language") val preferredLanguage: AppLanguage? = null,
     @SerialName("preferred_currency") val preferredCurrency: Currency? = null,
     /** 界面主题；null = 跟随系统。 */

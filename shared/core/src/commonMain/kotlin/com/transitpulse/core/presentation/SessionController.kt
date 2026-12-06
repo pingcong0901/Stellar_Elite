@@ -109,6 +109,9 @@ class SessionController(
 
     fun signOut() = run { runCatching { beforeSignOut() }; auth.signOut() }
 
+    /** 个人资料改动后重新读取（昵称、头像等）。 */
+    fun refreshProfile() { scope.launch { loadProfile() } }
+
     private suspend fun loadProfile() {
         val profile = runCatching { auth.currentProfile() }.getOrNull()
         when {
@@ -156,6 +159,10 @@ fun Throwable.toUserMessage(strings: Strings = ZhStrings): String {
         "user_code_reserved" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).userCodeReserved
         "user_code_taken" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).userCodeTaken
         "user_code_too_soon" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).userCodeTooSoon
+        "nickname_invalid" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).nicknameInvalid
+        "wechat_invalid" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).wechatInvalid
+        "phone_invalid" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).phoneInvalid
+        "avatar_invalid" in msg || "avatar_too_large" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).avatarFailed
         "lookup_rate_limited" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).lookupLimited
         "lookup_query_too_short" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).lookupTooShort
         "support_call_unsupported" in msg -> com.transitpulse.core.i18n.ChatStrings.of(strings.language).supportCallUnsupported

@@ -200,6 +200,19 @@ actual fun editPhoto(bytes: ByteArray, quarterTurns: Int, squareCrop: Boolean): 
     ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
 }.getOrNull()
 
+actual fun avatarJpeg(bytes: ByteArray, side: Int): ByteArray? = runCatching {
+    // 先按 2 的幂缩小解码（避免大图占内存），再裁正方形、缩放到 side
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    var sample = 1
+    while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= side) sample *= 2
+    var bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+    val (x, y, s) = PhotoEditMath.squareRect(bmp.width, bmp.height)
+    bmp = Bitmap.createBitmap(bmp, x, y, s, s)
+    if (s > side) bmp = Bitmap.createScaledBitmap(bmp, side, side, true)
+    ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
+}.getOrNull()
+
 // ---------------------------------------------------------------------
 // 相册（MediaStore）
 // ---------------------------------------------------------------------

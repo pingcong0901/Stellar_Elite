@@ -74,13 +74,12 @@ actual fun PlatformSegmented(options: List<String>, selected: Int, onSelect: (In
 private fun symbolImage(name: String, pointSize: Double) =
     UIImage.systemImageNamed(name, withConfiguration = UIImageSymbolConfiguration.configurationWithPointSize(pointSize, weight = UIImageSymbolWeightSemibold))
 
-/** 圆形按钮：iOS 26 起为液态玻璃（突出样式），更早为实心圆。 */
+/** 圆形“+”按钮：iOS 26 起为系统透明液态玻璃（clear glass，图标用主题色），更早为系统灰色半透明圆钮。 */
 private fun circleConfiguration(symbol: String, tint: UIColor): UIButtonConfiguration {
-    val c = if (iosMajor >= 26) UIButtonConfiguration.prominentGlassButtonConfiguration() else UIButtonConfiguration.filledButtonConfiguration()
-    c.image = symbolImage(symbol, 20.0)
+    val c = if (iosMajor >= 26) UIButtonConfiguration.clearGlassButtonConfiguration() else UIButtonConfiguration.grayButtonConfiguration()
+    c.image = symbolImage(symbol, 22.0)
     c.cornerStyle = UIButtonConfigurationCornerStyleCapsule
-    c.baseBackgroundColor = tint
-    c.baseForegroundColor = UIColor.whiteColor
+    c.baseForegroundColor = tint
     return c
 }
 
@@ -125,9 +124,9 @@ actual fun PlatformMenuButton(symbol: String, icon: ImageVector, contentDescript
 /** iOS：原生圆形按钮。 */
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-actual fun PlatformCircleButton(symbol: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier) {
+actual fun PlatformCircleButton(symbol: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier, onDark: Boolean) {
     val style = interfaceStyle()
-    val tint = MaterialTheme.colorScheme.primary.toUi()
+    val tint = if (onDark) UIColor.whiteColor else MaterialTheme.colorScheme.primary.toUi()
     val click by rememberUpdatedState(onClick)
     UIKitView(
         factory = {
@@ -140,7 +139,7 @@ actual fun PlatformCircleButton(symbol: String, icon: ImageVector, contentDescri
             b.overrideUserInterfaceStyle = style
             b.configuration = circleConfiguration(symbol, tint)
         },
-        modifier = modifier.size(56.dp),
+        modifier = modifier.size(if (onDark) 48.dp else 56.dp),
         properties = UIKitInteropProperties(interactionMode = UIKitInteropInteractionMode.NonCooperative, isNativeAccessibilityEnabled = true),
     )
 }

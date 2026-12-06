@@ -23,3 +23,14 @@ internal fun skiaEditPhoto(bytes: ByteArray, quarterTurns: Int, squareCrop: Bool
         Rect.makeWH(cw.toFloat(), ch.toFloat()))
     surface.makeImageSnapshot().encodeToData(EncodedImageFormat.JPEG, 90)?.bytes
 }.getOrNull()
+
+/** 头像：居中正方形裁切 + 缩放到 [side]，JPEG 85。 */
+internal fun skiaAvatarJpeg(bytes: ByteArray, side: Int): ByteArray? = runCatching {
+    val src = Image.makeFromEncoded(bytes)
+    val (cx, cy, cs) = PhotoEditMath.squareRect(src.width, src.height)
+    val out = minOf(side, cs)
+    val surface = Surface.makeRasterN32Premul(out, out)
+    surface.canvas.drawImageRect(src, Rect.makeXYWH(cx.toFloat(), cy.toFloat(), cs.toFloat(), cs.toFloat()),
+        Rect.makeWH(out.toFloat(), out.toFloat()), org.jetbrains.skia.SamplingMode.LINEAR, null, true)
+    surface.makeImageSnapshot().encodeToData(EncodedImageFormat.JPEG, 85)?.bytes
+}.getOrNull()

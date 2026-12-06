@@ -157,8 +157,11 @@ class AdminModel(
     fun setBookingFilter(filter: OrderStatus?) = _state.update { it.copy(bookingFilter = filter) }
 
     fun saveBooking(orderId: String?, input: BookingInput, onDone: () -> Unit, afterSave: suspend (Order) -> Unit = {}) = launchCatching {
-        afterSave(fleet.saveBooking(orderId, null, input))
+        val saved = fleet.saveBooking(orderId, null, input)
+        afterSave(saved)
         onDone()
+        // 地址解析出坐标与城市（首页订单进度用），失败不影响录单
+        runCatching { fleet.syncBookingGeo(saved, strings().language.code) }
         refreshBookings()
     }
 

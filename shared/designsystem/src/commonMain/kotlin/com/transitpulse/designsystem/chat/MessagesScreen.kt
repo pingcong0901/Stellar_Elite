@@ -143,7 +143,7 @@ fun MessagesScreen(onChanged: () -> Unit = {}, platform: Boolean = false) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             PageHeader(if (platform) c.supportInbox else c.messages) {
-                Row {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (platform) PlatformIconButton("flag", AppIcons.Flag, c.reports, { showReports = true })
                     PlatformIconButton("bell", AppIcons.Bell, c.notifications, { showNotifications = true })
                 }

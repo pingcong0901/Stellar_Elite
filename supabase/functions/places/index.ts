@@ -6,6 +6,8 @@
 //          → { "formattedAddress", "components": [{ "longText", "shortText", "types" }] }
 // 周边地点（聊天发送位置）：POST { "action": "nearby", "lat": 3.1, "lng": 101.6, "language": "zh" }
 //          → { "places": [{ "name", "address", "lat", "lng" }] }
+// 地址解析（订单进度用）：POST { "action": "geocode", "query": "KLIA Terminal 1", "language": "zh" }
+//          → { "lat", "lng", "city", "formattedAddress" }，找不到时 { "found": false }
 import { googleKey, json, userClient } from "../_shared/auth.ts";
 
 const REGIONS = ["my", "sg", "cn", "hk"];
@@ -90,6 +92,36 @@ Deno.serve(async (req) => {
       lng: p.location.longitude,
     }] : []);
     return json({ places });
+  }
+
+  if (body.action === "geocode") {
+    const query = String(body.query ?? "").trim().slice(0, 300);
+    if (query.length < 2) return json({ found: false });
+    const resp = await fetch("https://places.googleapis.com/v1/places:searchText", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": key,
+        "X-Goog-FieldMask": "places.location,places.addressComponents,places.formattedAddress",
+      },
+      body: JSON.stringify({
+        textQuery: query,
+        maxResultCount: 1,
+        languageCode: body.language === "zh" ? "zh-CN" : "en",
+        regionCode: typeof body.region === "string" && REGIONS.includes(body.region.toLowerCase()) ? body.region.toLowerCase() : "my",
+      }),
+    });
+    if (!resp.ok) return json({ error: "places_failed", status: resp.status }, 502);
+    const data = await resp.json();
+    const p = (data.places ?? [])[0];
+    if (!p?.location) return json({ found: false });
+    // deno-lint-ignore no-explicit-any
+    const comps: any[] = p.addressComponents ?? [];
+    // deno-lint-ignore no-explicit-any
+    const pick = (t: string) => comps.find((c: any) => (c.types ?? []).includes(t))?.longText;
+    const city = pick("locality") ?? pick("postal_town") ?? pick("administrative_area_level_2") ??
+      pick("administrative_area_level_1") ?? "";
+    return json({ found: true, lat: p.location.latitude, lng: p.location.longitude, city, formattedAddress: p.formattedAddress ?? "" });
   }
 
   return json({ error: "bad_action" }, 400);

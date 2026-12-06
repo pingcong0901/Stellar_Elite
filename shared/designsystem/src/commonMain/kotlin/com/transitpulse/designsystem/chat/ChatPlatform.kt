@@ -92,3 +92,6 @@ expect fun editPhoto(bytes: ByteArray, quarterTurns: Int, squareCrop: Boolean): 
 /** 只有画面的摄像头预览（通话里显示我方画面；音视频接入 TRTC 后改由 TRTC 渲染）。桌面版没有摄像头则显示黑底。 */
 @Composable
 expect fun CameraPreview(front: Boolean, modifier: androidx.compose.ui.Modifier)
+
+/** 头像：居中裁成正方形并缩小到 [side] 像素，重新编码成 JPEG（通常 < 100KB）。 */
+expect fun avatarJpeg(bytes: ByteArray, side: Int = 512): ByteArray?

@@ -230,4 +230,6 @@ actual fun decodeImage(bytes: ByteArray): ImageBitmap? = runCatching { SkiaImage
 
 actual fun editPhoto(bytes: ByteArray, quarterTurns: Int, squareCrop: Boolean): ByteArray? = skiaEditPhoto(bytes, quarterTurns, squareCrop)
 
+actual fun avatarJpeg(bytes: ByteArray, side: Int): ByteArray? = skiaAvatarJpeg(bytes, side)
+
 actual val hasChatCamera: Boolean = true

@@ -270,42 +270,6 @@ internal fun ChatInfoScreen(chat: OpenChat, onBack: () -> Unit, onLeft: () -> Un
 // 「我的」页：用户号、手机号查找开关、黑名单
 // ---------------------------------------------------------------------
 @Suppress("DEPRECATION")
-/**
- * 「我」页顶部卡片：圆形头像，右边三行——昵称、所属公司、ID（点 ID 复制，点“修改”自定义 ID）。
- * ID 默认由后端生成，自定义后全平台唯一（set_user_code）。
- */
-@Composable
-fun MeProfileCard(name: String, companyName: String?, onEditId: (current: String) -> Unit) {
-    val repo: ChatRepository = koinInject()
-    val c = strings.chat
-    val clipboard = LocalClipboardManager.current
-    var identity by remember { mutableStateOf<ChatIdentity?>(null) }
-    var copied by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { runCatching { repo.myIdentity() }.onSuccess { identity = it } }
-    androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Avatar(name, 64.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                companyName?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                identity?.let { id ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("ID: " + id.userCode, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false).clip(CircleShape).clickable {
-                                clipboard.setText(AnnotatedString(id.userCode)); copied = true
-                            })
-                        if (copied) Text("  " + c.copied, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                    }
-                }
-            }
-            identity?.let { id -> TextButton(onClick = { onEditId(id.userCode) }) { Text(c.editUserCode) } }
-        }
-    }
-}
-
 /** 修改 ID（子页面）。 */
 @Composable
 fun EditUserCodeScreen(current: String, onBack: () -> Unit) {

@@ -70,5 +70,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/supabase_stub.sql \
   -f supabase/migrations/20261219000100_legal_v1_3.sql \
   -f supabase/tests/legal_v1_3_test.sql \
   -f supabase/migrations/20261220000000_custom_user_code.sql \
-  -f supabase/tests/custom_user_code_test.sql   # 数据库测试（空 Postgres 16）
+  -f supabase/tests/custom_user_code_test.sql \
+  -f supabase/migrations/20261221000000_profile_details_trip_progress.sql \
+  -f supabase/tests/profile_trip_progress_test.sql   # 数据库测试（空 Postgres 16）
 ```

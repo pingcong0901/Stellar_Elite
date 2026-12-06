@@ -172,6 +172,42 @@ class ChatStrings private constructor(val language: AppLanguage) {
     val userCodeReserved = tr("ID 不能包含平台、官方、客服等字样", "The ID can't contain platform, official or support words")
     val userCodeTaken = tr("这个 ID 已被别人使用", "This ID is already taken")
     val userCodeTooSoon = tr("每 30 天只能修改一次 ID", "You can change your ID once every 30 days")
+
+    // ---------- 个人详情 ----------
+    val profileDetails = tr("个人资料", "My profile")
+    val avatar = tr("头像", "Profile photo")
+    val nickname = tr("昵称", "Nickname")
+    val wechatId = tr("微信号", "WeChat ID")
+    val phoneNumber = tr("手机号", "Phone")
+    val emailAddress = tr("邮箱", "Email")
+    val notSet = tr("未设置", "Not set")
+    val chooseFromAlbum = tr("从相册选择", "Choose from album")
+    val takePhoto = tr("拍照", "Take photo")
+    val removeAvatar = tr("移除头像", "Remove photo")
+    val avatarUploading = tr("正在上传头像…", "Uploading photo…")
+    val avatarFailed = tr("头像处理失败，请换一张照片", "Couldn't process this photo, please try another")
+    val nicknameHint = tr("昵称是你个人的名字（1–40 字），不是企业名称；聊天与订单里显示它。", "Your personal name (1–40 characters), not the company name. Shown in chats and orders.")
+    val wechatHint = tr("5–40 位字母、数字、下划线或减号；留空即不显示。", "5–40 letters, digits, underscores or hyphens. Leave empty to hide.")
+    val phoneHint = tr("请含国家区号，例如 +60123456789。", "Include the country code, e.g. +60123456789.")
+    val emailHint = tr("登录用的邮箱。修改后会发确认邮件到新邮箱，点邮件里的链接后才生效。", "Your sign-in email. We'll send a confirmation link to the new address; the change takes effect after you click it.")
+    val emailChangeSent = { e: String -> tr("确认邮件已发送到 $e，请点邮件里的链接完成修改。", "A confirmation email was sent to $e. Click the link in it to finish.") }
+    val emailPending = { e: String -> tr("待确认：$e", "Pending confirmation: $e") }
+    val nicknameInvalid = tr("昵称需 1–40 字", "Nickname must be 1–40 characters")
+    val wechatInvalid = tr("微信号格式不正确（5–40 位字母、数字、_ 或 -）", "Invalid WeChat ID (5–40 letters, digits, _ or -)")
+    val phoneInvalid = tr("手机号格式不正确，请含国家区号（如 +60123456789）", "Invalid phone number. Include the country code (e.g. +60123456789)")
+    val emailInvalid = tr("邮箱格式不正确", "Invalid email address")
+    val copyId = tr("复制 ID", "Copy ID")
+
+    // ---------- 首页订单进度 ----------
+    val tripProgress = tr("订单进度", "Trip progress")
+    val noTripProgress = tr("暂无进行中的订单", "No trips in progress")
+    val orderTime = tr("下单", "Ordered")
+    val pickupTime = tr("接人", "Pickup")
+    val tripDone = tr("已完成", "Completed")
+
+    // ---------- 操作日志 ----------
+    val searchAudit = tr("搜索操作者、对象、修改内容", "Search operator, record, changes")
+    val operator = tr("操作者", "Operator")
     val noBlocked = tr("没有拉黑任何人", "You haven't blocked anyone")
     val block = tr("拉黑", "Block")
     val unblock = tr("解除拉黑", "Unblock")

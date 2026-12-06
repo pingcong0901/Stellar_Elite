@@ -55,9 +55,9 @@ expect fun PlatformTitleMenu(title: String, options: List<String>, selected: Int
 @Composable
 expect fun PlatformIconButton(symbol: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier)
 
-/** 圆形悬浮按钮（直接点击，没有菜单）。iOS 为原生按钮。 */
+/** 圆形按钮（直接点击，没有菜单）。iOS 为原生按钮（iOS 26 起为透明玻璃）。[onDark] = 放在深色 / 彩色背景上（白色图标）。 */
 @Composable
-expect fun PlatformCircleButton(symbol: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier)
+expect fun PlatformCircleButton(symbol: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier, onDark: Boolean = false)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,8 +115,14 @@ internal fun MaterialMenuButton(icon: ImageVector, contentDescription: String, a
 }
 
 @Composable
-internal fun MaterialCircleButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier) {
-    FloatingActionButton(onClick = onClick, shape = CircleShape, modifier = modifier.size(56.dp)) { Icon(icon, contentDescription) }
+internal fun MaterialCircleButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier, onDark: Boolean = false) {
+    if (onDark) {
+        FloatingActionButton(onClick = onClick, shape = CircleShape, modifier = modifier.size(48.dp),
+            containerColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.24f), contentColor = androidx.compose.ui.graphics.Color.White,
+            elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp)) { Icon(icon, contentDescription) }
+    } else {
+        FloatingActionButton(onClick = onClick, shape = CircleShape, modifier = modifier.size(56.dp)) { Icon(icon, contentDescription) }
+    }
 }
 
 @Composable

@@ -18,6 +18,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import com.transitpulse.designsystem.SearchField
+import com.transitpulse.designsystem.PlatformSegmented
+import com.transitpulse.designsystem.BottomBarSpacer
+import androidx.compose.runtime.mutableIntStateOf
+import com.transitpulse.core.i18n.chat
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -78,7 +83,7 @@ private fun Strings.planName(plan: SubscriptionPlan) = when (plan) {
 }
 
 // ---------------------------------------------------------------------
-// 企业：订阅、联系方式、企业文件、客户端（预留）
+// 企业：员工、联系方式、企业文件、客户端（预留）；订阅状态在“订阅与套餐”页
 // ---------------------------------------------------------------------
 
 @Composable
@@ -92,7 +97,6 @@ internal fun CompanyPanel(company: Company, model: AdminModel, isOwner: Boolean)
     var notice by remember { mutableStateOf<String?>(null) }
     var docs by remember(company.id) { mutableStateOf<List<CompanyDocument>>(emptyList()) }
     var editing by remember { mutableStateOf<CompanyDocumentKind?>(null) }
-    var confirmCancel by remember { mutableStateOf(false) }
     LaunchedEffect(company.id) { runCatching { repo.companyDocuments(company.id) }.onSuccess { docs = it } }
 
     fun act(block: suspend () -> Unit) = scope.launch {
@@ -104,31 +108,6 @@ internal fun CompanyPanel(company: Company, model: AdminModel, isOwner: Boolean)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { ErrorText(error) }
         notice?.let { item { Text(it, color = BrandColors.Success, style = MaterialTheme.typography.bodySmall) } }
-
-        // 订阅
-        item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(c.subscription, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        if (company.cancelAtPeriodEnd) StatusChip(c.cancelledChip, BrandColors.Warning)
-                    }
-                    Text(c.subscriptionLine(t.planName(company.plan), company.endDate()), style = MaterialTheme.typography.bodyMedium)
-                    if (company.cancelAtPeriodEnd) {
-                        Text(c.cancelledLine(company.endDate()), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
-                    // 取消 / 恢复订阅只有老板能操作（数据库同样限制）
-                    if (!isOwner) {
-                        Text(c.ownerOnlySubscription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else if (company.cancelAtPeriodEnd) {
-                        OutlinedButton(onClick = { act { repo.setSubscriptionCancellation(false); model.loadCompanies() } }, enabled = !busy) { Text(c.resumeSubscription) }
-                    } else {
-                        TextButton(onClick = { confirmCancel = true }, enabled = !busy) { Text(c.cancelSubscription, color = MaterialTheme.colorScheme.error) }
-                    }
-                    Text(c.renewHint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
 
         // 员工（仅老板）
         if (isOwner) item { StaffCard() }
@@ -221,21 +200,6 @@ internal fun CompanyPanel(company: Company, model: AdminModel, isOwner: Boolean)
             dismissButton = { TextButton(onClick = { editing = null }) { Text(t.close) } },
         )
     }
-
-    if (confirmCancel) {
-        AlertDialog(
-            onDismissRequest = { confirmCancel = false },
-            title = { Text(c.cancelSubscription) },
-            text = { Text(c.cancelConfirm(company.endDate())) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmCancel = false
-                    act { repo.setSubscriptionCancellation(true); model.loadCompanies() }
-                }) { Text(c.confirmCancel, color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text(c.keepSubscription) } },
-        )
-    }
 }
 
 // ---------------------------------------------------------------------
@@ -260,36 +224,57 @@ internal fun AuditList(companyId: String, modifier: Modifier = Modifier) {
         loading = false
     }
     LaunchedEffect(companyId) { load(false) }
-    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(c.auditHint, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = { load(false) }, enabled = !loading) { Text(t.refresh) }
+    // 顶部搜索框 → 筛选栏 → 每条记录一张卡片
+    val ch = t.chat
+    var query by remember { mutableStateOf("") }
+    var filter by remember { mutableIntStateOf(0) }
+    val actions = listOf(null, "insert", "update", "delete")
+    val shown = entries.filter { e ->
+        (actions[filter] == null || e.action == actions[filter]) &&
+            (query.isBlank() || listOf(e.actorName.orEmpty(), c.entity(e.entity), e.entityId.orEmpty(), e.changeSummary(20))
+                .any { it.contains(query.trim(), ignoreCase = true) })
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SearchField(query, { query = it }, ch.searchAudit)
+        PlatformSegmented(listOf(t.chat.all, c.action("insert"), c.action("update"), c.action("delete")), filter, { filter = it })
+        ErrorText(error)
+        LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (shown.isEmpty()) item {
+                Text(if (loading) t.loading else if (query.isNotBlank() || filter != 0) ch.noResults else c.auditEmpty,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
             }
+            items(shown, key = { it.id }) { e -> AuditCard(e) }
+            if (hasMore) item {
+                TextButton(onClick = { load(true) }, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text(c.loadMore) }
+            }
+            item { Text(c.auditHint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { BottomBarSpacer() }
         }
-        item { ErrorText(error) }
-        if (entries.isEmpty()) item { Text(if (loading) t.loading else c.auditEmpty) }
-        items(entries, key = { it.id }) { e -> AuditRow(e) }
-        if (hasMore) item { OutlinedButton(onClick = { load(true) }, enabled = !loading) { Text(c.loadMore) } }
     }
 }
 
+/** 一条操作记录：左上日期时间、右上动作（新增 / 修改 / 删除），日期下方操作者，中间是修改内容。 */
 @Composable
-private fun AuditRow(e: AuditEntry) {
+private fun AuditCard(e: AuditEntry) {
     val t = strings
     val c = t.compliance
-    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(e.at.toString().take(16).replace('T', ' '), style = MaterialTheme.typography.labelMedium)
-            StatusChip(
-                c.action(e.action),
-                when (e.action) { "insert" -> BrandColors.Success; "delete" -> BrandColors.Danger; else -> BrandColors.Sky },
-            )
-            Text("${c.entity(e.entity)} ${e.entityId.orEmpty().take(24)}", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text(e.actorName ?: if (e.actorId == null) c.systemActor else e.actorId!!.take(8), style = MaterialTheme.typography.bodySmall)
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(e.at.toString().take(16).replace('T', ' '), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("${t.chat.operator}：" + (e.actorName ?: if (e.actorId == null) c.systemActor else e.actorId!!.take(8)),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                StatusChip(
+                    c.action(e.action),
+                    when (e.action) { "insert" -> BrandColors.Success; "delete" -> BrandColors.Danger; else -> BrandColors.Sky },
+                )
+            }
+            HorizontalDivider()
+            Text("${c.entity(e.entity)} ${e.entityId.orEmpty().take(24)}", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+            if (e.action == "update") Text(e.changeSummary(), style = MaterialTheme.typography.bodySmall)
         }
-        if (e.action == "update") Text(e.changeSummary(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        HorizontalDivider()
     }
 }
 

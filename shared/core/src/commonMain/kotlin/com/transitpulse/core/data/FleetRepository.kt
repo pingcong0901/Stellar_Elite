@@ -1,6 +1,12 @@
 package com.transitpulse.core.data
 
 import com.transitpulse.core.model.BookingInput
+import com.transitpulse.core.model.GeocodeResult
+import com.transitpulse.core.model.TripProgress
+import io.github.jan.supabase.functions.functions
+import io.ktor.client.statement.bodyAsText
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import com.transitpulse.core.model.DriverHrUpdate
 import com.transitpulse.core.model.Order
 import com.transitpulse.core.model.OrderStatus
@@ -71,6 +77,46 @@ class FleetRepository(private val supabase: SupabaseClient) {
     /** 新建（[orderId] 为空）或整单修改。平台管理员新建时需传 [companyId]。 */
     suspend fun saveBooking(orderId: String?, companyId: String?, input: BookingInput): Order =
         supabase.postgrest.rpc(Db.RPC_SAVE_BOOKING, SaveBookingParams(orderId, companyId, input)).decodeAs()
+
+    // ---------- 订单进度 ----------
+
+    /** 首页订单进度：本公司进行中（与刚完成）的订单。 */
+    suspend fun tripProgress(): List<TripProgress> =
+        supabase.postgrest.rpc("company_trip_progress").decodeList()
+
+    /** 地址解析（Edge Function places）；找不到或服务未配置时返回 null。 */
+    suspend fun geocode(query: String, country: String?, language: String): GeocodeResult? = runCatching {
+        if (query.isBlank()) return null
+        val text = supabase.functions.invoke("places", buildJsonObject {
+            put("action", "geocode"); put("query", query); put("language", language)
+            country?.let { put("region", it.lowercase()) }
+        }).bodyAsText()
+        geoJson.decodeFromString<GeocodeResult>(text).takeIf { it.found }
+    }.getOrNull()
+
+    /**
+     * 补齐订单的起点 / 终点坐标与城市（录单后、或首页发现旧订单没有坐标时调用）。
+     * 只解析还没有坐标的一端；任一端解析失败不影响订单本身。
+     */
+    suspend fun syncBookingGeo(orderId: String, pickupAddress: String, dropoffAddress: String, needPickup: Boolean, needDropoff: Boolean,
+                               country: String?, language: String) {
+        val p = if (needPickup) geocode(pickupAddress, country, language) else null
+        val d = if (needDropoff && dropoffAddress.isNotBlank()) geocode(dropoffAddress, country, language) else null
+        if (p == null && d == null) return
+        supabase.postgrest.rpc("set_booking_geo", buildJsonObject {
+            put("p_order_id", orderId)
+            put("p_pickup_lat", p?.lat); put("p_pickup_lng", p?.lng); put("p_pickup_city", p?.city)
+            put("p_dropoff_lat", d?.lat); put("p_dropoff_lng", d?.lng); put("p_dropoff_city", d?.city)
+        })
+    }
+
+    suspend fun syncBookingGeo(order: Order, language: String) {
+        if (order.pickupLat != null && (order.dropoffLat != null || order.dropoffAddress.isBlank())) return
+        syncBookingGeo(order.id, order.pickupAddress, order.dropoffAddress, order.pickupLat == null, order.dropoffLat == null,
+            if (order.cityCode == "SIN") "SG" else "MY", language)
+    }
+
+    private val geoJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
     suspend fun assign(orderId: String, driverId: String, vehicleId: String): Order =
         supabase.postgrest.rpc(Db.RPC_ASSIGN_BOOKING, AssignParams(orderId, driverId, vehicleId)).decodeAs()
