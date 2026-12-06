@@ -54,7 +54,9 @@ jobs:
             -f supabase/tests/chat_open_test.sql \
             -f supabase/migrations/20261217000000_pdpa_compliance.sql \
             -f supabase/migrations/20261217000100_legal_pdpa_v1_1.sql \
-            -f supabase/tests/pdpa_compliance_test.sql
+            -f supabase/tests/pdpa_compliance_test.sql \
+            -f supabase/migrations/20261218000000_legal_v1_2.sql \
+            -f supabase/tests/legal_v1_2_test.sql
 
   build:
     name: 编译三端 + 单元测试
