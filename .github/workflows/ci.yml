@@ -68,7 +68,9 @@ jobs:
             -f supabase/migrations/20261222000000_sync_single_device.sql \
             -f supabase/tests/sync_single_device_test.sql \
             -f supabase/migrations/20261222000100_legal_v1_4.sql \
-            -f supabase/tests/legal_v1_4_test.sql
+            -f supabase/tests/legal_v1_4_test.sql \
+            -f supabase/migrations/20261223000000_document_authenticity.sql \
+            -f supabase/tests/document_authenticity_test.sql
 
   build:
     name: 编译三端 + 单元测试

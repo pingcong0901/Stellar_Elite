@@ -95,12 +95,19 @@ fun KycDialog(profile: Profile, onDismiss: () -> Unit) {
             val doc = repo.upload(kind, profile.id, null, file.bytes, file.extension, file.mime)
             docs = docs.filter { it.kind != kind } + doc
             notice = v.recognizing
+            // 每份证件都在服务器端识别并核对真伪；只有身份证正面 / 护照资料页用来一键填充，背面只核对
             val text = recognizeText(repo, doc, { notice = it }, v).also { rawText = it }
             if (text != null) {
-                val parsed = DocumentParsers.parseIdentity(text)
-                if (parsed != null) {
-                    form = form.fillFrom(parsed).withMyKadDerived(); notice = v.recognized
-                } else notice = v.recognizeNothing
+                val parsed = when (kind) {
+                    DocumentKind.ID_FRONT -> DocumentParsers.parseMyKad(text)
+                    DocumentKind.PASSPORT_FRONT -> DocumentParsers.parsePassport(text)
+                    else -> null
+                }
+                notice = when {
+                    kind == DocumentKind.ID_BACK -> v.backCheckOnly
+                    parsed != null -> { form = form.fillFrom(parsed).withMyKadDerived(); v.recognized }
+                    else -> v.recognizeNothing
+                }
             }
         }.onFailure { error = it.toUserMessage(t); notice = null }
         busy = false

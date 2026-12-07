@@ -86,6 +86,8 @@ object DocumentParsers {
         "PULAU PINANG", "PENANG", "SABAH", "SARAWAK", "SELANGOR", "TERENGGANU", "KUALA LUMPUR", "PUTRAJAYA",
         "LABUAN", "W.PERSEKUTUAN", "WILAYAH PERSEKUTUAN",
     )
+    fun isMalaysianState(s: String): Boolean = s.uppercase().trim().let { u -> malaysianStates.any { u == it || u.startsWith("$it ") } }
+
     private val streetWords = Regex("""\b(JALAN|JLN|LORONG|LRG|PERSIARAN|LEBUH|LEBUHRAYA|LINTANG|LENGKOK|ROAD|RD|STREET|ST|AVENUE|AVE)\b""")
     private val gardenStart = Regex("""^(TAMAN|TMN|KAMPUNG|KG|BANDAR|BDR|DESA|PANGSAPURI|APARTMENT|SEKSYEN|SECTION)\b""")
 
@@ -201,6 +203,10 @@ object DocumentParsers {
         val address: PlaceAddress? = null,
         /** 护照机读码校验位全部正确。 */
         val checksumOk: Boolean = false,
+        /** 护照：国籍（如 MALAYSIA）。 */
+        val nationality: String? = null,
+        /** 护照：出生地（马来西亚护照为州名，如 JOHOR）。 */
+        val birthPlace: String? = null,
     )
 
     // 身份证号：OCR 常把 0 认成 O、1 认成 I / L / |、5 认成 S、8 认成 B，横线也可能是长破折号或点
@@ -231,8 +237,11 @@ object DocumentParsers {
         return fallback
     }
 
+    // 卡面底纹的细字 “...MALAYSIAKERAJAANMALAYSIA...” 常被 OCR 读成一串，含这些片段的词整个去掉
+    private val myKadWatermark = Regex("""\S*(KERAJAAN|AKERAJ|RAJAAN|JAANMAL|SIAKER|AANMALAY|MALAYSIAK)\S*""")
+
     private fun cleanMyKadLine(line: String): String =
-        line.uppercase().replace(myKadHeader, " ").replace(myKadTrailer, "").replace(Regex("\\s{2,}"), " ").trim(' ', ',', '.', ':')
+        line.uppercase().replace(myKadWatermark, " ").replace(myKadHeader, " ").replace(myKadTrailer, "").replace(Regex("\\s{2,}"), " ").trim(' ', ',', '.', ':')
 
     private fun isNameLine(line: String) =
         line.count { it.isLetter() } >= 2 && line.none { it.isDigit() } && !addressStart.containsMatchIn(line) &&
@@ -305,36 +314,101 @@ object DocumentParsers {
 
     fun mrzCheck(field: String): Int = field.mapIndexed { i, c -> mrzValue(c) * intArrayOf(7, 3, 1)[i % 3] }.sum() % 10
 
-    private val mrzLine2 = Regex("""([A-Z0-9<]{9})([0-9<])([A-Z<]{3})(\d{6})(\d)([MF<])(\d{6})(\d)""")
+    // 机读码第二行；OCR 可能把日期 / 校验位里的 0 读成 O、1 读成 I、5 读成 S
+    private val mrzLine2 = Regex("""([A-Z0-9<]{9})([0-9O<])([A-Z<]{3})([0-9OIS]{6})([0-9OIS])([MF<])([0-9OIS]{6})([0-9OIS])([A-Z0-9<]{14})?""")
     private val mrzLine1 = Regex("""P[A-Z<]([A-Z<]{3})([A-Z<]{2,})""")
+    private fun mrzDigits(s: String) = s.map { when (it) { 'O' -> '0'; 'I' -> '1'; 'S' -> '5'; else -> it } }.joinToString("")
+
+    private val countryNames = mapOf(
+        "MYS" to "MALAYSIA", "SGP" to "SINGAPORE", "CHN" to "CHINA", "HKG" to "HONG KONG", "IDN" to "INDONESIA",
+        "THA" to "THAILAND", "PHL" to "PHILIPPINES", "VNM" to "VIETNAM", "IND" to "INDIA", "BGD" to "BANGLADESH",
+        "MMR" to "MYANMAR", "NPL" to "NEPAL", "PAK" to "PAKISTAN", "TWN" to "TAIWAN", "BRN" to "BRUNEI",
+    )
+    private val passportNumber = Regex("""\b([A-Z]{1,2}\s?\d{6,8})\b""")
+
+    /** 资料页印刷区：标签（马来文 / 英文）后面一行或同一行的值。 */
+    private fun visualValue(ls: List<String>, vararg labels: String): String? {
+        for ((i, line) in ls.withIndex()) {
+            val u = line.uppercase()
+            if (labels.none { u.contains(it) }) continue
+            val after = u.substringAfterLast('/').let { tail -> labels.fold(tail) { acc, l -> acc.replace(l, "") } }.trim(' ', ':', '.')
+            if (after.length >= 2 && after.any { it.isLetterOrDigit() }) return after
+            return ls.getOrNull(i + 1)?.uppercase()?.trim()
+        }
+        return null
+    }
 
     fun parsePassport(text: String, today: LocalDate = Clock.System.todayIn(TimeZone.UTC)): ParsedId? {
-        val ls = lines(text).map { it.uppercase().replace(" ", "").replace('«', '<').replace('‹', '<') }
-        val l2 = ls.firstNotNullOfOrNull { mrzLine2.find(it) } ?: return null
-        val (numberRaw, numberCheck, _, dob, dobCheck, sex, expiry, expiryCheck) = l2.destructured
-        val number = numberRaw.trimEnd('<')
+        val raw = lines(text)
+        val ls = raw.map { it.uppercase().replace(" ", "").replace('«', '<').replace('‹', '<') }
         fun yymmdd(s: String, past: Boolean): LocalDate? {
-            val yy = s.substring(0, 2).toInt()
+            val yy = s.substring(0, 2).toIntOrNull() ?: return null
             val year = if (past) (if (yy > today.year % 100) 1900 + yy else 2000 + yy) else 2000 + yy
             return safeDate(year, s.substring(2, 4).toInt(), s.substring(4, 6).toInt())
         }
+
+        // 印刷区（机读码读不出时用；姓名优先用印刷区，没有空格丢失的问题）
+        val visualName = visualValue(raw, "NAME", "NAMA")?.takeIf { v -> v.none { it.isDigit() } && !v.contains("<") }
+        val visualNationality = visualValue(raw, "NATIONALITY", "WARGANEGARA")?.takeIf { v -> v.none { it.isDigit() } }
+        val birthPlace = visualValue(raw, "PLACE OF BIRTH", "TEMPAT LAHIR")?.takeIf { v -> v.none { it.isDigit() } }
+        val visualSex = visualValue(raw, "SEX", "JANTINA")
+        val visualNumber = visualValue(raw, "PASSPORT NO", "NO. PASPORT", "NO PASPORT")?.let { passportNumber.find(it)?.groupValues?.get(1) }
+            ?: raw.firstNotNullOfOrNull { l -> passportNumber.find(l.uppercase())?.groupValues?.get(1) }
+        val lsVisual = raw.map { it.uppercase() }
+
+        val l2 = ls.firstNotNullOfOrNull { mrzLine2.find(it) }
+        if (l2 == null) {
+            // 没有机读码：只有看起来像护照资料页才按印刷区填
+            if (lsVisual.none { it.contains("PASSPORT") || it.contains("PASPORT") } || visualNumber == null) return null
+            return ParsedId(
+                fullName = visualName?.let(InputRules::idName)?.trim()?.ifBlank { null },
+                idNumber = InputRules.idNumber(visualNumber),
+                idType = IdType.PASSPORT,
+                gender = sexOf(visualSex),
+                birthDate = dateAfter(raw, "DATE OF BIRTH", "TARIKH LAHIR"),
+                passportExpiry = dateAfter(raw, "DATE OF EXPIRY", "TARIKH TAMAT"),
+                nationality = visualNationality,
+                birthPlace = birthPlace,
+            )
+        }
+        val numberRaw = l2.groupValues[1]
+        val numberCheck = mrzDigits(l2.groupValues[2])
+        val nat = l2.groupValues[3].replace("<", "")
+        val dob = mrzDigits(l2.groupValues[4]); val dobCheck = mrzDigits(l2.groupValues[5])
+        val sex = l2.groupValues[6]
+        val expiry = mrzDigits(l2.groupValues[7]); val expiryCheck = mrzDigits(l2.groupValues[8])
+        val number = numberRaw.trimEnd('<')
         val ok = numberCheck.toIntOrNull() == mrzCheck(numberRaw) &&
-            dobCheck.toInt() == mrzCheck(dob) && expiryCheck.toInt() == mrzCheck(expiry)
-        val name = ls.firstNotNullOfOrNull { line -> mrzLine1.find(line)?.takeIf { line.startsWith("P") && line.contains("<<") } }?.let { m ->
+            dobCheck.toIntOrNull() == mrzCheck(dob) && expiryCheck.toIntOrNull() == mrzCheck(expiry)
+        val mrzName = ls.firstNotNullOfOrNull { line -> mrzLine1.find(line)?.takeIf { line.startsWith("P") && line.contains("<<") } }?.let { m ->
             val parts = m.groupValues[2].split("<<").filter { it.isNotBlank() }
             val surname = parts.getOrNull(0).orEmpty().replace('<', ' ').trim()
             val given = parts.getOrNull(1).orEmpty().replace('<', ' ').trim()
             listOf(given, surname).filter { it.isNotBlank() }.joinToString(" ")
         }
+        // 印刷区姓名与机读码一致（去掉空格比较）时用印刷区的写法
+        val name = visualName?.takeIf { v -> mrzName == null || v.filter { it.isLetter() } == mrzName.filter { it.isLetter() } } ?: mrzName
         return ParsedId(
-            fullName = name?.let(InputRules::idName)?.ifBlank { null },
-            idNumber = InputRules.idNumber(number),
+            fullName = name?.let(InputRules::idName)?.trim()?.ifBlank { null },
+            idNumber = InputRules.idNumber(if (ok || visualNumber == null) number else visualNumber),
             idType = IdType.PASSPORT,
-            gender = when (sex) { "M" -> Gender.MALE; "F" -> Gender.FEMALE; else -> null },
-            birthDate = yymmdd(dob, past = true),
-            passportExpiry = yymmdd(expiry, past = false),
+            gender = when (sex) { "M" -> Gender.MALE; "F" -> Gender.FEMALE; else -> sexOf(visualSex) },
+            birthDate = yymmdd(dob, past = true) ?: dateAfter(raw, "DATE OF BIRTH", "TARIKH LAHIR"),
+            passportExpiry = yymmdd(expiry, past = false) ?: dateAfter(raw, "DATE OF EXPIRY", "TARIKH TAMAT"),
             checksumOk = ok,
+            nationality = visualNationality ?: countryNames[nat] ?: nat.ifBlank { null },
+            birthPlace = birthPlace,
         )
+    }
+
+    /** 护照性别：L-M / M → 男，P-F / F → 女。 */
+    private fun sexOf(v: String?): Gender? {
+        val u = v?.uppercase()?.replace(" ", "") ?: return null
+        return when {
+            u.startsWith("L") || u == "M" || u.endsWith("-M") || u.contains("MALE") && !u.contains("FEMALE") -> Gender.MALE
+            u.startsWith("P") || u == "F" || u.endsWith("-F") || u.contains("FEMALE") -> Gender.FEMALE
+            else -> null
+        }
     }
 
     /** 身份证 / 护照：先找机读码，没有再按身份证解析。 */
@@ -531,7 +605,13 @@ fun KycForm.fillFrom(p: DocumentParsers.ParsedId): KycForm = copy(
     gender = p.gender ?: gender,
     birthDate = p.birthDate ?: birthDate,
     passportExpiry = p.passportExpiry ?: passportExpiry,
-    address = p.address?.let { address.mergeFrom(it) } ?: address,
+    address = p.address?.let { address.mergeFrom(it) } ?: address.let { a ->
+        // 护照：出生地是马来西亚州名时预填州（居住地址如不同请自行修改），国籍预填国家
+        a.copy(
+            state = a.state.ifBlank { p.birthPlace?.takeIf { DocumentParsers.isMalaysianState(it) }.orEmpty() },
+            country = a.country.ifBlank { p.nationality.orEmpty() },
+        )
+    },
 )
 
 fun VehicleVerificationForm.fillFrom(p: DocumentParsers.ParsedVehicle): VehicleVerificationForm = copy(

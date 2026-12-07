@@ -15,7 +15,7 @@
 - 平台政策与协议全文在 `legal_documents` 表（中 / 英 / 马来三语：`body_zh` / `body_en` / `body_ms`，App 按系统语言显示）；改文字时新增迁移同时更新三种语言并升级 `version`，需同意的文件改版后用户会被要求重新同意。官网源码在 `official-site/`，政策中心由 `tools/official-site/gen_policies.py` 从同一张表生成（编号 1–21、网址不变），推送后 `.github/workflows/official-site.yml` 自动部署到服务器，不要在官网手写政策文字；正文只用 App 支持的简单 Markdown（`###` 标题、`-` / `1.` 列表、`**粗体**`，不支持表格）。
 - 界面语言与主题默认跟随系统（登录 / 注册页没有语言切换）；用户可在设置里手动选择语言、浅色 / 深色主题（存在 `profiles.preferred_language` / `preferred_theme`，为空即跟随系统）。
 - 客户端（乘客端）只能以“企业专属入口”（`companies.customer_channel = 'invite_only'`，平台开通）方式开放：不得做公开的企业列表、推荐或撮合，以免被认定为需要牌照的中介平台。
-- 认证：老板的企业资料（含 K_BIS_INFO）、所有人的 KYC、车辆认证由数据库函数自动检测（`company_profile_issues` / `kyc_issues` / `vehicle_issues`），证件存私有 bucket `verification`；过期或未通过即冻结（`company_verification_ok`、`actor_frozen()`、`assign_booking` 校验）。证件识别与地图搜索走 Edge Functions（`supabase/functions`，密钥 `GOOGLE_CLOUD_API_KEY` 只放在 Supabase Secrets）。
+- 认证：老板的企业资料（含 K_BIS_INFO）、所有人的 KYC、车辆认证由数据库函数自动检测（`company_profile_issues` / `kyc_issues` / `vehicle_issues`），证件存私有 bucket `verification`；KYC 证件由 `ocr-document` 在服务器端核对真伪（`record_document_check`，只有 service_role 能写；`kyc_issues` 检查未核对 / 非真实 / 号码不一致）；过期或未通过即冻结（`company_verification_ok`、`actor_frozen()`、`assign_booking` 校验）。证件识别与地图搜索走 Edge Functions（`supabase/functions`，密钥 `GOOGLE_CLOUD_API_KEY` 只放在 Supabase Secrets）。
 - 套餐：`companies.tier`（starter / business / professional / enterprise）+ 增购配额 + 加购模块（`addons`）；配额与模块由数据库强制（`company_limits`、`company_has_feature`、配额触发器），价格、功能表与可加购范围在迁移 `tier_quota` / `tier_features` / `tier_addon_options` 与 `Plans.kt` 两处同步修改；付款线下，平台用 `apply_subscription()` 开通。
 - 站内讯息由触发器写入 `notifications`（客户端只读，讯息页右上角铃铛查看）；聊天面向全平台用户（含将来的客户端）：本公司同事直接列出，其他人只能凭用户号（`profiles.user_code`）或手机号精确查找（`find_chat_user`，每天 30 次，可关闭手机号查找），不得做可浏览的用户 / 企业目录；每位用户置顶“途脉官方客服”会话（`support_chat`，平台管理员回复）；拉黑 `chat_blocks`、举报 `chat_reports`（平台处理）；平台管理员只能看客服会话与举报快照，看不到用户之间的聊天。表：`conversations` / `conversation_members` / `chat_messages`（回执靠成员的 `last_delivered_at` / `last_read_at`），附件在私有 bucket `chat`（50MB），通话信令在 `calls`，音视频走腾讯云 TRTC（Edge Function `trtc-usersig` 签发凭证，密钥 `TRTC_SDK_APP_ID` / `TRTC_SECRET_KEY` 只放 Supabase Secrets；iOS 的 Swift 实现在 `shared/ios-bridge`，两端共用）；司机位置只在上班时通过 `report_location()` 上报，下班清除，平台管理员不看司机位置。推送通知：设备令牌在 `push_devices`（`register_push_device`），`notifications` / `chat_messages` / `calls` 的触发器经 pg_net 调用 Edge Function `push-dispatch`（`x-push-secret` 与 `push_config` 比对，密钥 `FCM_SERVICE_ACCOUNT` / `APNS_*` 只放 Supabase Secrets），推送文字不得包含聊天正文。
 - **同步与单设备**：同步讯息 / 同步数据是账号设置（`profiles.sync_messages` / `sync_data`，默认关）。关闭同步讯息时服务器只中转（送达 24 小时后删除），记录存本机（`ChatLocalCache`）；开启时 3 个月压缩、6 个月软删除、9 个月永久删除（`purge_chat_lifecycle()` 每小时执行）。同步数据只管通知与个人设置，订单等营业记录照常保存 7 年。一个账号只能在一台设备登录（`claim_device()` / `is_active_session()`）。
@@ -77,5 +77,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/supabase_stub.sql \
   -f supabase/migrations/20261222000000_sync_single_device.sql \
   -f supabase/tests/sync_single_device_test.sql \
   -f supabase/migrations/20261222000100_legal_v1_4.sql \
-  -f supabase/tests/legal_v1_4_test.sql   # 数据库测试（空 Postgres 16）
+  -f supabase/tests/legal_v1_4_test.sql \
+  -f supabase/migrations/20261223000000_document_authenticity.sql \
+  -f supabase/tests/document_authenticity_test.sql   # 数据库测试（空 Postgres 16）
 ```

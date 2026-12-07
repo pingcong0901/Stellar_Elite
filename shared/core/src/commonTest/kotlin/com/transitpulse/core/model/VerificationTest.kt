@@ -129,6 +129,111 @@ class VerificationTest {
     }
 
     @Test
+    fun parsesMyKadRealLayoutWithWatermark() {
+        // 按真实卡面版式（虚构资料）：底纹细字混进各行、门牌只有 “NO”、相片下方还有一个小号码
+        val text = """
+            KAD PENGENALAN
+            MALAYSIA
+            IDENTITY CARD
+            MyKad
+            040215-01-0123
+            LEE WEI JIE SIAKERAJAANMAL
+            NO
+            JALAN MAWAR 4/6 AYSIAKERAJAAN
+            TAMAN MAWAR
+            81000 KULAI
+            JOHOR
+            040215-01-0123
+            WARGANEGARA
+            LELAKI
+        """.trimIndent()
+        val p = assertNotNull(DocumentParsers.parseMyKad(text))
+        assertEquals("040215010123", p.idNumber)
+        assertEquals("LEE WEI JIE", p.fullName)
+        assertEquals(Gender.MALE, p.gender)
+        assertEquals(LocalDate(2004, 2, 15), p.birthDate)
+        val a = assertNotNull(p.address)
+        assertEquals("JALAN MAWAR 4/6", a.street)
+        assertEquals("TAMAN MAWAR", a.garden)
+        assertEquals("81000", a.postcode)
+        assertEquals("KULAI", a.city)
+        assertEquals("JOHOR", a.state)
+    }
+
+    @Test
+    fun parsesMalaysianPassportLayout() {
+        // 按马来西亚护照资料页版式（虚构资料，机读码校验位正确）
+        val c = DocumentParsers::mrzCheck
+        val mrz2 = "A12345674" + c("A12345674") + "MYS" + "040215" + c("040215") + "M" + "280729" + c("280729") + "040215010123<<" + "00"
+        val text = """
+            MALAYSIA
+            Pasport / Passport
+            Jenis / Type
+            P
+            Kod Negara / Country Code
+            MYS
+            No. Pasport / Passport No.
+            A12345674
+            Nama / Name
+            LEE WEI JIE
+            Warganegara / Nationality
+            MALAYSIA
+            No. Pengenalan / Identity No.
+            040215010123
+            Tarikh Lahir / Date of Birth
+            15 FEB 2004
+            Tempat Lahir / Place of Birth
+            JOHOR
+            Jantina / Sex
+            L-M
+            Tinggi / Height
+            170 cm
+            Tarikh Dikeluarkan / Date of Issue
+            04 APR 2023
+            Tarikh Tamat / Date of Expiry
+            29 JUL 2028
+            P<MYSLEE<WEI<JIE<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+            $mrz2
+        """.trimIndent()
+        val p = assertNotNull(DocumentParsers.parsePassport(text))
+        assertEquals("A12345674", p.idNumber)
+        assertEquals(IdType.PASSPORT, p.idType)
+        assertEquals("LEE WEI JIE", p.fullName)
+        assertEquals(Gender.MALE, p.gender)
+        assertEquals(LocalDate(2004, 2, 15), p.birthDate)
+        assertEquals(LocalDate(2028, 7, 29), p.passportExpiry)
+        assertEquals("MALAYSIA", p.nationality)
+        assertEquals("JOHOR", p.birthPlace)
+        assertTrue(p.checksumOk)
+        val form = KycForm().fillFrom(p)
+        assertEquals("JOHOR", form.address.state)
+        assertEquals("MALAYSIA", form.address.country)
+    }
+
+    @Test
+    fun parsesPassportVisualZoneWithoutMrz() {
+        val text = """
+            Pasport / Passport
+            No. Pasport / Passport No.
+            A1234567
+            Nama / Name
+            SITI AMINAH BINTI ALI
+            Tarikh Lahir / Date of Birth
+            01 MAR 1990
+            Jantina / Sex
+            P-F
+            Tarikh Tamat / Date of Expiry
+            10 JAN 2030
+        """.trimIndent()
+        val p = assertNotNull(DocumentParsers.parsePassport(text))
+        assertEquals("A1234567", p.idNumber)
+        assertEquals("SITI AMINAH BINTI ALI", p.fullName)
+        assertEquals(Gender.FEMALE, p.gender)
+        assertEquals(LocalDate(1990, 3, 1), p.birthDate)
+        assertEquals(LocalDate(2030, 1, 10), p.passportExpiry)
+    }
+
+    @Test
     fun parsesPassportMrzWithChecksums() {
         val text = """
             PASSPORT

@@ -100,6 +100,7 @@
 ### 3.2 认证（🔒DB 自动检测 + 冻结）
 - **企业资料**（老板）：公司名称、注册号、地址、SSM 证件 K_BIS_INFO 扫描识别（OCR），自动检测问题（`company_profile_issues`），平台审核（`review_company_profile`）。
 - **KYC**（所有人）：MyKad / 护照拍照识别、出生日期推算，自动检测（`kyc_issues`），平台审核（`review_kyc`）。MyKad 正面识别（`DocumentParsers.parseMyKad`）容错：号码里 O/I/L/S/B 误认自动纠正并优先选出生日期有效的号码；卡面字样（MyKad / KAD PENGENALAN / MALAYSIA）、国籍、性别、宗教在任何位置都去掉；长名字可折两行（BIN / BINTI / A/L / A/P 接续），不会把地址并进姓名；地址到邮编行（加单独一行的州名）为止，W.PERSEKUTUAN(KL) 换成 KUALA LUMPUR。
+- **证件一键填充与真伪核对**：身份证正面只按 MyKad 版式填（号码、姓名、门牌 / 街道 / 花园 / 邮编 / 市 / 州，卡面底纹细字自动去掉）；护照资料页按机读码 + 印刷区填（护照号、姓名、出生日期、到期日、性别、国籍；出生地是马来西亚州名时预填州）；身份证背面不填表。每份 KYC 证件上传后由 Edge Function `ocr-document` 在服务器端核对并记录（`verification_documents.ocr_checked_at` / `ocr_genuine` / `ocr_number`，只能由 service_role 经 `record_document_check` 写入，换文件自动清空）：正面要有卡面字样和出生日期有效的身份证号，背面要有身份证号，护照机读码校验位要全对；`kyc_issues` 新增 `doc_unchecked`、`doc_not_genuine`、`doc_number_mismatch`（证件上读到的号码与填写的不一致），有这些问题就不会自动通过。
 - **认证草稿**：企业资料与 KYC 填到一半退出，表单内容存在本机（`VerificationDraft`，App 私有设置，不上传），下次打开自动恢复；已上传的证件文件本来就在服务器上，不用重新上传。点“保存”提交后或认证通过后清除草稿。
 - **车辆认证**：行驶证、路税、保险等证件识别，自动检测（`vehicle_issues`），审核（`review_vehicle`）。
 - 证件存在私有 bucket `verification`。
