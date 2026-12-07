@@ -188,6 +188,8 @@ internal fun CompanyWorkspace(profile: Profile, session: SessionController, stat
     var verifyOpen by remember { mutableStateOf<VerificationEntry?>(null) }
     val gate = rememberAccessGate(
         verified = verified, entitlements = entitlements, canSubscribe = profile.isCompanyOwner,
+        pendingReview = company.status == CompanyStatus.PENDING && myStatus?.companyProfileStatus == VerificationStatus.VERIFIED &&
+            myStatus?.kycValid == true,
         onVerify = { verifyOpen = verifyEntry }, onSubscribe = { sub = SubPage.SUBSCRIPTION },
     )
     // 二级页面入口：资料、订阅、日志随时可看；其余功能要先完成认证，套餐模块还要看订阅

@@ -22,19 +22,22 @@ class AccessGate internal constructor() {
     internal var entitlements by mutableStateOf<Entitlements?>(null)
     internal var canSubscribe by mutableStateOf(false)
     internal var driver by mutableStateOf(false)
+    /** 认证都已通过，只是企业入驻申请还在等平台审核（这时不该叫用户“去认证”）。 */
+    internal var pendingReview by mutableStateOf(false)
     internal var onVerify: () -> Unit = {}
     internal var onSubscribe: () -> Unit = {}
     internal var prompt by mutableStateOf<Prompt?>(null)
 
     internal sealed interface Prompt {
         data object Unverified : Prompt
+        data object PendingReview : Prompt
         data class Locked(val feature: Feature) : Prompt
     }
 
     /** 检查通过才执行 [action]。[needsVerification] = 该功能要求已完成认证。 */
     fun run(feature: Feature? = null, needsVerification: Boolean = true, action: () -> Unit) {
         when {
-            needsVerification && !verified -> prompt = Prompt.Unverified
+            needsVerification && !verified -> prompt = if (pendingReview) Prompt.PendingReview else Prompt.Unverified
             feature != null && entitlements != null && !entitlements!!.has(feature) -> prompt = Prompt.Locked(feature)
             else -> action()
         }
@@ -52,6 +55,7 @@ fun rememberAccessGate(
     entitlements: Entitlements?,
     canSubscribe: Boolean,
     driver: Boolean = false,
+    pendingReview: Boolean = false,
     onVerify: () -> Unit,
     onSubscribe: () -> Unit = {},
 ): AccessGate {
@@ -60,6 +64,7 @@ fun rememberAccessGate(
     gate.entitlements = entitlements
     gate.canSubscribe = canSubscribe
     gate.driver = driver
+    gate.pendingReview = pendingReview
     gate.onVerify = onVerify
     gate.onSubscribe = onSubscribe
     return gate
@@ -75,6 +80,12 @@ fun AccessGatePrompts(gate: AccessGate) {
             title = w.notVerifiedTitle,
             message = if (gate.driver) w.notVerifiedDriver else w.notVerifiedCompany,
             actions = listOf(AlertAction(w.later, AlertAction.Style.CANCEL), AlertAction(w.goVerify) { gate.onVerify() }),
+            onDismiss = { gate.prompt = null },
+        )
+        AccessGate.Prompt.PendingReview -> PlatformAlert(
+            title = w.pendingReviewTitle,
+            message = w.pendingReviewBody,
+            actions = listOf(AlertAction(w.gotIt, AlertAction.Style.CANCEL)),
             onDismiss = { gate.prompt = null },
         )
         is AccessGate.Prompt.Locked -> {

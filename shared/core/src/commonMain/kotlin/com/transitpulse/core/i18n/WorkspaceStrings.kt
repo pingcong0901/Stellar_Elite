@@ -246,6 +246,8 @@ class WorkspaceStrings private constructor(val language: AppLanguage) {
     val notVerifiedCompany = tr("完成企业资料与 KYC 认证、并通过平台审核后即可使用此功能。", "Complete your company profile and KYC, and pass platform review, to use this feature.")
     val notVerifiedDriver = tr("完成 KYC 认证并经公司审核后即可使用此功能。", "Complete KYC and get approved by your company to use this feature.")
     val goVerify = tr("去认证", "Verify now")
+    val pendingReviewTitle = tr("等待平台审核", "Waiting for platform review")
+    val pendingReviewBody = tr("企业资料与 KYC 已通过，入驻申请正在等平台审核，审核开通后即可使用此功能。", "Your company profile and KYC are verified. Your application is waiting for platform review; this feature opens once it is approved.")
     val later = tr("稍后", "Later")
     val signOutConfirm = tr("确定要退出登录吗？", "Sign out of this account?")
     val gotIt = tr("知道了", "OK")
