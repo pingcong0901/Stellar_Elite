@@ -5,6 +5,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
+import com.transitpulse.designsystem.resources.Res
+import com.transitpulse.designsystem.resources.brand_logo
 import com.transitpulse.core.model.Company
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -235,6 +237,26 @@ fun rememberUnreadCount(refreshKey: Any? = null): Int {
 // 讯息（后台端、司机端共用）
 // =====================================================================
 
+/** 右上角铃铛：角标为未读通知数（每 20 秒刷新；从通知页返回时重新计数）。 */
+@Composable
+fun NotificationBell(contentDescription: String, onClick: () -> Unit) {
+    val repo: MessageRepository = koinInject()
+    var unread by remember { mutableIntStateOf(0) }
+    AutoRefresh(20_000) { runCatching { unread = repo.unreadCount() } }
+    PlatformIconButton("bell", AppIcons.Bell, contentDescription, onClick, badge = unread)
+}
+
+/** 途脉官方头像（官方通知、官方客服）：圆形 Logo。 */
+@Composable
+fun BrandAvatar(size: androidx.compose.ui.unit.Dp = 40.dp) {
+    androidx.compose.foundation.Image(
+        org.jetbrains.compose.resources.painterResource(Res.drawable.brand_logo),
+        contentDescription = null,
+        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        modifier = Modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape),
+    )
+}
+
 /** 通知（讯息页右上角铃铛）：待办提醒 + 全部通知（含官方通知）。 */
 @Composable
 fun NotificationsScreen(onBack: () -> Unit, onChanged: () -> Unit = {}) {
@@ -279,7 +301,11 @@ fun NotificationsScreen(onBack: () -> Unit, onChanged: () -> Unit = {}) {
                     ),
                 ) {
                     Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (n.unread) Box(Modifier.padding(top = 6.dp).size(8.dp).background(MaterialTheme.colorScheme.primary))
+                        // 官方通知：途脉 Logo 头像，未读时右上角小圆点
+                        Box {
+                            BrandAvatar(40.dp)
+                            if (n.unread) Box(Modifier.align(Alignment.TopEnd).size(10.dp).background(MaterialTheme.colorScheme.error))
+                        }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(title, fontWeight = if (n.unread) FontWeight.SemiBold else FontWeight.Normal)
                             if (body.isNotBlank()) Text(body, style = MaterialTheme.typography.bodySmall)

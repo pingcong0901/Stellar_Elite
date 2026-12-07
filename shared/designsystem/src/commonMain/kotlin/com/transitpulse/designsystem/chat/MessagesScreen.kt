@@ -144,7 +144,7 @@ fun MessagesScreen(onChanged: () -> Unit = {}, platform: Boolean = false) {
             PageHeader(if (platform) c.supportInbox else c.messages) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (platform) PlatformIconButton("flag", AppIcons.Flag, c.reports, { showReports = true })
-                    PlatformIconButton("bell", AppIcons.Bell, c.notifications, { showNotifications = true })
+                    com.transitpulse.designsystem.NotificationBell(c.notifications) { showNotifications = true }
                 }
             }
             Column(Modifier.padding(horizontal = 16.dp).widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

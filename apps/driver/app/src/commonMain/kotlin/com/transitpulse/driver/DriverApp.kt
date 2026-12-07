@@ -221,8 +221,7 @@ private fun DriverHomeTab(state: DriverHomeState, model: DriverHomeModel, locati
     Column(Modifier.fillMaxSize()) {
     // 右上角铃铛：与讯息页相同的通知入口
     PageHeader(w.tabHome) {
-        com.transitpulse.designsystem.PlatformIconButton("bell", com.transitpulse.designsystem.AppIcons.Bell,
-            com.transitpulse.core.i18n.ChatStrings.of(t.language).notifications, { showNotifications = true })
+        com.transitpulse.designsystem.NotificationBell(com.transitpulse.core.i18n.ChatStrings.of(t.language).notifications) { showNotifications = true }
     }
     com.transitpulse.designsystem.RefreshableBox({ model.reload() }, Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

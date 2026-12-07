@@ -17,8 +17,8 @@ actual fun PlatformCircleButton(symbol: String, icon: ImageVector, contentDescri
     MaterialCircleButton(icon, contentDescription, onClick, modifier, onDark)
 
 @Composable
-actual fun PlatformIconButton(symbol: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier) =
-    MaterialIconButton(icon, contentDescription, onClick, modifier)
+actual fun PlatformIconButton(symbol: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier, badge: Int) =
+    MaterialIconButton(icon, contentDescription, onClick, modifier, badge)
 
 @Composable
 actual fun PlatformTitleMenu(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier) =

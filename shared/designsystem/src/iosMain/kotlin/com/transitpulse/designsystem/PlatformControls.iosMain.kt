@@ -19,6 +19,11 @@ import androidx.compose.ui.viewinterop.UIKitView
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.UIKit.UIAction
 import platform.UIKit.UIButton
+import platform.UIKit.UILabel
+import platform.UIKit.UIFont
+import platform.UIKit.UIFontWeightSemibold
+import platform.UIKit.NSTextAlignmentCenter
+import platform.CoreGraphics.CGRectMake
 import platform.UIKit.UIButtonConfiguration
 import platform.UIKit.UIButtonConfigurationCornerStyleCapsule
 import platform.UIKit.UIButtonTypeSystem
@@ -150,7 +155,7 @@ actual fun PlatformCircleButton(symbol: String, icon: ImageVector, contentDescri
 /** iOS：原生图标按钮（iOS 26 起为玻璃圆钮）。 */
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-actual fun PlatformIconButton(symbol: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier) {
+actual fun PlatformIconButton(symbol: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier, badge: Int) {
     val style = interfaceStyle()
     val tint = MaterialTheme.colorScheme.primary.toUi()
     val click by rememberUpdatedState(onClick)
@@ -165,10 +170,39 @@ actual fun PlatformIconButton(symbol: String, icon: ImageVector, contentDescript
             b.overrideUserInterfaceStyle = style
             b.configuration = plainConfiguration(symbol)
             b.tintColor = tint
+            setBadge(b, badge)
         },
         modifier = modifier.size(40.dp),
         properties = UIKitInteropProperties(interactionMode = UIKitInteropInteractionMode.NonCooperative, isNativeAccessibilityEnabled = true),
     )
+}
+
+private const val BADGE_TAG = 9_301L
+
+/**
+ * 按钮右上角的红色数字角标（原生 UILabel，放在按钮里面）。
+ * Compose 画的角标在 iOS 上会被原生按钮盖住，所以角标也用原生视图。
+ */
+@OptIn(ExperimentalForeignApi::class)
+private fun setBadge(button: UIButton, count: Int) {
+    var label = button.viewWithTag(BADGE_TAG) as? UILabel
+    if (count <= 0) { label?.removeFromSuperview(); return }
+    if (label == null) {
+        label = UILabel().apply {
+            tag = BADGE_TAG
+            textColor = UIColor.whiteColor
+            backgroundColor = UIColor(red = 1.0, green = 0.231, blue = 0.188, alpha = 1.0)  // 系统红
+            font = UIFont.systemFontOfSize(11.0, weight = UIFontWeightSemibold)
+            textAlignment = NSTextAlignmentCenter
+            clipsToBounds = true
+            layer.cornerRadius = 8.0
+            userInteractionEnabled = false
+        }
+        button.addSubview(label)
+    }
+    label.text = badgeText(count)
+    val width = maxOf(16.0, 8.0 + 7.0 * label.text!!.length)
+    label.setFrame(CGRectMake(40.0 - width, 0.0, width, 16.0))
 }
 
 /** iOS：原生按钮（标题 + chevron.down）+ UIMenu 单选，当前项打勾。 */

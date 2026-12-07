@@ -53,7 +53,7 @@ expect fun PlatformTitleMenu(title: String, options: List<String>, selected: Int
 
 /** 标题栏上的图标按钮（直接点击）。iOS 为原生 UIButton + SF Symbol。 */
 @Composable
-expect fun PlatformIconButton(symbol: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier)
+expect fun PlatformIconButton(symbol: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier, badge: Int = 0)
 
 /** 圆形按钮（直接点击，没有菜单）。iOS 为原生按钮（iOS 26 起为透明玻璃）。[onDark] = 放在深色 / 彩色背景上（白色图标）。 */
 @Composable
@@ -126,6 +126,13 @@ internal fun MaterialCircleButton(icon: ImageVector, contentDescription: String,
 }
 
 @Composable
-internal fun MaterialIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier) {
-    IconButton(onClick = onClick, modifier = modifier) { Icon(icon, contentDescription) }
+internal fun MaterialIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier, badge: Int = 0) {
+    IconButton(onClick = onClick, modifier = modifier) {
+        if (badge > 0) androidx.compose.material3.BadgedBox(badge = {
+            androidx.compose.material3.Badge { Text(badgeText(badge)) }
+        }) { Icon(icon, contentDescription) } else Icon(icon, contentDescription)
+    }
 }
+
+/** 角标数字：超过 99 显示 99+。 */
+internal fun badgeText(n: Int) = if (n > 99) "99+" else n.toString()

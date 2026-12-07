@@ -325,7 +325,7 @@ private fun HomeTab(
     val today = state.homeToday
     Column(Modifier.fillMaxSize()) {
     PageHeader(w.tabHome) {
-        PlatformIconButton("bell", AppIcons.Bell, t.chat.notifications, { showNotifications = true })
+        com.transitpulse.designsystem.NotificationBell(t.chat.notifications) { showNotifications = true }
     }
     RefreshableBox({ refresh(full = true) }, Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

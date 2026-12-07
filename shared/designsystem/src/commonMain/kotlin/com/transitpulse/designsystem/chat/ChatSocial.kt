@@ -96,9 +96,7 @@ internal fun SupportRow(summary: ConversationSummary?, c: ChatStrings, onClick: 
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 72.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.06f))
         .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-            Icon(AppIcons.Support, null, tint = Color.White, modifier = Modifier.size(26.dp))
-        }
+        com.transitpulse.designsystem.BrandAvatar(48.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(c.support, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
