@@ -1,26 +1,28 @@
 package com.transitpulse.designsystem
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import platform.UIKit.UIApplication
-import platform.UIKit.UIColor
 import platform.UIKit.UIUserInterfaceStyle
 import platform.UIKit.UIWindow
 import platform.UIKit.UIWindowScene
 
-/** iOS：窗口外观与底色跟随 App 主题，原生控件透明处不再露出黑色。 */
+/** iOS：窗口外观（overrideUserInterfaceStyle）跟随 App 设置；跟随系统时恢复为未指定。第一帧画完后再改。 */
 @Composable
-internal actual fun SyncNativeAppearance(dark: Boolean, background: Color) {
-    SideEffect {
-        val style = if (dark) UIUserInterfaceStyle.UIUserInterfaceStyleDark else UIUserInterfaceStyle.UIUserInterfaceStyleLight
-        val color = UIColor(red = background.red.toDouble(), green = background.green.toDouble(), blue = background.blue.toDouble(), alpha = 1.0)
-        UIApplication.sharedApplication.connectedScenes.forEach { scene ->
-            (scene as? UIWindowScene)?.windows?.forEach { w ->
-                val window = w as? UIWindow ?: return@forEach
-                window.overrideUserInterfaceStyle = style
-                window.backgroundColor = color
-                window.rootViewController?.view?.backgroundColor = color
+internal actual fun SyncNativeAppearance(forceDark: Boolean?) {
+    LaunchedEffect(forceDark) {
+        withFrameNanos { }
+        val style = when (forceDark) {
+            true -> UIUserInterfaceStyle.UIUserInterfaceStyleDark
+            false -> UIUserInterfaceStyle.UIUserInterfaceStyleLight
+            null -> UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
+        }
+        runCatching {
+            UIApplication.sharedApplication.connectedScenes.forEach { scene ->
+                (scene as? UIWindowScene)?.windows?.forEach { w ->
+                    (w as? UIWindow)?.takeIf { it.overrideUserInterfaceStyle != style }?.overrideUserInterfaceStyle = style
+                }
             }
         }
     }

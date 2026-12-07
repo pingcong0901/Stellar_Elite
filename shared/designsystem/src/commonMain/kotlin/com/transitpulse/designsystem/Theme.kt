@@ -102,7 +102,6 @@ fun TransitPulseTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Comp
     val density = androidx.compose.ui.platform.LocalDensity.current
     val scaled = androidx.compose.ui.unit.Density(density.density, density.fontScale * AppPrefs.textSize.scale)
     val scheme = if (darkTheme) DarkScheme else LightScheme
-    SyncNativeAppearance(darkTheme, scheme.background)
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaled) {
         MaterialTheme(
             colorScheme = scheme,

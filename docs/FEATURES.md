@@ -258,7 +258,7 @@
 
 ### 3.14 设置
 - 语言（中文 / 英文 / 马来文；默认跟随系统）。
-- 浅色 / 深色主题（默认跟随系统）。手动选的主题也应用到系统窗口（iOS `overrideUserInterfaceStyle` + 窗口底色，`SyncNativeAppearance`），否则系统深色、App 浅色时原生控件（按钮、筛选栏、搜索框、选择栏）透明处会露出黑色方块。
+- 浅色 / 深色主题（默认跟随系统）。手动选的主题也应用到系统窗口（iOS 第一帧画完后设置窗口 `overrideUserInterfaceStyle`，跟随系统时恢复为未指定，`SyncNativeAppearance`；不能给窗口或外层视图刷底色，iOS 上 Compose 画面在视图下层，会被盖住成黑屏），否则系统深色、App 浅色时原生控件（按钮、筛选栏、搜索框、选择栏）透明处会露出黑色方块。
 - 设置保存在 `profiles.preferred_language` / `preferred_theme`。
 - 文字大小：小 / 中（默认）/ 大，在系统字体大小基础上再缩放（0.88 / 1 / 1.15）；存在本机（`AppPrefs.kt` / `LocalFlags`），开启同步数据时一并保存到服务器。
 - **同步讯息**（账号设置 `profiles.sync_messages`，默认关）🔒DB：

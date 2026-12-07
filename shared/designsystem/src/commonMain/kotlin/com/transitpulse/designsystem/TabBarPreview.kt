@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun TabBarPreview(dark: Boolean) {
+    // 截图核对时也走一遍窗口外观同步，确认不会黑屏
+    SyncNativeAppearance(dark)
     TransitPulseTheme(darkTheme = dark) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {

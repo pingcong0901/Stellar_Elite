@@ -105,6 +105,12 @@ fun TransitPulseAppShell(
         ThemePreference.DARK -> true
         null -> isSystemInDarkTheme()
     }
+    // 手动选的主题也应用到 iOS 系统窗口（原生控件跟着变色）
+    SyncNativeAppearance(when (state?.profile?.preferredTheme) {
+        ThemePreference.LIGHT -> false
+        ThemePreference.DARK -> true
+        null -> null
+    })
     CompositionLocalProvider(LocalStrings provides t, LocalLegalLanguage provides LegalLanguage.resolve(systemTag, t.language)) {
         TransitPulseTheme(darkTheme = darkTheme) {
             // 全面屏：底色铺满屏幕，内容避开状态栏 / 刘海；底部安全区由底部五页框架或这里处理
