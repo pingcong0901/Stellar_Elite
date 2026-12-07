@@ -82,6 +82,53 @@ class VerificationTest {
     }
 
     @Test
+    fun parsesMyKadWithOcrNoise() {
+        // 真实拍照常见：号码里 O / I / S 误认、表头混在一行、长名字折两行、国籍与性别接在行尾
+        val text = """
+            MyKad
+            KAD PENGENALAN MALAYSIA IDENTITY CARD
+            85O7I2-1O-5S38
+            MUHAMMAD AMIR HAKIMI BIN
+            ABDUL RAHMAN
+            LOT 1234 JALAN KENANGA 3
+            KAMPUNG BARU
+            50300 KUALA LUMPUR
+            W.PERSEKUTUAN(KL) WARGANEGARA
+            ISLAM LELAKI
+        """.trimIndent()
+        val p = assertNotNull(DocumentParsers.parseIdentity(text))
+        assertEquals("850712105538", p.idNumber)
+        assertEquals("MUHAMMAD AMIR HAKIMI BIN ABDUL RAHMAN", p.fullName)
+        assertEquals(LocalDate(1985, 7, 12), p.birthDate)
+        assertEquals(Gender.FEMALE, p.gender)
+        val a = assertNotNull(p.address)
+        assertEquals("50300", a.postcode)
+        assertEquals("KUALA LUMPUR", a.state)
+    }
+
+    @Test
+    fun parsesMyKadNameNotMergedWithAddress() {
+        val text = """
+            KAD PENGENALAN
+            MALAYSIA
+            020304-07-1234 WARGANEGARA
+            LIM MEI LING
+            TAMAN BUKIT INDAH
+            81200 JOHOR BAHRU
+            JOHOR
+            PEREMPUAN
+        """.trimIndent()
+        val p = assertNotNull(DocumentParsers.parseIdentity(text))
+        assertEquals("020304071234", p.idNumber)
+        assertEquals("LIM MEI LING", p.fullName)
+        assertEquals(LocalDate(2002, 3, 4), p.birthDate)
+        val a = assertNotNull(p.address)
+        assertEquals("81200", a.postcode)
+        assertEquals("JOHOR", a.state)
+        assertEquals("TAMAN BUKIT INDAH", a.garden)
+    }
+
+    @Test
     fun parsesPassportMrzWithChecksums() {
         val text = """
             PASSPORT

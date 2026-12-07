@@ -191,7 +191,7 @@ fun SettingsScreen(session: SessionController, showCurrency: Boolean, onBack: ()
         PageHeader(t.settings, onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)
             .widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsLabel(t.languageLabel)
+            SettingsLabel(t.languageLabel, divider = false)
             val languages = listOf<AppLanguage?>(null) + AppLanguage.entries
             PlatformSegmented(languages.map { it?.nativeName() ?: c.followSystem }, languages.indexOf(profile?.preferredLanguage).coerceAtLeast(0),
                 { session.setLanguage(languages[it]) })
@@ -242,6 +242,7 @@ private fun LocalPrefsSection(session: SessionController) {
         else confirmSyncOff = true
     }
     syncBusy?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp)) }
+    SettingsDivider(Modifier.padding(start = 4.dp))
     PrefSwitchRow(ch.syncData, ch.syncDataHint, profile?.syncData == true) { on ->
         scope.launch { runCatching { session.setSync(data = on, settings = if (on) AppPrefs.settingsJson() else null) } }
     }
@@ -270,6 +271,7 @@ private fun LocalPrefsSection(session: SessionController) {
     SettingsLabel(ch.chatBackup)
     PrefSwitchRow(ch.chatBackup, ch.chatBackupHint, AppPrefs.chatBackup) { AppPrefs.updateChatBackup(it); pushSettings() }
     if (AppPrefs.chatBackup) {
+        SettingsDivider(Modifier.padding(start = 4.dp))
         Text(ch.autoBackup, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
         PlatformSegmented(listOf(ch.backupDaily, ch.backupWeekly, ch.backupMonthly), AppPrefs.backupFrequency.ordinal,
             { AppPrefs.updateBackupFrequency(BackupFrequency.entries[it]); pushSettings() })
@@ -310,9 +312,17 @@ private fun PrefSwitchRow(title: String, hint: String, checked: Boolean, enabled
     }
 }
 
+/** 设置分组标题；除第一组外，上方用分隔线与前一组隔开。 */
 @Composable
-private fun SettingsLabel(text: String) =
-    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp, start = 4.dp))
+private fun SettingsLabel(text: String, divider: Boolean = true) {
+    if (divider) SettingsDivider(Modifier.padding(top = 12.dp))
+    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = if (divider) 4.dp else 12.dp, start = 4.dp))
+}
+
+@Composable
+private fun SettingsDivider(modifier: Modifier = Modifier) =
+    androidx.compose.material3.HorizontalDivider(modifier, thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
 /** 设置里的认证入口：老板四个，管理者与司机只有 KYC。 */
 enum class VerificationEntry {

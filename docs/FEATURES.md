@@ -99,7 +99,8 @@
 
 ### 3.2 认证（🔒DB 自动检测 + 冻结）
 - **企业资料**（老板）：公司名称、注册号、地址、SSM 证件 K_BIS_INFO 扫描识别（OCR），自动检测问题（`company_profile_issues`），平台审核（`review_company_profile`）。
-- **KYC**（所有人）：MyKad / 护照拍照识别、出生日期推算，自动检测（`kyc_issues`），平台审核（`review_kyc`）。
+- **KYC**（所有人）：MyKad / 护照拍照识别、出生日期推算，自动检测（`kyc_issues`），平台审核（`review_kyc`）。MyKad 正面识别（`DocumentParsers.parseMyKad`）容错：号码里 O/I/L/S/B 误认自动纠正并优先选出生日期有效的号码；卡面字样（MyKad / KAD PENGENALAN / MALAYSIA）、国籍、性别、宗教在任何位置都去掉；长名字可折两行（BIN / BINTI / A/L / A/P 接续），不会把地址并进姓名；地址到邮编行（加单独一行的州名）为止，W.PERSEKUTUAN(KL) 换成 KUALA LUMPUR。
+- **认证草稿**：企业资料与 KYC 填到一半退出，表单内容存在本机（`VerificationDraft`，App 私有设置，不上传），下次打开自动恢复；已上传的证件文件本来就在服务器上，不用重新上传。点“保存”提交后或认证通过后清除草稿。
 - **车辆认证**：行驶证、路税、保险等证件识别，自动检测（`vehicle_issues`），审核（`review_vehicle`）。
 - 证件存在私有 bucket `verification`。
 - 证件过期或认证未通过即冻结：`actor_frozen`、`company_verification_ok`，`assign_booking` 也会校验；有宽限期 `in_verification_grace`。
@@ -236,7 +237,7 @@
 - 司机端「紧急求助 SOS」：拨打公司电话（`my_company_contact`）或 999。
 - 操作日志 `audit_log`：所有增删改都记录，任何人都不能改删；企业看本公司，平台看全部。
 - 取消订阅 / 恢复（`set_subscription_cancellation`，只限老板），服务持续到当期结束；入口在「订阅与套餐」页（不再放在企业管理）。
-- 「订阅与套餐」页：顶部可按压的套餐卡片（按下朝触点轻微倾斜并缩小、背后光斑向触点聚拢、松手弹性复原）——第一行套餐名称；第二行每月费用 / 有效日期；第三行配额使用 / 变更套餐（增购、续费）圆形按钮；卡片下方列出已开通功能，再下方为订阅状态（取消 / 恢复）与变更申请记录。
+- 「订阅与套餐」页：顶部可按压的套餐卡片（按下朝触点轻微倾斜并缩小、背后光斑向触点聚拢、松手弹性复原）——第一行套餐名称；第二行每月费用 / 有效日期；第三行配额使用 / 变更套餐（增购、续费）圆形按钮（卡片上的按钮各平台都用 Compose 画的半透明圆钮，iOS 原生按钮跟不上卡片倾斜且周围会露出黑框）；卡片下方列出已开通功能，再下方为订阅状态（取消 / 恢复）与变更申请记录。
 
 ### 3.13a 马来西亚 PDPA 合规（全部用户）🔒DB（详见 `docs/PDPA_COMPLIANCE.md`）
 - 「我的 → 隐私与个人资料」（后台端、司机端）：
@@ -257,7 +258,7 @@
 
 ### 3.14 设置
 - 语言（中文 / 英文 / 马来文；默认跟随系统）。
-- 浅色 / 深色主题（默认跟随系统）。
+- 浅色 / 深色主题（默认跟随系统）。手动选的主题也应用到系统窗口（iOS `overrideUserInterfaceStyle` + 窗口底色，`SyncNativeAppearance`），否则系统深色、App 浅色时原生控件（按钮、筛选栏、搜索框、选择栏）透明处会露出黑色方块。
 - 设置保存在 `profiles.preferred_language` / `preferred_theme`。
 - 文字大小：小 / 中（默认）/ 大，在系统字体大小基础上再缩放（0.88 / 1 / 1.15）；存在本机（`AppPrefs.kt` / `LocalFlags`），开启同步数据时一并保存到服务器。
 - **同步讯息**（账号设置 `profiles.sync_messages`，默认关）🔒DB：
@@ -292,7 +293,7 @@
 - 订单页、讯息页右下角“+”：iOS 26 起为系统透明液态玻璃圆钮（clear glass），更早为系统灰色半透明圆钮；页面右上角多个按钮之间留间距，不再重叠。
 - 子页面（从「我」或首页进入的二级页面、设置、权限管理、协议、隐私、黑名单、修改 ID、认证等）不显示底部栏；标题居中，返回按钮在左上角（iOS 为原生按钮，iOS 26 起为玻璃圆钮）。实现：带返回的 `PageHeader` 自动调用 `HideTabBar()`。
 - 「我」页：只有顶部个人卡片用卡片，其余分组直接排列，同组之间用分隔线。
-- 设置是子页面（不是弹窗）：语言、主题用原生分段控件（iOS `UISegmentedControl`）。
+- 设置是子页面（不是弹窗）：语言、主题用原生分段控件（iOS `UISegmentedControl`）；各分组之间、同组的开关之间用分隔线分开。
 - 输入框统一胶囊形（`CapsuleTextField`，多行为大圆角）。
 - 原生优先：iOS 用 UIKit 控件（底部栏 `UITabBar`、分段筛选、开关 `UISwitch`、搜索栏 `UISearchBar`、菜单 `UIMenu`、按钮、日期 / 时间选择、提示框）；Android 用 Material 3（Google 官方原生设计）与系统 `PopupMenu`；桌面用 Material。
 

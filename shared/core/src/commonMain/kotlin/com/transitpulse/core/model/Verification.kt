@@ -166,6 +166,7 @@ data class CompanyProfile(
     @SerialName("verification_grace_until") val graceUntil: Instant? = null,
 )
 
+@Serializable
 data class CompanyProfileForm(
     val nameZh: String = "",
     val nameEn: String = "",
@@ -212,6 +213,7 @@ data class CompanyProfileForm(
 }
 
 /** 地址：门牌 / 楼号 / 房间号、街道、花园、市 / 镇、州、邮编、国家。 */
+@Serializable
 data class AddressForm(
     val unit: String = "",
     val street: String = "",
@@ -267,6 +269,7 @@ data class KycProfile(
     @SerialName("review_note") val reviewNote: String? = null,
 )
 
+@Serializable
 data class KycForm(
     val fullName: String = "",
     val idNumber: String = "",

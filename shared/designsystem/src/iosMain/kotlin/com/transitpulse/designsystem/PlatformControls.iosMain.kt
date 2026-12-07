@@ -125,6 +125,9 @@ actual fun PlatformMenuButton(symbol: String, icon: ImageVector, contentDescript
 @OptIn(ExperimentalForeignApi::class)
 @Composable
 actual fun PlatformCircleButton(symbol: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier, onDark: Boolean) {
+    // 放在彩色卡片上（订阅卡片会倾斜缩放）：原生视图在 Compose 画布下层，透明处会露出黑色方块，也不会跟着卡片倾斜，
+    // 所以改用 Compose 画的半透明圆钮
+    if (onDark) { MaterialCircleButton(icon, contentDescription, onClick, modifier, true); return }
     val style = interfaceStyle()
     val tint = if (onDark) UIColor.whiteColor else MaterialTheme.colorScheme.primary.toUi()
     val click by rememberUpdatedState(onClick)

@@ -203,27 +203,94 @@ object DocumentParsers {
         val checksumOk: Boolean = false,
     )
 
-    private val myKadNumber = Regex("""\b(\d{6})\s*-?\s*(\d{2})\s*-?\s*(\d{4})\b""")
-    private val myKadNoise = setOf("MYKAD", "KAD PENGENALAN", "MALAYSIA", "IDENTITY CARD", "WARGANEGARA", "LELAKI",
-        "PEREMPUAN", "ISLAM", "KAD", "PENGENALAN")
+    // 身份证号：OCR 常把 0 认成 O、1 认成 I / L / |、5 认成 S、8 认成 B，横线也可能是长破折号或点
+    private val myKadNumber = Regex("""(?<![0-9A-Z])([0-9OISBL|]{6})\s*[-–—~.]?\s*([0-9OISBL|]{2})\s*[-–—~.]?\s*([0-9OISBL|]{4})(?![0-9A-Z])""")
+    private fun ocrDigits(s: String) = s.map {
+        when (it) { 'O' -> '0'; 'I', 'L', '|' -> '1'; 'S' -> '5'; 'B' -> '8'; else -> it }
+    }.joinToString("")
+
+    // 卡面固定字样：出现在任何位置都去掉
+    private val myKadHeader = Regex("""\b(MY ?KAD|KAD PENGENALAN|IDENTITY CARD|PENGENALAN|MALAYSIA)\b""")
+    // 国籍 / 性别 / 宗教：通常单独一行或接在行尾
+    private val myKadTrailer = Regex("""(\s+|^)(WARGANEGARA|BUKAN WARGANEGARA|LELAKI|PEREMPUAN|ISLAM|BUDDHA|KRISTIAN|HINDU)\b.*$""")
+    private val addressStart = Regex("""^(NO\b|NO\.|LOT\b|BLOK\b|BLK\b|UNIT\b|JALAN\b|JLN\b|LORONG\b|LRG\b|TAMAN\b|TMN\b|KAMPUNG\b|KAMPONG\b|KG\b|PERSIARAN\b|BANDAR\b|BDR\b|APARTMENT\b|PANGSAPURI\b|FELDA\b|RUMAH\b|BATU\b|\d)""")
+    private val nameJoiner = Regex("""\b(BIN|BINTI|BT|A/L|A/P|AL|AP|ANAK|@)$""")
+
+    /** 找身份证号：优先选出生日期有效的那个（避开卡上其他数字）。 */
+    private fun findMyKadNumber(ls: List<String>): Pair<Int, String>? {
+        var fallback: Pair<Int, String>? = null
+        ls.forEachIndexed { i, line ->
+            for (m in myKadNumber.findAll(line.uppercase())) {
+                val raw = m.groupValues[1] + m.groupValues[2] + m.groupValues[3]
+                if (raw.count { it.isDigit() } < 8) continue
+                val n = ocrDigits(raw)
+                if (MyKad.birthDate(n) != null) return i to n
+                if (fallback == null) fallback = i to n
+            }
+        }
+        return fallback
+    }
+
+    private fun cleanMyKadLine(line: String): String =
+        line.uppercase().replace(myKadHeader, " ").replace(myKadTrailer, "").replace(Regex("\\s{2,}"), " ").trim(' ', ',', '.', ':')
+
+    private fun isNameLine(line: String) =
+        line.count { it.isLetter() } >= 2 && line.none { it.isDigit() } && !addressStart.containsMatchIn(line) &&
+            line.all { it.isLetter() || it in " '@/.-" }
 
     fun parseMyKad(text: String): ParsedId? {
-        val ls = lines(text)
-        val icIndex = ls.indexOfFirst { myKadNumber.containsMatchIn(it) }
-        if (icIndex < 0) return null
-        val m = myKadNumber.find(ls[icIndex])!!
-        val number = m.groupValues[1] + m.groupValues[2] + m.groupValues[3]
-        val after = ls.drop(icIndex + 1).filter { line -> myKadNoise.none { line.uppercase() == it } }
-        val nameLines = after.takeWhile { line -> line.none { it.isDigit() } && line.count { it.isLetter() } >= 2 }.take(2)
-        val addressLines = after.drop(nameLines.size).takeWhile { line -> myKadNoise.none { line.uppercase().contains(it) } }
+        val raw = lines(text)
+        val (icIndex, number) = findMyKadNumber(raw) ?: return null
+        val cleaned = raw.mapIndexed { i, l -> if (i == icIndex) "" else cleanMyKadLine(l) }
+        val after = cleaned.drop(icIndex + 1).filter { it.isNotBlank() }
+
+        // 姓名：号码下面第一行；长名字可能折成两行（上一行以 BIN / BINTI / A/L / A/P 结尾，或下一行不像地址）
+        val nameLines = mutableListOf<String>()
+        var idx = after.indexOfFirst { isNameLine(it) }.takeIf { it in 0..1 } ?: -1
+        if (idx >= 0) {
+            nameLines += after[idx]
+            val next = after.getOrNull(idx + 1)
+            if (next != null && isNameLine(next) &&
+                (nameJoiner.containsMatchIn(after[idx]) || (next.split(' ').size <= 3 && !splitAddress(next).let { it.state != null || it.garden != null || it.street != null }))
+            ) nameLines += next
+            idx += nameLines.size
+        } else {
+            // 号码下面没有姓名：可能 OCR 把姓名排在号码前面
+            cleaned.take(icIndex).lastOrNull { it.isNotBlank() && isNameLine(it) && it.split(' ').size >= 2 }?.let { nameLines += it }
+            idx = 0
+        }
+
+        // 地址：姓名之后，到含邮编的那一行为止（州名若单独一行也收进来）
+        val rest = after.drop(idx.coerceAtLeast(0))
+        val addressLines = mutableListOf<String>()
+        for ((i, line) in rest.withIndex()) {
+            addressLines += line
+            if (postcodeToken.containsMatchIn(line)) {
+                // 下一行是州名（如 “JOHOR”、“W.PERSEKUTUAN(KL)”）就收进来；邮编行里的 “JOHOR BAHRU” 是城市，不算州
+                rest.getOrNull(i + 1)?.takeIf { nxt ->
+                    val u = nxt.uppercase()
+                    malaysianStates.any { u.startsWith(it) } && u.split(' ').size <= 3 && u.none { it.isDigit() }
+                }?.let { addressLines += it }
+                break
+            }
+            if (addressLines.size >= 5) break
+        }
+
         return ParsedId(
             fullName = InputRules.idName(nameLines.joinToString(" ")).trim().ifBlank { null },
             idNumber = number,
             idType = IdType.MYKAD,
             gender = MyKad.gender(number),
             birthDate = MyKad.birthDate(number),
-            address = addressLines.takeIf { it.isNotEmpty() }?.let(::splitAddress),
+            address = addressLines.takeIf { it.isNotEmpty() }?.map(::federalTerritory)?.let(::splitAddress),
         )
+    }
+
+    /** 身份证上联邦直辖区写成 “W.PERSEKUTUAN(KL)” 之类，换成州名。 */
+    private fun federalTerritory(line: String): String {
+        val m = Regex("""W(ILAYAH)?\.?\s*PERSEKUTUAN\s*\(?\s*(KL|KUALA LUMPUR|PUTRAJAYA|LABUAN)\s*\)?""").find(line.uppercase()) ?: return line
+        val state = when (m.groupValues[2]) { "KL", "KUALA LUMPUR" -> "KUALA LUMPUR"; else -> m.groupValues[2] }
+        return line.uppercase().replaceRange(m.range, state)
     }
 
     // ---------------------------------------------------------------------

@@ -74,14 +74,20 @@ fun KycDialog(profile: Profile, onDismiss: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     var rawText by remember { mutableStateOf<String?>(null) }
+    var loaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(profile.id) {
         runCatching {
             kyc = repo.myKyc()
             docs = repo.documents("kyc", profile.id)
         }.onFailure { error = it.toUserMessage(t) }
-        form = kyc?.let(KycForm::from) ?: form
+        // 没通过前，上次填到一半的内容（本机草稿）优先
+        val draft = if (kyc?.status == VerificationStatus.VERIFIED) { VerificationDraft.clearKyc(profile.id); null }
+            else VerificationDraft.loadKyc(profile.id)
+        form = draft ?: kyc?.let(KycForm::from) ?: form
+        loaded = true
     }
+    LaunchedEffect(form, loaded) { if (loaded && kyc?.status != VerificationStatus.VERIFIED) VerificationDraft.saveKyc(profile.id, form) }
 
     fun upload(kind: DocumentKind, file: PickedFile) = scope.launch {
         busy = true; error = null; notice = v.uploading
@@ -147,7 +153,7 @@ fun KycDialog(profile: Profile, onDismiss: () -> Unit) {
             scope.launch {
                 busy = true; error = null; notice = null
                 runCatching { repo.submitKyc(form) }
-                    .onSuccess { kyc = it; if (it.status == VerificationStatus.VERIFIED) notice = v.saved }
+                    .onSuccess { kyc = it; VerificationDraft.clearKyc(profile.id); if (it.status == VerificationStatus.VERIFIED) notice = v.saved }
                     .onFailure { error = it.toUserMessage(t) }
                 busy = false
             }
@@ -172,14 +178,19 @@ fun CompanyProfileDialog(companyId: String, onDismiss: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     var rawText by remember { mutableStateOf<String?>(null) }
+    var loaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(companyId) {
         runCatching {
             profile = repo.companyProfile(companyId)
             docs = repo.documents("company", companyId)
         }.onFailure { error = it.toUserMessage(t) }
-        profile?.let { form = CompanyProfileForm.from(it) }
+        val draft = if (profile?.status == VerificationStatus.VERIFIED) { VerificationDraft.clearCompany(companyId); null }
+            else VerificationDraft.loadCompany(companyId)
+        form = draft ?: profile?.let { CompanyProfileForm.from(it) } ?: form
+        loaded = true
     }
+    LaunchedEffect(form, loaded) { if (loaded && profile?.status != VerificationStatus.VERIFIED) VerificationDraft.saveCompany(companyId, form) }
 
     fun upload(file: PickedFile) = scope.launch {
         busy = true; error = null; notice = v.uploading
@@ -228,7 +239,7 @@ fun CompanyProfileDialog(companyId: String, onDismiss: () -> Unit) {
             scope.launch {
                 busy = true; error = null; notice = null
                 runCatching { repo.submitCompanyProfile(form) }
-                    .onSuccess { profile = it; if (it.status == VerificationStatus.VERIFIED) notice = v.saved }
+                    .onSuccess { profile = it; VerificationDraft.clearCompany(companyId); if (it.status == VerificationStatus.VERIFIED) notice = v.saved }
                     .onFailure { error = it.toUserMessage(t) }
                 busy = false
             }
