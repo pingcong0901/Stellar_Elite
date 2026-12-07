@@ -131,6 +131,7 @@ class WorkspaceStrings private constructor(val language: AppLanguage) {
     val noVehicle = tr("不指定车辆", "No vehicle")
     val shiftNote = tr("备注", "Note")
     val previousWeek = tr("上一周", "Previous week")
+    val scheduleDriverColumn = tr("司机 / 车牌", "Driver / plate")
     val nextWeek = tr("下一周", "Next week")
     val thisWeek = tr("本周", "This week")
     val copyToNextWeek = tr("复制本周到下一周", "Copy this week to next")

@@ -2,6 +2,20 @@ package com.transitpulse.admin
 
 import com.transitpulse.designsystem.CapsuleTextField
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import com.transitpulse.core.model.Order
+import com.transitpulse.core.model.OrderStatus
+import com.transitpulse.designsystem.BrandColors
+import com.transitpulse.designsystem.timeText
+import com.transitpulse.designsystem.localDateTime
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -84,40 +98,58 @@ import org.koin.compose.koinInject
 @Composable
 internal fun SchedulePanel(state: AdminState) = FeatureGate(Feature.DRIVER_SCHEDULE) { ScheduleContent(state) }
 
+/** 排班表每小时一格的宽度、第一列宽度。 */
+private val HourWidth = 150.dp
+private val NameColumnWidth = 132.dp
+
+/**
+ * 司机排班：像“日历 + Excel”——
+ * 第一列每行是司机姓名 + 车牌（点一下新增 / 修改当天班次）；右边按小时一格（00–23，可左右滑动），
+ * 班次时间段整格浅色底，订单放在出发时间所在的小时格里（时间、订单号、起点 → 目的地）。
+ */
 @Composable
 private fun ScheduleContent(state: AdminState) {
     val repo: OperationsRepository = koinInject()
+    val fleet: FleetRepository = koinInject()
     val scope = rememberCoroutineScope()
     val t = strings
     val w = t.workspace
     val companyId = state.myCompany?.id ?: return
-    var monday by remember { mutableStateOf(ShiftWeek.monday(today())) }
+    var day by remember { mutableStateOf(today()) }
+    val monday = ShiftWeek.monday(day)
     var shifts by remember { mutableStateOf<List<DriverShift>>(emptyList()) }
+    var orders by remember { mutableStateOf<List<Order>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
     var info by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<DriverShift?>(null) }
     val days = ShiftWeek.days(monday)
+    val tz = TimeZone.currentSystemDefault()
     LaunchedEffect(monday, reload) {
         runCatching { repo.shifts(days.first(), days.last()) }
             .onSuccess { shifts = it; error = null }.onFailure { error = it.toUserMessage(t) }
     }
-    val activeDrivers = state.drivers.filter { it.employmentStatus.name != "RESIGNED" }
+    LaunchedEffect(day, reload) {
+        val from = day.atStartOfDayIn(tz)
+        val to = day.plus(DatePeriod(days = 1)).atStartOfDayIn(tz)
+        runCatching { fleet.bookings(companyId, from, to) }
+            .onSuccess { list -> orders = list.filter { it.driverId != null && it.status != OrderStatus.CANCELLED && it.scheduledAt != null } }
+            .onFailure { error = it.toUserMessage(t) }
+    }
+    val activeDrivers = state.drivers.filter { it.employmentStatus.name != "RESIGNED" }.sortedBy { it.name.orEmpty() }
+    val dayShifts = shifts.filter { it.date == day }
+    val hScroll = rememberScrollState()
+    // 打开时先滑到早上 6 点
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    LaunchedEffect(hScroll.maxValue > 0) { if (hScroll.maxValue > 0) hScroll.scrollTo(with(density) { (HourWidth * 6).roundToPx() }) }
 
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // 当前上班状态
-        if (state.drivers.isNotEmpty()) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                state.drivers.forEach { d ->
-                    val on = d.onlineStatus != DriverOnlineStatus.OFFLINE
-                    FilterChip(selected = on, onClick = {}, label = { Text((d.name ?: "—") + " · " + if (on) w.onDutyNow else w.offDutyNow) })
-                }
-            }
-        }
-        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TextButton(onClick = { monday = monday.minus(DatePeriod(days = 7)) }) { Text("‹ " + w.previousWeek) }
-            TextButton(onClick = { monday = ShiftWeek.monday(today()) }) { Text(w.thisWeek) }
-            TextButton(onClick = { monday = monday.plus(DatePeriod(days = 7)) }) { Text(w.nextWeek + " ›") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // 日期切换 + 本周操作
+        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = { day = day.minus(DatePeriod(days = 1)) }) { Text("‹") }
+            Text(day.toString() + "  " + w.weekday(day) + if (day == today()) " · " + w.today else "", fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = { day = day.plus(DatePeriod(days = 1)) }) { Text("›") }
+            if (day != today()) TextButton(onClick = { day = today() }) { Text(w.today) }
             OutlinedButton(onClick = {
                 scope.launch {
                     runCatching { repo.copyWeek(monday, monday.plus(DatePeriod(days = 7))) }
@@ -126,33 +158,74 @@ private fun ScheduleContent(state: AdminState) {
             }, enabled = shifts.isNotEmpty()) { Text(w.copyToNextWeek) }
             ExportButton({ "${state.myCompany?.code ?: "ALL"}-shifts-$monday" }) { scheduleTable(shifts, state, t) }
         }
-        Text("${days.first()} – ${days.last()}", style = MaterialTheme.typography.titleSmall)
         ErrorText(error)
         info?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-        days.forEach { day ->
-            val list = shifts.filter { it.date == day }
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(w.weekday(day) + "  " + day.toString().substring(5) + if (day == today()) " · " + w.today else "",
-                            fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        TextButton(onClick = {
-                            val first = activeDrivers.firstOrNull() ?: return@TextButton
-                            editing = DriverShift(companyId = companyId, driverId = first.id, date = day,
-                                start = kotlinx.datetime.LocalTime(8, 0), end = kotlinx.datetime.LocalTime(17, 0))
-                        }, enabled = activeDrivers.isNotEmpty()) { Text("+ " + w.addShift) }
-                    }
-                    if (list.isEmpty()) Text(w.noShifts, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    list.forEach { s ->
-                        Row(Modifier.fillMaxWidth().clickable { editing = s }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(state.driverName(s.driverId) ?: "—", modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                            Text(listOfNotNull(s.timeText(), state.plate(s.vehicleId)).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+
+        val line = MaterialTheme.colorScheme.outlineVariant
+        Column(Modifier.fillMaxWidth().border(0.5.dp, line)) {
+            // 表头：司机 / 车牌 | 00:00 01:00 …
+            Row(Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
+                Box(Modifier.width(NameColumnWidth).height(36.dp).border(0.5.dp, line).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
+                    Text(w.scheduleDriverColumn, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                }
+                Row(Modifier.horizontalScroll(hScroll)) {
+                    (0..23).forEach { h ->
+                        Box(Modifier.width(HourWidth).height(36.dp).border(0.5.dp, line).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
+                            Text(h.toString().padStart(2, '0') + ":00", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
             }
+            if (activeDrivers.isEmpty()) Text(t.noDrivers, modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                activeDrivers.forEach { d ->
+                    val shift = dayShifts.firstOrNull { it.driverId == d.id }
+                    val plate = state.plate(shift?.vehicleId) ?: state.vehicles.firstOrNull { it.driverId == d.id }?.plateNumber
+                    val mine = orders.filter { it.driverId == d.id }
+                    val byHour = mine.groupBy { it.scheduledAt!!.localDateTime().hour }
+                    val rows = maxOf(1, byHour.values.maxOfOrNull { it.size } ?: 0)
+                    val rowHeight = (56 * rows + 8).dp
+                    val onDuty = d.onlineStatus != DriverOnlineStatus.OFFLINE
+                    Row(Modifier.height(rowHeight)) {
+                        // 第一列：司机 + 车牌（点一下新增 / 修改当天班次）
+                        Column(
+                            Modifier.width(NameColumnWidth).fillMaxHeight().border(0.5.dp, line)
+                                .background(MaterialTheme.colorScheme.surface)
+                                .clickable {
+                                    editing = shift ?: DriverShift(companyId = companyId, driverId = d.id, date = day,
+                                        start = kotlinx.datetime.LocalTime(8, 0), end = kotlinx.datetime.LocalTime(17, 0),
+                                        vehicleId = state.vehicles.firstOrNull { it.driverId == d.id }?.id)
+                                }
+                                .padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Box(Modifier.size(7.dp).background(if (onDuty) BrandColors.Success else MaterialTheme.colorScheme.outlineVariant, CircleShape))
+                                Text(d.name ?: "—", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Text(plate ?: w.noVehicle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                            Text(shift?.timeText() ?: "+ " + w.addShift, style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                        // 小时格
+                        Row(Modifier.horizontalScroll(hScroll)) {
+                            (0..23).forEach { h ->
+                                val inShift = shift != null && shift.covers(h)
+                                Column(
+                                    Modifier.width(HourWidth).fillMaxHeight().border(0.5.dp, line)
+                                        .background(if (inShift) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else Color.Transparent)
+                                        .padding(4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    byHour[h].orEmpty().sortedBy { it.scheduledAt }.forEach { o -> ScheduleOrderCell(o) }
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
         }
-        Spacer(Modifier.padding(4.dp))
     }
 
     editing?.let { s ->
@@ -167,6 +240,27 @@ private fun ScheduleContent(state: AdminState) {
                 runCatching { repo.saveShift(saved) }.onSuccess { editing = null; info = null; reload++ }.onFailure { error = it.toUserMessage(t) }
             }
         }
+    }
+}
+
+/** 班次是否覆盖这个小时（跨夜班次：开始之后与结束之前都算）。 */
+private fun DriverShift.covers(hour: Int): Boolean {
+    val s = start.hour; val e = if (end.minute > 0) end.hour + 1 else end.hour
+    return if (!overnight) hour in s until e else hour >= s || hour < e
+}
+
+/** 排班表里的订单格：时间 · 订单号，起点 → 目的地。 */
+@Composable
+private fun ScheduleOrderCell(o: Order) {
+    Column(
+        Modifier.fillMaxWidth().height(48.dp)
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+    ) {
+        Text((o.scheduledAt?.timeText() ?: "") + " · " + o.orderNo, style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(o.pickupAddress + " → " + o.dropoffAddress.ifBlank { "—" }, style = MaterialTheme.typography.labelSmall,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -181,6 +181,8 @@ class FleetStrings private constructor(val language: AppLanguage) {
 
     // ---------- 车辆车队 ----------
     val newVehicle = tr("添加车辆", "Add vehicle")
+    val searchVehicles = tr("搜索车牌、品牌、车款、司机", "Search plate, make, model, driver")
+    val searchDrivers = tr("搜索姓名、工号、电话、驾照、车牌", "Search name, staff no., phone, licence, plate")
     val editVehicle = tr("编辑车辆", "Edit vehicle")
     fun fleetStatus(s: FleetStatus) = when (s) {
         FleetStatus.ACTIVE -> tr("可用", "Available")

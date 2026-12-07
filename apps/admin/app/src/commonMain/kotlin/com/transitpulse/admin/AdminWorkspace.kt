@@ -256,14 +256,18 @@ private fun SubPageScreen(page: SubPage, profile: Profile, company: Company, sta
         SubPage.FINANCE -> t.advanced.advancedFinance
         SubPage.API -> t.advanced.apiIntegration
     }
+    var addingVehicle by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        PageHeader(title, onBack)
+        PageHeader(title, onBack) {
+            // 车辆车队：右上角圆形“+”添加车辆
+            if (page == SubPage.VEHICLES) PlatformIconButton("plus", AppIcons.Add, f.newVehicle, { addingVehicle = true })
+        }
         // 订单、司机、车辆等列表自带滚动：整体让出悬浮底部栏的高度
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = LocalBottomBarInset.current).widthIn(max = 1100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ErrorText(state.error)
             when (page) {
                 SubPage.DRIVERS -> DriversPanel(state, model)
-                SubPage.VEHICLES -> VehiclesPanel(state, model)
+                SubPage.VEHICLES -> VehiclesPanel(state, model, addingVehicle) { addingVehicle = it }
                 SubPage.REPORTS -> ReportsPanel(state, model)
                 SubPage.FARES -> FaresPanel(state, model)
                 SubPage.AUDIT -> AuditList(company.id)

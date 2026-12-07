@@ -72,7 +72,7 @@
 | `advanced_reports` 进阶报表 | 趋势图、按日 / 周 / 月统计（`report_trend`） | 商务版 | RM39 | 🔒DB `require_analytics('reports','advanced_reports')` | 我的 → 营运报表 |
 | `maintenance` 保养维修 | 车辆保养维修记录 `vehicle_maintenance` | 商务版 | RM29 | 🔒DB `guard_maintenance_feature` | 车辆详情 |
 | `finance_ledger` 财务台账 | 费用报销及成本：司机报销、公司支出、审核（`company_expenses`、`review_expense`、`expense_summary`） | 商务版 | RM49 | 🔒DB `guard_company_expense` | 我的 → 费用报销 |
-| `driver_schedule` 司机排班 | 排班表、按周复制（`driver_shifts`、`copy_week_shifts`）；司机端看自己的班表 | 商务版 | — | 🔒DB `guard_driver_shift` | 我的 → 司机排班 |
+| `driver_schedule` 司机排班 | 排班表（后台为“日历 + Excel”日视图：第一列每行司机姓名 + 车牌，右侧 00–23 每小时一格，班次时段着色，格内显示该小时订单的时间、订单号、起点 → 目的地；可切换日期、回到今天，点司机行新增 / 编辑当天班次）、按周复制（`driver_shifts`、`copy_week_shifts`）；司机端看自己的班表 | 商务版 | — | 🔒DB `guard_driver_shift` | 我的 → 司机排班 |
 | `departments` 部门管理 | 部门、把司机 / 车辆 / 管理者分到部门 | 专业版 | — | 🔒DB `guard_org_structure` | 我的 → 部门 |
 | `advanced_permissions` 进阶权限 | 老板按模块限制管理者（订单 / 派车 / 财务 / 司机 / 车队 / 排班 / 报表 / 价格），可限定分行（`set_manager_access`） | 专业版 | — | 🔒DB `has_company_permission`、`guard_manager_scope` | 我的 → 员工 → 权限 |
 | `advanced_finance` 进阶财务 | 应收账龄（`receivables_aging`）、批量收款（`record_payments`）、单车利润（`vehicle_profit`） | 专业版 | RM49（商务版可加购） | 🔒DB `require_analytics('finance','advanced_finance')` | 我的 → 进阶财务 |
@@ -122,11 +122,13 @@
 - 订单状态机（`order_transition_allowed`）：待派车 → 已派车 → 前往 → 到达 → 行程中 → 完成；上车前可以取消。
 
 ### 3.4 司机人事（后台端）
+- 页面布局：顶部搜索栏（姓名、工号、电话、驾照号、常用车牌）→ 筛选栏（全部 / 各审核状态）→ 司机列表（下拉刷新）。
 - 司机资料：工号、在职状态、证件号、驾照类别与到期日、职业驾照（GDL / PSV）到期日、入职日期、紧急联系人、备注。
 - 审核、驳回、停用司机（`set_driver_verification`）。
 - 证件 30 天内到期标黄，过期标红。
 
 ### 3.5 车辆车队（后台端）
+- 页面布局：右上角圆形“+”按钮添加车辆；顶部搜索栏（车牌、品牌、车款、颜色、常用司机）→ 筛选栏（全部 / 营运中 / 保养中 / 已停用）与证件到期提醒 → 车辆列表（下拉刷新）。
 - 车辆：车牌、车型等级、座位、常用司机、路税 / 保险 / 准证 / 验车到期日、里程、状态。
 - 到期提醒（30 天内标黄，过期标红）。
 - 保养维修记录见 `maintenance` 模块。

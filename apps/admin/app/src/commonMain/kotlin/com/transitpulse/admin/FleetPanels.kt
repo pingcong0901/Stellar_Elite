@@ -1,6 +1,11 @@
 package com.transitpulse.admin
 
 import com.transitpulse.core.i18n.workspace
+import com.transitpulse.core.i18n.chat
+import com.transitpulse.designsystem.SearchField
+import com.transitpulse.designsystem.PlatformSegmented
+import com.transitpulse.designsystem.RefreshableBox
+import androidx.compose.foundation.layout.fillMaxSize
 import com.transitpulse.core.i18n.advanced
 import com.transitpulse.designsystem.LocalAccessGate
 import androidx.compose.runtime.mutableIntStateOf
@@ -99,21 +104,27 @@ internal fun DriversPanel(state: AdminState, model: AdminModel) {
     val t = strings
     val f = t.fleet
     var editing by remember { mutableStateOf<AdminDriverRow?>(null) }
-    state.myCompany?.let { Text(f.inviteDriversHint, style = MaterialTheme.typography.bodySmall) }
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = state.driverFilter == null, onClick = { model.setDriverFilter(null) }, label = { Text("${t.all} ${state.drivers.size}") })
-        DriverVerificationStatus.entries.forEach { s ->
-            val n = state.drivers.count { it.verificationStatus == s }
-            FilterChip(selected = state.driverFilter == s, onClick = { model.setDriverFilter(s) }, label = { Text("${t.adminVerification(s)} $n") })
-        }
-        TextButton(onClick = model::loadFleet, enabled = !state.loading) { Text(t.refresh) }
-    }
+    var query by remember { mutableStateOf("") }
+    // 顶部搜索栏 → 筛选栏 → 司机列表
+    SearchField(query, { query = it }, f.searchDrivers)
+    val statuses = DriverVerificationStatus.entries
+    PlatformSegmented(listOf(t.all) + statuses.map { t.adminVerification(it) },
+        state.driverFilter?.let { statuses.indexOf(it) + 1 } ?: 0,
+        { i -> model.setDriverFilter(if (i == 0) null else statuses[i - 1]) }, Modifier.fillMaxWidth())
+    val q = query.trim()
     val list = state.drivers.filter { state.driverFilter == null || it.verificationStatus == state.driverFilter }
+        .filter { d ->
+            q.isEmpty() || listOfNotNull(d.name, d.employeeNo, d.profile?.phone, d.licenseNumber,
+                state.vehicles.firstOrNull { it.driverId == d.id }?.plateNumber).any { it.contains(q, ignoreCase = true) }
+        }
         .sortedWith(compareBy({ it.employmentStatus == EmploymentStatus.RESIGNED }, { it.name.orEmpty() }))
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (list.isEmpty()) item { Text(if (state.loading) t.loading else t.noDrivers) }
-        items(list, key = { it.id }) { driver ->
-            DriverCard(driver, state, model, onEdit = { editing = driver })
+    RefreshableBox({ model.loadFleet() }, Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (list.isEmpty()) item { Text(if (state.loading) t.loading else if (q.isNotEmpty()) t.chat.noResults else t.noDrivers) }
+            items(list, key = { it.id }) { driver ->
+                DriverCard(driver, state, model, onEdit = { editing = driver })
+            }
+            state.myCompany?.let { item { Text(f.inviteDriversHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
         }
     }
     editing?.let { d -> DriverHrDialog(d, model) { editing = null } }
@@ -241,23 +252,32 @@ private fun FleetStatus.color() = when (this) {
 private fun Vehicle.docs(f: com.transitpulse.core.i18n.FleetStrings) = documents().map { (d, date) -> f.vehicleDoc(d) to date }
 
 @Composable
-internal fun VehiclesPanel(state: AdminState, model: AdminModel) {
+internal fun VehiclesPanel(state: AdminState, model: AdminModel, creating: Boolean, onCreating: (Boolean) -> Unit) {
     val t = strings
     val f = t.fleet
     var editing by remember { mutableStateOf<Vehicle?>(null) }
-    var creating by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var filter by remember { mutableIntStateOf(0) }
     var maintenanceOf by remember { mutableStateOf<Vehicle?>(null) }
     val warnings = state.vehicles.filter { it.fleetStatus != FleetStatus.RETIRED }.sumOf { v ->
         v.documents().count { (_, d) -> expiryLevel(d)?.let { it != ExpiryLevel.OK } == true }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { creating = true }, enabled = !state.loading) { Text("+ ${f.newVehicle}") }
-        TextButton(onClick = model::loadFleet, enabled = !state.loading) { Text(t.refresh) }
-        if (warnings > 0) StatusChip(f.expiringSummary(warnings), BrandColors.Warning)
-    }
-    val list = state.vehicles.sortedWith(compareBy({ it.fleetStatus.ordinal }, { it.plateNumber }))
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (list.isEmpty()) item { Text(if (state.loading) t.loading else f.noVehicles) }
+    // 顶部搜索栏 → 筛选栏 → 车辆列表（添加车辆在右上角圆形按钮）
+    SearchField(query, { query = it }, f.searchVehicles)
+    val statuses = FleetStatus.entries
+    PlatformSegmented(listOf(t.all) + statuses.map { f.fleetStatus(it) }, filter, { filter = it }, Modifier.fillMaxWidth())
+    if (warnings > 0) StatusChip(f.expiringSummary(warnings), BrandColors.Warning)
+    val q = query.trim()
+    val list = state.vehicles
+        .filter { filter == 0 || it.fleetStatus == statuses[filter - 1] }
+        .filter { v ->
+            q.isEmpty() || listOfNotNull(v.plateNumber, v.brand, v.model, v.color, state.driverName(v.driverId))
+                .any { it.contains(q, ignoreCase = true) }
+        }
+        .sortedWith(compareBy({ it.fleetStatus.ordinal }, { it.plateNumber }))
+    RefreshableBox({ model.loadFleet() }, Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (list.isEmpty()) item { Text(if (state.loading) t.loading else if (q.isNotEmpty() || filter != 0) t.chat.noResults else f.noVehicles) }
         items(list, key = { it.id }) { v ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -283,8 +303,9 @@ internal fun VehiclesPanel(state: AdminState, model: AdminModel) {
             }
         }
     }
+    }
     if (creating || editing != null) {
-        VehicleDialog(editing, state, model) { creating = false; editing = null }
+        VehicleDialog(editing, state, model) { onCreating(false); editing = null }
     }
     maintenanceOf?.let { v -> MaintenanceDialog(v, state, model) { maintenanceOf = null } }
 }
