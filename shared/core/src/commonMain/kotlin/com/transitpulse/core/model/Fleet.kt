@@ -53,6 +53,8 @@ enum class PaymentStatus {
 enum class EmploymentStatus {
     @SerialName("active") ACTIVE,
     @SerialName("on_leave") ON_LEAVE,
+    /** 停职：不能上班。 */
+    @SerialName("suspended") SUSPENDED,
     @SerialName("resigned") RESIGNED,
 }
 
@@ -214,18 +216,65 @@ data class CompanyApplication(
 }
 
 /** 司机人事档案修改（公司管理员）。 */
+/** 后台对司机档案只能改这些（驾照、证件、紧急联系人由司机本人填写，数据库 drivers_guard_profile 拦截）；部门 / 分行另经 assign_driver。 */
 @Serializable
 data class DriverHrUpdate(
     @SerialName("employee_no") val employeeNo: String?,
     @SerialName("employment_status") val employmentStatus: EmploymentStatus,
-    @SerialName("id_number") val idNumber: String?,
-    @SerialName("license_number") val licenseNumber: String?,
-    @SerialName("license_class") val licenseClass: String?,
-    @SerialName("license_expiry") val licenseExpiry: LocalDate?,
-    @SerialName("psv_expiry") val psvExpiry: LocalDate?,
-    @SerialName("joined_on") val joinedOn: LocalDate?,
-    @SerialName("emergency_contact") val emergencyContact: String?,
     @SerialName("hr_note") val hrNote: String?,
+)
+
+/** 司机统计（company_driver_stats）：期间内出勤 / 排班天数、完成任务数、履约失当数。 */
+@Serializable
+data class DriverStats(
+    @SerialName("driver_id") val driverId: String,
+    @SerialName("attendance_days") val attendanceDays: Int = 0,
+    @SerialName("scheduled_days") val scheduledDays: Int = 0,
+    val completed: Int = 0,
+    val misconduct: Int = 0,
+)
+
+/** 司机证件资料（company_driver_identity，来自 KYC，只读）。 */
+@Serializable
+data class DriverIdentity(
+    @SerialName("id_type") val idType: String? = null,
+    @SerialName("id_number") val idNumber: String? = null,
+    @SerialName("passport_expiry") val passportExpiry: LocalDate? = null,
+    @SerialName("kyc_status") val kycStatus: String? = null,
+) {
+    val isPassport: Boolean get() = idType == "passport"
+}
+
+/** 行驶轨迹上的一点（driver_track）。 */
+@Serializable
+data class TrackPoint(
+    val lat: Double,
+    val lng: Double,
+    val heading: Double? = null,
+    val speed: Double? = null,
+    @SerialName("recorded_at") val recordedAt: String? = null,
+)
+
+/** 司机本人填写的驾照与紧急联系人（update_my_driver_details）。 */
+@Serializable
+data class MyDriverDetails(
+    @SerialName("license_number") val licenseNumber: String = "",
+    @SerialName("license_class") val licenseClass: String = "",
+    @SerialName("license_expiry") val licenseExpiry: String = "",
+    @SerialName("psv_expiry") val psvExpiry: String = "",
+    @SerialName("emergency_phone") val emergencyPhone: String = "",
+    @SerialName("emergency_relation") val emergencyRelation: String = "",
+)
+
+/** 后台车辆档案可改的字段（车牌、品牌、型号、颜色、路税、保险跟随车辆认证，数据库 vehicles_guard_certified 拦截）。 */
+@Serializable
+data class VehicleProfileUpdate(
+    @SerialName("odometer_km") val odometerKm: Int?,
+    @SerialName("next_service_km") val nextServiceKm: Int?,
+    @SerialName("fleet_status") val fleetStatus: FleetStatus,
+    @SerialName("vehicle_class") val vehicleClass: VehicleClass,
+    val seats: Int?,
+    val note: String?,
 )
 
 /** 解析 YYYY-MM-DD；空字符串返回 null，格式错误抛异常由调用方提示。 */

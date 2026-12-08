@@ -25,9 +25,12 @@ import org.jetbrains.skia.Image as SkiaImage
 import org.koin.compose.koinInject
 import com.transitpulse.designsystem.GeoFix
 
-/** 桌面：服务器生成的静态地图（桌面不定位，[me] 不使用）（随司机位置一起刷新）；司机用字母标注，与下方列表对应。 */
+/** 桌面：服务器生成的静态地图（桌面不定位，[me] 不使用）（随司机位置一起刷新）；司机用字母标注，与下方列表对应；选中司机时画出今天的轨迹。 */
 @Composable
-actual fun DriverMap(pins: List<MapPin>, refreshKey: Int, dark: Boolean, modifier: Modifier, me: GeoFix?, bottomPadding: Int, onLabels: (Map<String, String>) -> Unit): Boolean {
+actual fun DriverMap(
+    pins: List<MapPin>, refreshKey: Int, dark: Boolean, modifier: Modifier, me: GeoFix?, bottomPadding: Int,
+    selectedId: String?, track: List<MapPoint>, onPinClick: (String) -> Unit, onLabels: (Map<String, String>) -> Unit,
+): Boolean {
     val repo: LocationRepository = koinInject()
     val language = strings.language.code
     var image by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -36,8 +39,9 @@ actual fun DriverMap(pins: List<MapPin>, refreshKey: Int, dark: Boolean, modifie
     BoxWithConstraints(modifier) {
         val w = maxWidth.value.toInt().coerceIn(200, 640)
         val h = maxHeight.value.toInt().coerceIn(200, 640)
-        LaunchedEffect(pinKey, refreshKey, dark, w, h) {
-            runCatching { repo.staticMap(w, h, dark, language) }
+        // 静态图不能点击：在下方司机卡片上点选司机，地图同时画出该司机今天的轨迹
+        LaunchedEffect(pinKey, refreshKey, dark, w, h, selectedId, track.size) {
+            runCatching { repo.staticMap(w, h, dark, language, trackDriver = selectedId) }
                 .onSuccess { m -> image = SkiaImage.makeFromEncoded(m.png).toComposeImageBitmap(); onLabels(m.labels); failed = false }
                 .onFailure { failed = true }
         }

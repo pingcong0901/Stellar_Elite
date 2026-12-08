@@ -61,6 +61,8 @@ data class Driver(
     @SerialName("id_number") val idNumber: String? = null,
     @SerialName("joined_on") val joinedOn: LocalDate? = null,
     @SerialName("emergency_contact") val emergencyContact: String? = null,
+    @SerialName("emergency_phone") val emergencyPhone: String? = null,
+    @SerialName("emergency_relation") val emergencyRelation: String? = null,
     @SerialName("hr_note") val hrNote: String? = null,
     @SerialName("department_id") val departmentId: String? = null,
     @SerialName("branch_id") val branchId: String? = null,
@@ -87,6 +89,8 @@ data class Vehicle(
     @SerialName("permit_expiry") val permitExpiry: LocalDate? = null,
     @SerialName("inspection_expiry") val inspectionExpiry: LocalDate? = null,
     @SerialName("odometer_km") val odometerKm: Int? = null,
+    /** 下次保养公里数。 */
+    @SerialName("next_service_km") val nextServiceKm: Int? = null,
     val note: String? = null,
     @SerialName("department_id") val departmentId: String? = null,
     @SerialName("branch_id") val branchId: String? = null,

@@ -157,8 +157,55 @@ class FleetStrings private constructor(val language: AppLanguage) {
     fun employment(s: EmploymentStatus) = when (s) {
         EmploymentStatus.ACTIVE -> tr("在职", "Active")
         EmploymentStatus.ON_LEAVE -> tr("休假", "On leave")
+        EmploymentStatus.SUSPENDED -> tr("停职", "Suspended")
         EmploymentStatus.RESIGNED -> tr("离职", "Resigned")
     }
+    // 司机卡片 / 档案
+    val driverProfile = tr("司机档案", "Driver profile")
+    fun attendance(done: Int, scheduled: Int) = tr("本月出勤 $done/$scheduled 天", "Attendance $done/$scheduled days")
+    fun completedJobs(n: Int) = tr("完成任务 $n", "Completed $n")
+    fun misconduct(n: Int) = tr("履约失当 $n", "Service issues $n")
+    val misconductHint = tr("本月统计。履约失当 = 开始时间比预约晚 15 分钟以上，或预约时间已过 1 小时仍未开始的订单。",
+        "This month. Service issues = trips started over 15 min late, or assigned trips not started 1 hour after the booked time.")
+    val idCard = tr("身份证号码", "IC no.")
+    val passportNo = tr("护照号码", "Passport no.")
+    val passportExpiry = tr("护照到期日", "Passport expiry")
+    val licenseType = tr("驾照类型", "Licence type")
+    val emergencyPhone = tr("紧急联系人号码", "Emergency contact no.")
+    val emergencyRelation = tr("紧急联系人关系", "Relationship")
+    val department = tr("部门", "Department")
+    val branch = tr("分行", "Branch")
+    val employmentState = tr("在职状态", "Employment")
+    val readOnlyDriverHint = tr("驾照、证件与紧急联系人由司机本人在司机端填写（证件来自 KYC 认证），后台只能查看。",
+        "Licence, ID and emergency contact are entered by the driver in the driver app (ID from KYC); the back office can only view them.")
+    val deactivate = tr("停用", "Deactivate")
+    val reactivate = tr("恢复启用", "Reactivate")
+    val notFilled = tr("未填写", "Not provided")
+    // 司机端：我的驾照与紧急联系人
+    val myDriverDetails = tr("驾照与紧急联系人", "Licence & emergency contact")
+    val myDriverDetailsHint = tr("公司后台只能查看，不能修改；请如实填写。", "Your company can view but not change these. Please fill them in accurately.")
+    val emergencyPhoneHint = tr("含国家区号，如 +60123456789", "With country code, e.g. +60123456789")
+    // 车辆卡片 / 档案
+    val vehicleProfile = tr("车辆档案", "Vehicle profile")
+    val currentDriver = tr("当前司机", "Current driver")
+    val nextServiceKm = tr("下次保养公里数", "Next service (km)")
+    val currentKm = tr("当前公里数", "Current odometer (km)")
+    fun kmText(n: Int) = "${n.toString().reversed().chunked(3).joinToString(",").reversed()} km"
+    fun kmLeft(n: Int) = if (n >= 0) tr("距保养 ${kmText(n)}", "${kmText(n)} to service") else tr("保养已超 ${kmText(-n)}", "Service overdue by ${kmText(-n)}")
+    val statusLabel = tr("状态", "Status")
+    val seatsLabel = tr("座位数", "Seats")
+    val vehicleClassLabel = tr("车型", "Class")
+    val colorLabel = tr("颜色", "Colour")
+    val certifiedFieldsHint = tr("车牌、品牌、型号、颜色、路税与保险到期日跟随车辆认证，只能由老板重新认证修改。",
+        "Plate, make, model, colour, road tax and insurance follow the vehicle verification; only the owner can change them by re-verifying.")
+    val reverify = tr("重新认证", "Re-verify")
+    val addVehicleOwnerOnly = tr("新增车辆需要通过车辆认证，只有企业老板可以操作。", "New vehicles are added through vehicle verification, which only the company owner can do.")
+    val maintenanceRecords = tr("保养记录", "Maintenance records")
+    // 定位
+    val todayRoute = tr("今日路线", "Today's route")
+    fun routePoints(n: Int) = tr("今日轨迹 $n 个点", "$n points today")
+    val noRoute = tr("今天还没有行驶轨迹", "No route recorded today")
+    val hideRoute = tr("收起路线", "Hide route")
     val editHr = tr("人事档案", "HR record")
     val employeeNo = tr("工号", "Employee no.")
     val idNumber = tr("身份证 / 护照号", "IC / passport no.")

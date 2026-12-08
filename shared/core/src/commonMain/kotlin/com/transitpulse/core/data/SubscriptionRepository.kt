@@ -109,9 +109,11 @@ class LocationRepository(private val supabase: SupabaseClient) {
     suspend fun companyDrivers(): List<DriverLocation> = supabase.postgrest.rpc(Db.RPC_DRIVER_LOCATIONS).decodeList()
 
     /** 桌面版：服务器生成的司机位置静态地图（PNG）与每位司机的图上字母。 */
-    suspend fun staticMap(width: Int, height: Int, dark: Boolean, language: String): StaticMap {
+    /** [trackDriver]：同时画出该司机今天的行驶轨迹（服务器用调用者的令牌经 driver_track 读取，权限由数据库决定）。 */
+    suspend fun staticMap(width: Int, height: Int, dark: Boolean, language: String, trackDriver: String? = null): StaticMap {
         val text = supabase.functions.invoke("static-map", buildJsonObject {
             put("width", width); put("height", height); put("dark", dark); put("language", language)
+            if (trackDriver != null) put("track_driver", trackDriver)
         }).bodyAsText()
         val r = staticMapJson.decodeFromString<StaticMapResponse>(text)
         @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)

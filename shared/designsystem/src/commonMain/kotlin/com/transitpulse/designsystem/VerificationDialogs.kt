@@ -300,6 +300,19 @@ fun VehicleVerificationDialog(companyId: String, onDismiss: () -> Unit) {
     }
 }
 
+/** 后台“车辆车队”：新增车辆（[vehicleId] 为空）或重新认证某辆车，直接打开车辆认证编辑页（老板）。 */
+@Composable
+fun VehicleCertificationEditor(companyId: String, vehicleId: String?, onDismiss: () -> Unit) {
+    if (vehicleId == null) {
+        VehicleEditor(companyId, null, onDismiss)
+        return
+    }
+    val repo: VerificationRepository = koinInject()
+    var vehicle by remember(vehicleId) { mutableStateOf<VehicleVerification?>(null) }
+    LaunchedEffect(vehicleId) { runCatching { vehicle = repo.vehicles(companyId).firstOrNull { it.id == vehicleId } } }
+    vehicle?.let { VehicleEditor(companyId, it, onDismiss) }
+}
+
 @Composable
 private fun VehicleEditor(companyId: String, initial: VehicleVerification?, onDismiss: () -> Unit) {
     val repo: VerificationRepository = koinInject()
@@ -361,6 +374,7 @@ private fun VehicleEditor(companyId: String, initial: VehicleVerification?, onDi
         FilteredField(v.brand, form.brand, { form = form.copy(brand = it.uppercase().take(40)) })
         FilteredField(v.model, form.model, { form = form.copy(model = it.uppercase().take(60)) })
         FilteredField(v.bodyType, form.bodyType, { form = form.copy(bodyType = it.uppercase().take(40)) })
+        FilteredField(t.fleet.colorLabel, form.color, { form = form.copy(color = it.take(30)) })
         Text(v.fuelType, style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FuelType.entries.forEach { f ->

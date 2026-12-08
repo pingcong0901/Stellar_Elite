@@ -119,6 +119,13 @@ class DriverHomeModel(
     }
 
     /** 用邀请码加入 / 更换运营公司；之后由该公司审核。 */
+    /** 本人填写驾照与紧急联系人（公司后台只读）。 */
+    fun saveMyDriverDetails(d: com.transitpulse.core.model.MyDriverDetails, onDone: () -> Unit) = launchCatching {
+        fleet.updateMyDriverDetails(d)
+        refreshNow()
+        onDone()
+    }
+
     fun joinCompany(code: String) = launchCatching {
         companies.joinCompany(code)
         refreshNow()

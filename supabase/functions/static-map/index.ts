@@ -6,6 +6,8 @@
 //   → { "image": "<base64 PNG>", "labels": [{ "driver_id": "...", "label": "A" }] }
 // 聊天里的位置讯息 / 发送位置页：POST { "center": { "lat": 3.1, "lng": 101.6 }, "zoom": 16, ... } → 以该点为中心、带一个红色标记的地图
 //   （只是一张地图图片，不涉及任何人的位置数据；仍要求已登录）
+// 定位页选中司机：加 "track_driver": "<司机 id>"，用调用者自己的令牌经 RPC driver_track 读取该司机今天的轨迹并画成折线
+//   （只有本公司后台能读，平台管理员与别家公司会被数据库拒绝，此时不画轨迹）
 import { googleKey, json, userClient } from "../_shared/auth.ts";
 
 const LABELS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -73,6 +75,19 @@ Deno.serve(async (req) => {
       url.searchParams.append("markers", `color:${color}|label:${label}|${Number(r.lat).toFixed(5)},${Number(r.lng).toFixed(5)}`);
     });
     if (rows.length === 1) url.searchParams.set("zoom", "14");
+  }
+  if (typeof body.track_driver === "string" && /^[0-9a-f-]{36}$/i.test(body.track_driver)) {
+    const { data: track } = await client.rpc("driver_track", { p_driver: body.track_driver });
+    // deno-lint-ignore no-explicit-any
+    const pts = ((track ?? []) as any[]).filter((p) => p.lat != null && p.lng != null);
+    if (pts.length >= 2) {
+      // 网址长度有限：最多取 120 个点（均匀抽样，保留首尾）
+      const step = Math.max(1, Math.ceil(pts.length / 120));
+      const sample = pts.filter((_, i) => i % step === 0 || i === pts.length - 1);
+      url.searchParams.append("path", "color:0x2F6BFFE6|weight:5|" +
+        sample.map((p) => `${Number(p.lat).toFixed(5)},${Number(p.lng).toFixed(5)}`).join("|"));
+      url.searchParams.delete("zoom");
+    }
   }
   return await imageResponse(url, labels);
 });

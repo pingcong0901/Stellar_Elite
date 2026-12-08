@@ -369,6 +369,7 @@ data class VehicleVerification(
     @SerialName("vehicle_class") val vehicleClass: VehicleClass = VehicleClass.COMFORT,
     @SerialName("road_tax_expiry") val roadTaxExpiry: LocalDate? = null,
     @SerialName("insurance_expiry") val insuranceExpiry: LocalDate? = null,
+    val color: String? = null,
     @SerialName("verification_status") val status: VerificationStatus = VerificationStatus.DRAFT,
     @SerialName("verification_issues") val issues: List<String> = emptyList(),
     @SerialName("review_note") val reviewNote: String? = null,
@@ -394,6 +395,8 @@ data class VehicleVerificationForm(
     val vehicleClass: VehicleClass = VehicleClass.COMFORT,
     val roadTaxExpiry: LocalDate? = null,
     val insuranceExpiry: LocalDate? = null,
+    /** 车身颜色（车辆认证一起填写；后台车辆档案只读）。 */
+    val color: String = "",
 ) {
     fun toJson(): JsonObject = buildJsonObject {
         put("plate_number", plateNumber.trim())
@@ -408,12 +411,13 @@ data class VehicleVerificationForm(
         })
         put("road_tax_expiry", roadTaxExpiry?.toString().orEmpty())
         put("insurance_expiry", insuranceExpiry?.toString().orEmpty())
+        put("color", color.trim())
     }
 
     companion object {
         fun from(v: VehicleVerification) = VehicleVerificationForm(
             v.plateNumber, v.vehicleCardNo.orEmpty(), v.brand.takeIf { it != "-" }.orEmpty(), v.model.takeIf { it != "-" }.orEmpty(),
-            v.bodyType.orEmpty(), v.fuelType, v.vehicleClass, v.roadTaxExpiry, v.insuranceExpiry,
+            v.bodyType.orEmpty(), v.fuelType, v.vehicleClass, v.roadTaxExpiry, v.insuranceExpiry, v.color.orEmpty(),
         )
     }
 }

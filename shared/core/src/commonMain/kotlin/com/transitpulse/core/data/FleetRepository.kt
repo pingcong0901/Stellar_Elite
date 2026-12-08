@@ -8,6 +8,12 @@ import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import com.transitpulse.core.model.DriverHrUpdate
+import com.transitpulse.core.model.DriverStats
+import com.transitpulse.core.model.DriverIdentity
+import com.transitpulse.core.model.TrackPoint
+import com.transitpulse.core.model.MyDriverDetails
+import com.transitpulse.core.model.VehicleProfileUpdate
+import kotlinx.serialization.json.Json
 import com.transitpulse.core.model.Order
 import com.transitpulse.core.model.OrderStatus
 import com.transitpulse.core.model.PaymentStatus
@@ -166,6 +172,33 @@ class FleetRepository(private val supabase: SupabaseClient) {
     /** 修改司机人事档案（数据库触发器只允许本公司管理员修改）。 */
     suspend fun updateDriverHr(driverId: String, hr: DriverHrUpdate) {
         supabase.from(Db.DRIVERS).update(hr) { filter { eq("id", driverId) } }
+    }
+
+    /** 司机统计（出勤 / 排班天数、完成任务、履约失当），期间按马来西亚日期。 */
+    suspend fun driverStats(from: LocalDate, to: LocalDate): List<DriverStats> =
+        supabase.postgrest.rpc("company_driver_stats", buildJsonObject {
+            put("p_from", from.toString()); put("p_to", to.toString())
+        }).decodeList()
+
+    /** 司机证件资料（来自 KYC）。 */
+    suspend fun driverIdentity(driverId: String): DriverIdentity? =
+        supabase.postgrest.rpc("company_driver_identity", buildJsonObject { put("p_driver", driverId) })
+            .decodeList<DriverIdentity>().firstOrNull()
+
+    /** 司机今天（马来西亚时间）的行驶轨迹。 */
+    suspend fun driverTrack(driverId: String): List<TrackPoint> =
+        supabase.postgrest.rpc("driver_track", buildJsonObject { put("p_driver", driverId) }).decodeList()
+
+    /** 司机端：本人填写驾照与紧急联系人。 */
+    suspend fun updateMyDriverDetails(d: MyDriverDetails) {
+        supabase.postgrest.rpc("update_my_driver_details", buildJsonObject {
+            put("p", Json.encodeToJsonElement(MyDriverDetails.serializer(), d))
+        })
+    }
+
+    /** 后台车辆档案：只改公里数、下次保养、状态、车型、座位、备注。 */
+    suspend fun updateVehicleProfile(vehicleId: String, u: VehicleProfileUpdate) {
+        supabase.from(Db.VEHICLES).update(u) { filter { eq("id", vehicleId) } }
     }
 
     // ---------- 营运报表 ----------

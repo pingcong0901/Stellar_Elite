@@ -427,6 +427,7 @@ private fun DriverMeTab(profile: Profile, session: SessionController, state: Dri
     var permissions by remember { mutableStateOf(false) }
     var blocked by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
+    var licence by remember { mutableStateOf(false) }
     var verify by remember { mutableStateOf<VerificationEntry?>(null) }
     // 子页面（不显示底部栏）
     if (permissions) { com.transitpulse.designsystem.PermissionsScreen(driver = true) { permissions = false }; return }
@@ -435,6 +436,7 @@ private fun DriverMeTab(profile: Profile, session: SessionController, state: Dri
     if (details) { com.transitpulse.designsystem.chat.ProfileDetailScreen(profile, onBack = { details = false }, onChanged = session::refreshProfile); return }
     if (legal) { LegalCenterScreen(profile) { legal = false }; return }
     if (privacy) { com.transitpulse.designsystem.PrivacyCenterScreen(profile) { privacy = false }; return }
+    if (licence) { MyDriverDetailsScreen(state, model) { licence = false }; return }
     verify?.let { VerificationEntryDialog(it, profile) { verify = null }; return }
     val company = state.company
     Column(Modifier.fillMaxSize()) {
@@ -447,6 +449,7 @@ private fun DriverMeTab(profile: Profile, session: SessionController, state: Dri
         }
         MenuGroup(t.verification.sectionTitle) {
             VerificationEntry.forProfile(profile).forEachIndexed { i, e -> if (i > 0) HorizontalDivider(); MenuRow(e.label(t.verification)) { verify = e } }
+            if (state.driver != null) { HorizontalDivider(); MenuRow(t.fleet.myDriverDetails) { licence = true } }
         }
         MenuGroup(w.company) {
             Column(Modifier.padding(horizontal = 16.dp)) {
@@ -477,6 +480,45 @@ private fun DriverMeTab(profile: Profile, session: SessionController, state: Dri
         )
         BottomBarSpacer()
     }
+    }
+}
+
+/** 我的驾照与紧急联系人：司机本人填写，公司后台只能查看。 */
+@Composable
+private fun MyDriverDetailsScreen(state: DriverHomeState, model: DriverHomeModel, onBack: () -> Unit) {
+    val t = strings
+    val f = t.fleet
+    val d = state.driver
+    var licenseNo by remember { mutableStateOf(d?.licenseNumber.orEmpty()) }
+    var licenseClass by remember { mutableStateOf(d?.licenseClass.orEmpty()) }
+    var licenseExpiry by remember { mutableStateOf(d?.licenseExpiry) }
+    var psvExpiry by remember { mutableStateOf(d?.psvExpiry) }
+    var phone by remember { mutableStateOf(d?.emergencyPhone.orEmpty()) }
+    var relation by remember { mutableStateOf(d?.emergencyRelation.orEmpty()) }
+    val phoneOk = phone.isBlank() || Regex("^\\+[0-9]{8,15}$").matches(phone.replace(" ", "").replace("-", ""))
+    Column(Modifier.fillMaxSize()) {
+        PageHeader(f.myDriverDetails, onBack)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(f.myDriverDetailsHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            com.transitpulse.designsystem.ErrorText(state.error)
+            com.transitpulse.designsystem.FormField(f.licenseNumber, licenseNo, { licenseNo = it.uppercase().filter { c -> c.isLetterOrDigit() || c == '-' }.take(30) })
+            com.transitpulse.designsystem.FormField(f.licenseType, licenseClass, { licenseClass = it.uppercase().take(30) })
+            com.transitpulse.designsystem.DateField(f.licenseExpiry, licenseExpiry, { licenseExpiry = it }, showExpiry = true)
+            com.transitpulse.designsystem.DateField(f.psvExpiry, psvExpiry, { psvExpiry = it }, showExpiry = true)
+            com.transitpulse.designsystem.FormField(f.emergencyPhone, phone, { phone = it.filter { c -> c.isDigit() || c == '+' || c == ' ' }.take(20) },
+                keyboard = androidx.compose.ui.text.input.KeyboardType.Phone)
+            Text(f.emergencyPhoneHint, style = MaterialTheme.typography.labelSmall,
+                color = if (phoneOk) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+            com.transitpulse.designsystem.FormField(f.emergencyRelation, relation, { relation = it.take(30) })
+            com.transitpulse.designsystem.PrimaryButton(t.save, loading = state.loading, enabled = phoneOk, onClick = {
+                model.saveMyDriverDetails(com.transitpulse.core.model.MyDriverDetails(
+                    licenseNumber = licenseNo, licenseClass = licenseClass, licenseExpiry = licenseExpiry?.toString().orEmpty(),
+                    psvExpiry = psvExpiry?.toString().orEmpty(), emergencyPhone = phone.replace(" ", ""), emergencyRelation = relation,
+                ), onBack)
+            })
+            BottomBarSpacer()
+        }
     }
 }
 

@@ -194,11 +194,7 @@ private fun AdminTabs(profile: Profile, state: AdminState, model: AdminModel, is
         when (tab) {
             AdminTab.BOOKINGS -> BookingsPanel(state, model)
             AdminTab.DRIVERS -> DriversPanel(state, model)
-            AdminTab.VEHICLES -> {
-                var adding by remember { mutableStateOf(false) }
-                OutlinedButton(onClick = { adding = true }) { Text("+ ${strings.fleet.newVehicle}") }
-                VehiclesPanel(state, model, adding) { adding = it }
-            }
+            AdminTab.VEHICLES -> VehiclesPanel(state, model) {}
             AdminTab.REPORTS -> ReportsPanel(state, model)
             AdminTab.COMPANIES -> CompaniesPanel(state, model)
             AdminTab.FARES -> FaresPanel(state, model)

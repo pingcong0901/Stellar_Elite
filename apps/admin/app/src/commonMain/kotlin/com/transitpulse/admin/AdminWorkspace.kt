@@ -1,5 +1,7 @@
 package com.transitpulse.admin
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import com.transitpulse.designsystem.CapsuleTextField
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -257,6 +259,11 @@ private fun SubPageScreen(page: SubPage, profile: Profile, company: Company, sta
         SubPage.API -> t.advanced.apiIntegration
     }
     var addingVehicle by remember { mutableStateOf(false) }
+    var openDriver by remember(page) { mutableStateOf<String?>(null) }
+    var openVehicle by remember(page) { mutableStateOf<String?>(null) }
+    openDriver?.let { DriverProfileScreen(it, state, model) { openDriver = null }; return }
+    openVehicle?.let { VehicleProfileScreen(it, state, model, profile.isCompanyOwner) { openVehicle = null }; return }
+    if (addingVehicle) AddVehicleFlow(state, model, profile.isCompanyOwner) { addingVehicle = false }
     Column(Modifier.fillMaxSize()) {
         PageHeader(title, onBack) {
             // 车辆车队：右上角圆形“+”添加车辆
@@ -266,8 +273,8 @@ private fun SubPageScreen(page: SubPage, profile: Profile, company: Company, sta
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = LocalBottomBarInset.current).widthIn(max = 1100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ErrorText(state.error)
             when (page) {
-                SubPage.DRIVERS -> DriversPanel(state, model)
-                SubPage.VEHICLES -> VehiclesPanel(state, model, addingVehicle) { addingVehicle = it }
+                SubPage.DRIVERS -> DriversPanel(state, model) { openDriver = it }
+                SubPage.VEHICLES -> VehiclesPanel(state, model) { openVehicle = it }
                 SubPage.REPORTS -> ReportsPanel(state, model)
                 SubPage.FARES -> FaresPanel(state, model)
                 SubPage.AUDIT -> AuditList(company.id)
@@ -411,18 +418,27 @@ private fun LocationTab() {
     var error by remember { mutableStateOf<String?>(null) }
     var loaded by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
-    // 每 20 秒刷新
-    AutoRefresh(20_000, tick) {
+    // 选中的司机（点地图箭头或下方卡片）：画出今天的行驶轨迹
+    val fleetRepo: com.transitpulse.core.data.FleetRepository = koinInject()
+    var selected by remember { mutableStateOf<String?>(null) }
+    var track by remember { mutableStateOf<List<MapPoint>>(emptyList()) }
+    var trackLoaded by remember { mutableStateOf(false) }
+    // 每 20 秒刷新（位置与选中司机的轨迹）
+    AutoRefresh(20_000, tick, selected) {
         runCatching { repo.companyDrivers() }
             .onSuccess { rows = it; error = null }
             .onFailure { error = it.toUserMessage(t) }
         loaded = true
+        val sel = selected
+        track = if (sel == null) emptyList()
+                else runCatching { fleetRepo.driverTrack(sel).map { MapPoint(it.lat, it.lng) } }.getOrDefault(emptyList())
+        trackLoaded = sel != null
     }
     val sorted = rows.sortedWith(compareBy<DriverLocation> { it.onlineStatus == DriverOnlineStatus.OFFLINE }.thenBy { it.fullName.orEmpty() })
     val pins = sorted.filter { it.hasLocation && it.onlineStatus != DriverOnlineStatus.OFFLINE }.map { d ->
         MapPin(d.driverId, d.lat!!, d.lng!!, d.fullName ?: t.unnamed,
             listOfNotNull(d.plateNumber, d.orderNo, d.orderStatus?.let { t.status(it) }).joinToString(" · "),
-            busy = d.onlineStatus == DriverOnlineStatus.BUSY)
+            busy = d.onlineStatus == DriverOnlineStatus.BUSY, heading = d.heading ?: -1.0, plate = d.plateNumber)
     }
     var labels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -436,7 +452,9 @@ private fun LocationTab() {
     Box(Modifier.fillMaxSize()) {
         var mapAvailable by remember { mutableStateOf(true) }
         mapAvailable = DriverMap(pins, 0, dark, Modifier.fillMaxSize(), me = me,
-            bottomPadding = overlayPx + with(density) { bottomInset.roundToPx() }) { labels = it }
+            bottomPadding = overlayPx + with(density) { bottomInset.roundToPx() },
+            selectedId = selected, track = track,
+            onPinClick = { id -> if (selected != id) { selected = id; track = emptyList(); trackLoaded = false } }) { labels = it }
         if (!mapAvailable) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
             Text(w.mapPending, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(24.dp))
         }
@@ -456,13 +474,30 @@ private fun LocationTab() {
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             error?.let { ErrorText(it) }
+            // 选中司机：今日路线提示 + 收起
+            selected?.let { sel ->
+                val name = rows.firstOrNull { it.driverId == sel }?.fullName ?: t.unnamed
+                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                    shadowElevation = 3.dp, modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("${t.fleet.todayRoute} · $name · " + when {
+                            !trackLoaded -> t.loading
+                            track.size < 2 -> t.fleet.noRoute
+                            else -> t.fleet.routePoints(track.size)
+                        }, style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = { selected = null; track = emptyList() }) { Text(t.fleet.hideRoute) }
+                    }
+                }
+            }
             if (loaded && rows.isEmpty()) Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
                 modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text(w.noDrivers, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(14.dp))
             }
             if (sorted.isNotEmpty()) LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(sorted, key = { it.driverId }) { d ->
-                    Box(Modifier.width(300.dp)) { DriverLocationCard(d, labels[d.driverId]) { url -> uri.openUri(url) } }
+                    Box(Modifier.width(300.dp).clickable { if (selected != d.driverId) { selected = d.driverId; track = emptyList(); trackLoaded = false } }) {
+                        DriverLocationCard(d, labels[d.driverId], selected = d.driverId == selected) { url -> uri.openUri(url) }
+                    }
                 }
             }
         }
@@ -470,7 +505,7 @@ private fun LocationTab() {
 }
 
 @Composable
-private fun DriverLocationCard(d: DriverLocation, mapLabel: String?, openUrl: (String) -> Unit) {
+private fun DriverLocationCard(d: DriverLocation, mapLabel: String?, selected: Boolean = false, openUrl: (String) -> Unit) {
     val t = strings
     val w = t.workspace
     val (label, color) = when (d.onlineStatus) {
@@ -478,7 +513,8 @@ private fun DriverLocationCard(d: DriverLocation, mapLabel: String?, openUrl: (S
         DriverOnlineStatus.BUSY -> w.onTrip to BrandColors.Royal
         DriverOnlineStatus.OFFLINE -> w.offDuty to MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Card(Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+    Card(Modifier.fillMaxWidth().then(if (selected) Modifier.border(2.dp, BrandColors.Royal, RoundedCornerShape(12.dp)) else Modifier),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

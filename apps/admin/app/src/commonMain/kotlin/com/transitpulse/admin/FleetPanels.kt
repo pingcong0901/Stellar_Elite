@@ -82,29 +82,17 @@ import com.transitpulse.designsystem.strings
 // 司机人事
 // =====================================================================
 
-private fun EmploymentStatus.color() = when (this) {
-    EmploymentStatus.ACTIVE -> BrandColors.Success
-    EmploymentStatus.ON_LEAVE -> BrandColors.Warning
-    EmploymentStatus.RESIGNED -> androidx.compose.ui.graphics.Color.Gray
-}
-
-private fun DriverVerificationStatus.color() = when (this) {
-    DriverVerificationStatus.PENDING -> BrandColors.Warning
-    DriverVerificationStatus.APPROVED -> BrandColors.Success
-    DriverVerificationStatus.REJECTED, DriverVerificationStatus.SUSPENDED -> BrandColors.Danger
-}
-
 private fun AdminDriverRow.docs(f: com.transitpulse.core.i18n.FleetStrings) = listOf(
     f.driverDoc(DriverDocument.LICENSE) to licenseExpiry,
     f.driverDoc(DriverDocument.PSV) to psvExpiry,
 )
 
 @Composable
-internal fun DriversPanel(state: AdminState, model: AdminModel) {
+internal fun DriversPanel(state: AdminState, model: AdminModel, onOpen: (String) -> Unit = {}) {
     val t = strings
     val f = t.fleet
-    var editing by remember { mutableStateOf<AdminDriverRow?>(null) }
     var query by remember { mutableStateOf("") }
+    val stats = if (state.isPlatform) emptyMap() else rememberDriverStats(state.drivers)
     // 顶部搜索栏 → 筛选栏 → 司机列表
     SearchField(query, { query = it }, f.searchDrivers)
     val statuses = DriverVerificationStatus.entries
@@ -122,114 +110,11 @@ internal fun DriversPanel(state: AdminState, model: AdminModel) {
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (list.isEmpty()) item { Text(if (state.loading) t.loading else if (q.isNotEmpty()) t.chat.noResults else t.noDrivers) }
             items(list, key = { it.id }) { driver ->
-                DriverCard(driver, state, model, onEdit = { editing = driver })
+                DriverListCard(driver, stats[driver.id], if (state.isPlatform) state.companyName(driver.profile?.companyId, t) else null) { onOpen(driver.id) }
             }
             state.myCompany?.let { item { Text(f.inviteDriversHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
         }
     }
-    editing?.let { d -> DriverHrDialog(d, model) { editing = null } }
-}
-
-@Composable
-private fun DriverCard(driver: AdminDriverRow, state: AdminState, model: AdminModel, onEdit: () -> Unit) {
-    val t = strings
-    val f = t.fleet
-    val loading = state.loading
-    val jobs = state.upcoming.filter { it.driverId == driver.id }.sortedBy { it.scheduledAt }
-    var showSchedule by remember(driver.id) { mutableStateOf(false) }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(driver.name ?: t.unnamed, fontWeight = FontWeight.SemiBold)
-                driver.employeeNo?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-                    StatusChip(f.employment(driver.employmentStatus), driver.employmentStatus.color())
-                    Text(" ")
-                    StatusChip(t.adminVerification(driver.verificationStatus), driver.verificationStatus.color())
-                }
-            }
-            if (state.isPlatform) state.companyName(driver.profile?.companyId, t)?.let {
-                Text(t.carrier(it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
-            }
-            Text(t.driverContact(driver.profile?.phone, driver.licenseNumber), style = MaterialTheme.typography.bodySmall)
-            ExpiryChips(driver.docs(f))
-            if (!state.isPlatform) {
-                TextButton(onClick = { showSchedule = !showSchedule }) { Text(f.upcomingJobs(jobs.size)) }
-                if (showSchedule) jobs.forEach { o ->
-                    Text("${o.scheduledAt?.shortText() ?: f.noTime}　${f.serviceType(o.serviceType)}　${o.customerName.orEmpty()}　${o.pickupAddress}",
-                        style = MaterialTheme.typography.bodySmall)
-                }
-            }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                when (driver.verificationStatus) {
-                    DriverVerificationStatus.PENDING, DriverVerificationStatus.REJECTED -> {
-                        OutlinedButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.APPROVED) }, enabled = !loading) { Text(t.approve) }
-                        if (driver.verificationStatus == DriverVerificationStatus.PENDING) {
-                            TextButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.REJECTED) }, enabled = !loading) { Text(t.reject) }
-                        }
-                    }
-                    DriverVerificationStatus.APPROVED ->
-                        TextButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.SUSPENDED) }, enabled = !loading) { Text(t.suspend) }
-                    DriverVerificationStatus.SUSPENDED ->
-                        OutlinedButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.APPROVED) }, enabled = !loading) { Text(t.restore) }
-                }
-                if (!state.isPlatform) OutlinedButton(onClick = onEdit, enabled = !loading) { Text(f.editHr) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DriverHrDialog(driver: AdminDriverRow, model: AdminModel, onDismiss: () -> Unit) {
-    val t = strings
-    val f = t.fleet
-    var employeeNo by remember { mutableStateOf(driver.employeeNo.orEmpty()) }
-    var status by remember { mutableStateOf(driver.employmentStatus) }
-    var idNo by remember { mutableStateOf(driver.idNumber.orEmpty()) }
-    var licenseNo by remember { mutableStateOf(driver.licenseNumber.orEmpty()) }
-    var licenseClass by remember { mutableStateOf(driver.licenseClass.orEmpty()) }
-    var licenseExpiry by remember { mutableStateOf(driver.licenseExpiry?.toString().orEmpty()) }
-    var psvExpiry by remember { mutableStateOf(driver.psvExpiry?.toString().orEmpty()) }
-    var joined by remember { mutableStateOf(driver.joinedOn?.toString().orEmpty()) }
-    var emergency by remember { mutableStateOf(driver.emergencyContact.orEmpty()) }
-    var note by remember { mutableStateOf(driver.hrNote.orEmpty()) }
-    val originalOrg = OrgAssignment(driver.departmentId, driver.branchId)
-    var org by remember { mutableStateOf(originalOrg) }
-    val orgData = rememberOrg()
-    val advanced: AdvancedRepository = koinInject()
-    val datesOk = listOf(licenseExpiry, psvExpiry, joined).all { it.isValidDateOrBlank() }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("${f.editHr} · ${driver.name ?: t.unnamed}") },
-        text = {
-            Column(Modifier.heightIn(max = 540.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChipRow(EmploymentStatus.entries, status, { f.employment(it) }) { status = it }
-                FormField(f.employeeNo, employeeNo, { employeeNo = it })
-                FormField(f.idNumber, idNo, { idNo = it })
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FormField(f.licenseNumber, licenseNo, { licenseNo = it }, Modifier.weight(1.4f))
-                    FormField(f.licenseClass, licenseClass, { licenseClass = it }, Modifier.weight(1f))
-                }
-                DateField(f.licenseExpiry, licenseExpiry) { licenseExpiry = it }
-                DateField(f.psvExpiry, psvExpiry) { psvExpiry = it }
-                DateField(f.joinedOn, joined) { joined = it }
-                OrgAssignFields(orgData, org) { org = it }
-                FormField(f.emergencyContact, emergency, { emergency = it })
-                FormField(f.hrNote, note, { note = it }, singleLine = false)
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = datesOk, onClick = {
-                model.saveDriverHr(driver.id, DriverHrUpdate(
-                    employeeNo = employeeNo.trim().ifEmpty { null }, employmentStatus = status, idNumber = idNo.trim().ifEmpty { null },
-                    licenseNumber = licenseNo.trim().ifEmpty { null }, licenseClass = licenseClass.trim().ifEmpty { null },
-                    licenseExpiry = parseDateOrNull(licenseExpiry), psvExpiry = parseDateOrNull(psvExpiry), joinedOn = parseDateOrNull(joined),
-                    emergencyContact = emergency.trim().ifEmpty { null }, hrNote = note.trim().ifEmpty { null },
-                ), onDismiss) { if (org != originalOrg) advanced.assignDriver(driver.id, org) }
-            }) { Text(t.save) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
-    )
 }
 
 @Composable
@@ -243,22 +128,14 @@ private fun DateField(label: String, value: String, modifier: Modifier = Modifie
 // 车辆车队
 // =====================================================================
 
-private fun FleetStatus.color() = when (this) {
-    FleetStatus.ACTIVE -> BrandColors.Success
-    FleetStatus.MAINTENANCE -> BrandColors.Warning
-    FleetStatus.RETIRED -> androidx.compose.ui.graphics.Color.Gray
-}
-
 private fun Vehicle.docs(f: com.transitpulse.core.i18n.FleetStrings) = documents().map { (d, date) -> f.vehicleDoc(d) to date }
 
 @Composable
-internal fun VehiclesPanel(state: AdminState, model: AdminModel, creating: Boolean, onCreating: (Boolean) -> Unit) {
+internal fun VehiclesPanel(state: AdminState, model: AdminModel, onOpen: (String) -> Unit) {
     val t = strings
     val f = t.fleet
-    var editing by remember { mutableStateOf<Vehicle?>(null) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableIntStateOf(0) }
-    var maintenanceOf by remember { mutableStateOf<Vehicle?>(null) }
     val warnings = state.vehicles.filter { it.fleetStatus != FleetStatus.RETIRED }.sumOf { v ->
         v.documents().count { (_, d) -> expiryLevel(d)?.let { it != ExpiryLevel.OK } == true }
     }
@@ -278,112 +155,13 @@ internal fun VehiclesPanel(state: AdminState, model: AdminModel, creating: Boole
     RefreshableBox({ model.loadFleet() }, Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (list.isEmpty()) item { Text(if (state.loading) t.loading else if (q.isNotEmpty() || filter != 0) t.chat.noResults else f.noVehicles) }
-        items(list, key = { it.id }) { v ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(v.plateNumber, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        Text("${v.brand} ${v.model}${v.color?.let { " · $it" } ?: ""}", modifier = Modifier.weight(1f))
-                        StatusChip(f.fleetStatus(v.fleetStatus), v.fleetStatus.color())
-                    }
-                    Text(listOf(t.vehicleClass(v.vehicleClass), f.vehicleSummary(v.seats, v.year, v.odometerKm)).filter { it.isNotBlank() }.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall)
-                    state.driverName(v.driverId)?.let { Text("${f.defaultDriver}：$it", style = MaterialTheme.typography.bodySmall) }
-                    ExpiryChips(v.docs(f))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(onClick = { editing = v }, enabled = !state.loading) { Text(t.edit) }
-                        if (LocalEntitlements.current.allows(Feature.MAINTENANCE)) {
-                            TextButton(onClick = { maintenanceOf = v; model.loadMaintenance(v.id) }) { Text(f.maintenance) }
-                        } else {
-                            Text("🔒 " + strings.workspace.lockedFeature(Feature.MAINTENANCE), style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.align(Alignment.CenterVertically))
-                        }
-                    }
-                }
-            }
-        }
+        items(list, key = { it.id }) { v -> VehicleListCard(v, state) { onOpen(v.id) } }
     }
     }
-    if (creating || editing != null) {
-        VehicleDialog(editing, state, model) { onCreating(false); editing = null }
-    }
-    maintenanceOf?.let { v -> MaintenanceDialog(v, state, model) { maintenanceOf = null } }
 }
 
 @Composable
-private fun VehicleDialog(vehicle: Vehicle?, state: AdminState, model: AdminModel, onDismiss: () -> Unit) {
-    val t = strings
-    val f = t.fleet
-    val companyId = state.companyId ?: return
-    var plate by remember { mutableStateOf(vehicle?.plateNumber.orEmpty()) }
-    var brand by remember { mutableStateOf(vehicle?.brand.orEmpty()) }
-    var modelName by remember { mutableStateOf(vehicle?.model.orEmpty()) }
-    var color by remember { mutableStateOf(vehicle?.color.orEmpty()) }
-    var cls by remember { mutableStateOf(vehicle?.vehicleClass ?: VehicleClass.BUSINESS_VAN) }
-    var status by remember { mutableStateOf(vehicle?.fleetStatus ?: FleetStatus.ACTIVE) }
-    var driverId by remember { mutableStateOf(vehicle?.driverId) }
-    var seats by remember { mutableStateOf(vehicle?.seats?.toString().orEmpty()) }
-    var year by remember { mutableStateOf(vehicle?.year?.toString().orEmpty()) }
-    var roadTax by remember { mutableStateOf(vehicle?.roadTaxExpiry?.toString().orEmpty()) }
-    var insurance by remember { mutableStateOf(vehicle?.insuranceExpiry?.toString().orEmpty()) }
-    var permitNo by remember { mutableStateOf(vehicle?.permitNo.orEmpty()) }
-    var permit by remember { mutableStateOf(vehicle?.permitExpiry?.toString().orEmpty()) }
-    var inspection by remember { mutableStateOf(vehicle?.inspectionExpiry?.toString().orEmpty()) }
-    var odometer by remember { mutableStateOf(vehicle?.odometerKm?.toString().orEmpty()) }
-    var note by remember { mutableStateOf(vehicle?.note.orEmpty()) }
-    val originalOrg = OrgAssignment(vehicle?.departmentId, vehicle?.branchId)
-    var org by remember { mutableStateOf(originalOrg) }
-    val orgData = rememberOrg()
-    val advanced: AdvancedRepository = koinInject()
-    val datesOk = listOf(roadTax, insurance, permit, inspection).all { it.isValidDateOrBlank() }
-    val drivers = state.drivers.filter { it.employmentStatus != EmploymentStatus.RESIGNED }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (vehicle == null) f.newVehicle else "${f.editVehicle} ${vehicle.plateNumber}") },
-        text = {
-            Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FormField(f.plateNumber, plate, { plate = it.uppercase() })
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FormField(f.brand, brand, { brand = it }, Modifier.weight(1f))
-                    FormField(f.model, modelName, { modelName = it }, Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FormField(f.color, color, { color = it }, Modifier.weight(1f))
-                    FormField(f.seats, seats, { seats = it.digitsInput().take(2) }, Modifier.weight(1f), KeyboardType.Number)
-                    FormField(f.year, year, { year = it.digitsInput().take(4) }, Modifier.weight(1f), KeyboardType.Number)
-                }
-                ChipRow(VehicleClass.entries, cls, { t.vehicleClass(it) }) { cls = it }
-                ChipRow(FleetStatus.entries, status, { f.fleetStatus(it) }) { status = it }
-                OrgAssignFields(orgData, org) { org = it }
-                Text(f.defaultDriver, style = MaterialTheme.typography.titleSmall)
-                ChipRow(listOf<String?>(null) + drivers.map { it.id }, driverId, { id -> id?.let { state.driverName(it) ?: t.unnamed } ?: f.none }) { driverId = it }
-                DateField(f.expiryField(f.vehicleDoc(com.transitpulse.core.model.VehicleDocument.ROAD_TAX)), roadTax) { roadTax = it }
-                DateField(f.expiryField(f.vehicleDoc(com.transitpulse.core.model.VehicleDocument.INSURANCE)), insurance) { insurance = it }
-                FormField(f.permitNo, permitNo, { permitNo = it })
-                DateField(f.expiryField(f.vehicleDoc(com.transitpulse.core.model.VehicleDocument.PERMIT)), permit) { permit = it }
-                DateField(f.expiryField(f.vehicleDoc(com.transitpulse.core.model.VehicleDocument.INSPECTION)), inspection) { inspection = it }
-                FormField(f.odometer, odometer, { odometer = it.digitsInput() }, keyboard = KeyboardType.Number)
-                FormField(f.note, note, { note = it }, singleLine = false)
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = datesOk && plate.isNotBlank() && brand.isNotBlank() && modelName.isNotBlank(), onClick = {
-                model.saveVehicle(FleetRepository.VehicleForm(
-                    id = vehicle?.id, companyId = companyId, plateNumber = plate.trim(), brand = brand.trim(), model = modelName.trim(),
-                    color = color.trim().ifEmpty { null }, vehicleClass = cls, fleetStatus = status, driverId = driverId,
-                    seats = seats.toIntOrNull(), year = year.toIntOrNull(),
-                    roadTaxExpiry = parseDateOrNull(roadTax), insuranceExpiry = parseDateOrNull(insurance),
-                    permitNo = permitNo.trim().ifEmpty { null }, permitExpiry = parseDateOrNull(permit),
-                    inspectionExpiry = parseDateOrNull(inspection), odometerKm = odometer.toIntOrNull(), note = note.trim().ifEmpty { null },
-                ), onDismiss) { saved -> if (org != originalOrg) advanced.assignVehicle(saved.id, org) }
-            }) { Text(t.save) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
-    )
-}
-
-@Composable
-private fun MaintenanceDialog(vehicle: Vehicle, state: AdminState, model: AdminModel, onDismiss: () -> Unit) {
+internal fun MaintenanceDialog(vehicle: Vehicle, state: AdminState, model: AdminModel, onDismiss: () -> Unit) {
     val t = strings
     val f = t.fleet
     val companyId = vehicle.companyId ?: state.companyId ?: return

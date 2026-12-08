@@ -233,6 +233,14 @@ class AdminModel(
         loadFleetNow()
     }
 
+    fun saveVehicleProfile(vehicleId: String, u: com.transitpulse.core.model.VehicleProfileUpdate, onDone: () -> Unit,
+                           afterSave: suspend () -> Unit = {}) = launchCatching {
+        fleet.updateVehicleProfile(vehicleId, u)
+        afterSave()
+        onDone()
+        loadFleetNow()
+    }
+
     fun loadMaintenance(vehicleId: String) = launchCatching {
         val list = fleet.maintenance(vehicleId)
         _state.update { it.copy(maintenance = it.maintenance + (vehicleId to list)) }
