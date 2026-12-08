@@ -10,7 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
@@ -141,7 +140,9 @@ private fun NativePickerSheet(
 /** iOS：原生 UISwitch。 */
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-actual fun PlatformSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean, backdrop: androidx.compose.ui.graphics.Color) {
+actual fun PlatformSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean, onCard: Boolean) {
+    // 卡片上：原生开关的透明处会露出画布下层，改用 Compose 画的 iOS 样式开关
+    if (onCard) { IosStyleSwitch(checked, onCheckedChange, enabled); return }
     val switchSize = remember {
         UISwitch().apply { sizeToFit() }.bounds.useContents { size.width.toFloat() to size.height.toFloat() }
     }
@@ -163,8 +164,6 @@ actual fun PlatformSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, 
         update = { sw ->
             if (sw.on != checked) sw.setOn(checked, animated = true)
             sw.enabled = enabled
-            // 在彩色卡片上时用卡片实际颜色填满外框，避免透明处露出画布下层的黑色
-            if (backdrop.isSpecified) sw.backgroundColor = UIColor(red = backdrop.red.toDouble(), green = backdrop.green.toDouble(), blue = backdrop.blue.toDouble(), alpha = 1.0)
         },
         properties = UIKitInteropProperties(interactionMode = UIKitInteropInteractionMode.NonCooperative, isNativeAccessibilityEnabled = true),
     )

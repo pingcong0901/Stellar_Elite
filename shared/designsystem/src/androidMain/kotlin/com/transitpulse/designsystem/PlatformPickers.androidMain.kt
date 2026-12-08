@@ -13,5 +13,5 @@ actual fun PlatformTimePicker(title: String, initial: LocalTime?, onPick: (Local
     MaterialTimePicker(title, initial, onPick, onDismiss)
 
 @Composable
-actual fun PlatformSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean, backdrop: androidx.compose.ui.graphics.Color) =
+actual fun PlatformSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean, onCard: Boolean) =
     MaterialSwitch(checked, onCheckedChange, enabled)
