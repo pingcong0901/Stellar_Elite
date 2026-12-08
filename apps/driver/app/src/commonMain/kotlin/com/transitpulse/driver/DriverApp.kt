@@ -106,6 +106,7 @@ import com.transitpulse.designsystem.AccessGatePrompts
 import com.transitpulse.designsystem.AlertAction
 import com.transitpulse.designsystem.PlatformAlert
 import com.transitpulse.designsystem.PlatformSwitch
+import androidx.compose.ui.graphics.compositeOver
 import com.transitpulse.designsystem.LocalAccessGate
 import com.transitpulse.designsystem.rememberAccessGate
 import com.transitpulse.core.data.VerificationRepository
@@ -270,9 +271,12 @@ private fun DriverHomeTab(state: DriverHomeState, model: DriverHomeModel, locati
 @Composable
 private fun DutyCard(state: DriverHomeState, locationDenied: Boolean, model: DriverHomeModel) {
     val w = strings.workspace
+    val cardColor = if (state.onDuty) BrandColors.Success.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant
+    // 卡片半透明，叠在页面底色上才是实际看到的颜色；传给原生开关填底，iOS 上不再露出黑框
+    val switchBackdrop = cardColor.compositeOver(MaterialTheme.colorScheme.background)
     Card(
         Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = if (state.onDuty) BrandColors.Success.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -284,7 +288,7 @@ private fun DutyCard(state: DriverHomeState, locationDenied: Boolean, model: Dri
                 // 下班随时可以；上班要先完成认证
                 PlatformSwitch(checked = state.onDuty, enabled = !state.loading, onCheckedChange = { on ->
                     if (on) gate.run { model.setDuty(true) } else model.setDuty(false)
-                })
+                }, backdrop = switchBackdrop)
             }
             Text(w.dutyHint, style = MaterialTheme.typography.bodySmall)
             if (state.onDuty && locationDenied) Text(w.locationDenied, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

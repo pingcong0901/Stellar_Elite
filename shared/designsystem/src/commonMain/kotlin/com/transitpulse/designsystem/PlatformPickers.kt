@@ -31,9 +31,17 @@ expect fun PlatformDatePicker(title: String, initial: LocalDate?, onPick: (Local
 @Composable
 expect fun PlatformTimePicker(title: String, initial: LocalTime?, onPick: (LocalTime) -> Unit, onDismiss: () -> Unit)
 
-/** 开关。 */
+/**
+ * 开关。[backdrop]：开关所在处的底色（放在彩色卡片上时传入卡片实际颜色）。
+ * iOS 原生开关在 Compose 画布下层，透明处会露出黑色方块，用这个颜色填满开关外框。
+ */
 @Composable
-expect fun PlatformSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true)
+expect fun PlatformSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+    backdrop: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
+)
 
 internal fun LocalDate.utcMillis() = atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
 internal fun Long.utcDate() = Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.UTC).date
