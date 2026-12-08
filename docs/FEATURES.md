@@ -8,7 +8,7 @@
 > - **🔒UI** = 目前只在界面上限制，如要严格收费，需补数据库限制；
 > - **全部套餐** = 现在不受套餐限制，所有已开通的公司都能用。将来可以考虑把它们放进套餐或加购（见第 9 节）。
 
-最后更新：2026-12-05（聊天开放到全平台）
+最后更新：2026-12-08（司机端当前任务卡片、客户 WhatsApp / 微信号）
 
 ---
 
@@ -109,7 +109,7 @@
 - OCR 每人每天最多 30 次（`consume_ocr_quota`）。
 
 ### 3.3 订单台账与调度（后台端）
-- 新建 / 整单修改订单（`save_booking`），字段包括：客户、电话、人数、行李、航班、服务类型（接送机 / 包车 / 跨境等）、包车时长、跨境、约定价格与币种、备注。
+- 新建 / 整单修改订单（`save_booking`），字段包括：客户、电话、WhatsApp 号码、微信号、人数、行李、航班、服务类型（接送机 / 包车 / 跨境等）、包车时长、跨境、约定价格与币种、备注。
 - 派车：选司机 + 车辆（`assign_booking`），可以改派、撤回（`unassign_booking`）、取消。
 - 订单页：
   - 右上角日期区间菜单与导出菜单（Excel / CSV）；
@@ -316,7 +316,7 @@
 - 「我」页：只有顶部个人卡片用卡片，其余分组直接排列，同组之间用分隔线。
 - 设置是子页面（不是弹窗）：语言、主题用原生分段控件（iOS `UISegmentedControl`）；各分组之间、同组的开关之间用分隔线分开。
 - 输入框统一胶囊形（`CapsuleTextField`，多行为大圆角）。
-- 原生优先：iOS 用 UIKit 控件（底部栏 `UITabBar`、分段筛选、开关 `UISwitch`、搜索栏 `UISearchBar`、菜单 `UIMenu`、按钮、日期 / 时间选择、提示框）；Android 用 Material 3（Google 官方原生设计）与系统 `PopupMenu`；桌面用 Material。
+- 原生优先：iOS 用 UIKit 控件（底部栏 `UITabBar`、分段筛选、开关 `UISwitch`（放在彩色 / 半透明卡片上的开关，如司机端上下班开关，改用 Compose 画的 iOS 样式开关 `IosStyleSwitch`，避免露出黑 / 白方块）、搜索栏 `UISearchBar`、菜单 `UIMenu`、按钮、日期 / 时间选择、提示框）；Android 用 Material 3（Google 官方原生设计）与系统 `PopupMenu`；桌面用 Material。
 
 ### 3.18 首页订单进度（后台端）
 - RPC `company_trip_progress()`：本公司已派车、进行中（与完成 3 分钟内）的订单；受限管理者只看本分行（`branch_visible`）；平台管理员不看（不看司机位置）。
@@ -380,7 +380,7 @@
   - 推进行程状态；
   - 填写里程与费用（行程台账）。
 - **财务**：自己的行程收入统计；提交费用报销（需要公司有 `finance_ledger`）。
-- **我的**：顶部卡片（圆形头像、昵称、所属公司、ID，可修改 ID）、KYC 认证、企业、排班表（需要公司有 `driver_schedule`）、隐私（手机号查找开关 / 黑名单）、设置、权限管理、协议与联系我们、隐私与个人资料。
+- **我的**：顶部卡片（圆形头像、昵称、所属公司、ID，可修改 ID；点卡片进入个人资料）、认证（KYC、驾照与紧急联系人）、企业（加入 / 更换公司）、排班表（需要公司有 `driver_schedule`）、隐私（手机号查找开关 / 黑名单）、设置、权限管理、协议与联系我们、隐私与个人资料。
 
 ---
 
@@ -413,7 +413,7 @@
 | Supabase（Postgres + Auth + Storage + Realtime） | 全部数据与权限 | 客户端只用 anon key |
 | Edge Function `ocr-document` | 证件识别（Google Cloud Vision） | `GOOGLE_CLOUD_API_KEY`（Supabase Secrets） |
 | Edge Function `places` | 地点搜索、周边地点 | 同上 |
-| Edge Function `static-map` | 静态地图图片（聊天位置） | 同上 |
+| Edge Function `static-map` | 静态地图图片（聊天位置、桌面版定位页与司机轨迹） | 同上 |
 | Edge Function `company-api` | 企业开放 API | 只校验 API 密钥哈希 |
 | Edge Function `privacy-purge` | 注销收尾：删除存储文件、停用登录账号（只限平台管理员调用） | 函数内部用 service_role（不下发客户端） |
 | pg_cron `purge-expired-data` | 每天清理超过保存期限的资料 | — |
@@ -440,7 +440,7 @@
 - 聊天文件上限暂定 50MB（原计划 2GB，需要更高的存储方案）。
 - 离线待发讯息只保存在内存里，App 被关闭后会丢失。
 - 腾讯云人脸核身（KYC 活体）：等腾讯云申请批准后接入。
-- 生产环境已同步到迁移 `20261219000100_legal_v1_3.sql`，Edge Functions（`ocr-document`、`places`、`static-map`、`company-api`、`privacy-purge`、`trtc-usersig`、`push-dispatch`）已部署，pg_cron `purge-expired-data` 已排程（2026-12-05）。GitHub 仓库尚未设置 `SUPABASE_ACCESS_TOKEN` Secret，所以推送时的自动部署会跳过。
+- 生产环境已同步到迁移 `20261225000000_order_customer_contacts.sql`（2026-12-08），Edge Functions（`ocr-document`、`places`、`static-map`、`company-api`、`privacy-purge`、`trtc-usersig`、`push-dispatch`）已部署，pg_cron `purge-expired-data`、`purge-location-track`、`purge_chat_lifecycle` 已排程；推送后工作流「部署 Edge Functions」自动部署函数。
 - 客户端（乘客端）：已有下单功能，但第一阶段不发布；以后只能做「企业专属入口」。
 - 推送已在生产环境配置（2026-12-06：`push_config`、Edge Function `push-dispatch`、Supabase Secrets `FCM_SERVICE_ACCOUNT` / `APNS_*`、GitHub 变量 Firebase 标识与 `IOS_PUSH_ENABLED`）；旧安装包没有推送，需更新到之后的版本。来电推送是普通通知（未接 iOS CallKit / VoIP 推送），App 被系统杀掉时点通知进入 App 后再接听。
 - 登录只有邮箱 + 密码，没有手机短信验证码。
