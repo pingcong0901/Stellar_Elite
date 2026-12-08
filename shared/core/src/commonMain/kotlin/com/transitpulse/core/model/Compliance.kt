@@ -38,6 +38,29 @@ object ExternalLinks {
         return "https://www.google.com/maps/dir/?api=1&destination=${UrlText.encode(destination)}"
     }
 
+    /** 三种地图应用的导航链接（经纬度优先，没有就用地址）。 */
+    enum class MapApp { GOOGLE, APPLE, WAZE }
+
+    fun navigateWith(app: MapApp, address: String?, lat: Double? = null, lng: Double? = null): String? {
+        val hasPoint = lat != null && lng != null
+        if (!hasPoint && address.isNullOrBlank()) return null
+        val q = if (hasPoint) "$lat,$lng" else UrlText.encode(address!!.trim())
+        return when (app) {
+            MapApp.GOOGLE -> "https://www.google.com/maps/dir/?api=1&destination=$q"
+            MapApp.APPLE -> "https://maps.apple.com/?daddr=$q"
+            MapApp.WAZE -> if (hasPoint) "https://waze.com/ul?ll=$q&navigate=yes" else "https://waze.com/ul?q=$q&navigate=yes"
+        }
+    }
+
+    /** WhatsApp 聊天链接；号码不像手机号时返回 null。 */
+    fun whatsapp(number: String): String? {
+        val digits = number.filter { it.isDigit() }
+        return if (digits.length in 8..15) "https://wa.me/$digits" else null
+    }
+
+    /** 打开微信（微信不支持按微信号直接打开对话，先复制再到微信里搜索）。 */
+    const val WECHAT_APP = "weixin://"
+
     /** 马来西亚 / 新加坡紧急电话。 */
     const val EMERGENCY_MY = "999"
 }

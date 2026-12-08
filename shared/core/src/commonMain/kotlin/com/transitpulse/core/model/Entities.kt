@@ -142,6 +142,9 @@ data class Order(
     @SerialName("service_type") val serviceType: ServiceType = ServiceType.TRANSFER,
     @SerialName("customer_name") val customerName: String? = null,
     @SerialName("customer_phone") val customerPhone: String? = null,
+    /** 客户 WhatsApp 号码（为空时司机端退回用客户电话）。 */
+    @SerialName("customer_whatsapp") val customerWhatsapp: String? = null,
+    @SerialName("customer_wechat") val customerWechat: String? = null,
     val pax: Int? = null,
     val luggage: Int? = null,
     @SerialName("flight_no") val flightNo: String? = null,
@@ -178,6 +181,9 @@ data class Order(
 
     /** 显示用的客户名称。 */
     val customerLabel: String? get() = customerName
+
+    /** 联系客户用的 WhatsApp 号码：单独填的优先，否则用客户电话。 */
+    val whatsappNumber: String? get() = customerWhatsapp?.takeIf { it.isNotBlank() } ?: customerPhone?.takeIf { it.isNotBlank() }
 }
 
 /** 乘客下单请求，对应 RPC public.create_order 的参数。 */

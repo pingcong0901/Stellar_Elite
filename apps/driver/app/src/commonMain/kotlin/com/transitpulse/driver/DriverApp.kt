@@ -114,6 +114,9 @@ import com.transitpulse.core.model.MyVerificationStatus
 import androidx.compose.runtime.CompositionLocalProvider
 import com.transitpulse.designsystem.strings
 import com.transitpulse.designsystem.StatusChip
+import com.transitpulse.designsystem.shortText
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import com.transitpulse.designsystem.TransitPulseAppShell
 import com.transitpulse.designsystem.BrandColors
 import org.koin.compose.koinInject
@@ -235,6 +238,14 @@ private fun DriverHomeTab(state: DriverHomeState, model: DriverHomeModel, locati
             item { JoinCompanyCard(state.loading, changing = false, onJoin = model::joinCompany) }
         } else if (company != null) {
             if (!company.serviceActive) item { Text(t.companyPaused, color = MaterialTheme.colorScheme.error) }
+        }
+        // 当前任务：进行中的优先，否则最早一单未上车的
+        val current = if (approved) state.jobs.firstOrNull { it.status == OrderStatus.IN_PROGRESS }
+            ?: state.jobs.firstOrNull { it.status in setOf(OrderStatus.ASSIGNED, OrderStatus.DRIVER_ARRIVING, OrderStatus.DRIVER_ARRIVED) }
+            else null
+        if (current != null) {
+            item { Text(f.currentTask, style = MaterialTheme.typography.titleMedium) }
+            item(key = "current-" + current.id) { CurrentTaskCard(current, state.loading, model) }
         }
         if (company != null && state.shifts.isNotEmpty()) {
             item { Text(w.mySchedule, style = MaterialTheme.typography.titleMedium) }
@@ -522,6 +533,93 @@ private fun MyDriverDetailsScreen(state: DriverHomeState, model: DriverHomeModel
                 ), onBack)
             })
             BottomBarSpacer()
+        }
+    }
+}
+
+/**
+ * 当前任务卡片：客户、WhatsApp（跳转）、微信号（复制 + 打开微信）、上车 / 目的地（Google Maps / Apple Maps / Waze），
+ * 底部横条滑块：未上车 → 任务中 → 已下车。
+ */
+@Composable
+private fun CurrentTaskCard(job: Order, loading: Boolean, model: DriverHomeModel) {
+    val t = strings
+    val f = t.fleet
+    val uri = LocalUriHandler.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var notice by remember(job.id) { mutableStateOf<String?>(null) }
+    val onTrip = job.status == OrderStatus.IN_PROGRESS
+    val stateColor = if (onTrip) BrandColors.Success else BrandColors.Warning
+    fun open(link: String?) { if (link != null) runCatching { uri.openUri(link) } }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(job.customerLabel ?: "—", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(listOfNotNull(job.orderNo, job.scheduledAt?.shortText(), job.flightNo).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                StatusChip(if (onTrip) f.onTrip else f.notBoarded, stateColor)
+            }
+            job.whatsappNumber?.let { wa ->
+                ContactRow("WhatsApp", wa) {
+                    ExternalLinks.whatsapp(wa)?.let { link -> TextButton(onClick = { open(link) }) { Text(f.openWhatsapp) } }
+                }
+            }
+            job.customerWechat?.takeIf { it.isNotBlank() }?.let { wx ->
+                ContactRow(f.customerWechat, wx) {
+                    IconButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(wx)); notice = f.copied }) {
+                        Icon(com.transitpulse.designsystem.AppIcons.Copy, contentDescription = f.copy, modifier = Modifier.size(20.dp))
+                    }
+                    TextButton(onClick = {
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(wx))
+                        notice = f.wechatCopiedHint
+                        open(ExternalLinks.WECHAT_APP)
+                    }) { Text(f.openWechat) }
+                }
+            }
+            notice?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = BrandColors.Success) }
+            HorizontalDivider()
+            AddressBlock(f.pickupLabel, job.pickupAddress, job.pickupLat, job.pickupLng, ::open)
+            if (job.dropoffAddress.isNotBlank() || job.dropoffLat != null)
+                AddressBlock(f.dropoffLabel, job.dropoffAddress, job.dropoffLat, job.dropoffLng, ::open)
+            com.transitpulse.designsystem.SlideToConfirm(
+                label = if (onTrip) f.slideToFinish else f.slideToStart,
+                color = if (onTrip) BrandColors.Danger else BrandColors.Success,
+                loading = loading,
+                resetKey = job.status,
+                onConfirm = { if (onTrip) model.finishTrip(job) else model.startTrip(job) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ContactRow(label: String, value: String, actions: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.bodyLarge)
+        }
+        actions()
+    }
+}
+
+/** 一个地址 + 三个导航按钮。 */
+@Composable
+private fun AddressBlock(label: String, address: String, lat: Double?, lng: Double?, open: (String?) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(address.ifBlank { "—" }, style = MaterialTheme.typography.bodyLarge)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(ExternalLinks.MapApp.GOOGLE to "Google Maps", ExternalLinks.MapApp.APPLE to "Apple Maps", ExternalLinks.MapApp.WAZE to "Waze")
+                .forEach { (app, name) ->
+                    val link = ExternalLinks.navigateWith(app, address, lat, lng)
+                    OutlinedButton(onClick = { open(link) }, enabled = link != null,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+                        Text(name, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
         }
     }
 }

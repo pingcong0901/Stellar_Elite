@@ -69,6 +69,10 @@ class OrderRepository(private val supabase: SupabaseClient) {
     suspend fun advanceStatus(orderId: String, next: OrderStatus): Order =
         supabase.postgrest.rpc(Db.RPC_ADVANCE_ORDER, AdvanceParams(orderId, next)).decodeAs()
 
+    /** 司机：乘客已上车（未上车的任何阶段一步变为任务中）。 */
+    suspend fun startTrip(orderId: String): Order =
+        supabase.postgrest.rpc("driver_start_trip", StartTripParams(orderId)).decodeAs()
+
     // ---------- 实时 ----------
 
     /** 订阅单个订单的变更（司机接单、状态推进等），三端都可用来刷新界面。 */
@@ -88,6 +92,9 @@ class OrderRepository(private val supabase: SupabaseClient) {
         @SerialName("p_order_id") val orderId: String,
         @SerialName("p_reason") val reason: String?,
     )
+
+    @Serializable
+    private data class StartTripParams(@SerialName("p_order_id") val orderId: String)
 
     @Serializable
     private data class AdvanceParams(

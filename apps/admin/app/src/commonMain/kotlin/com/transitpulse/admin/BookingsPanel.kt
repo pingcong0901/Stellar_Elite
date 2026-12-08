@@ -182,6 +182,10 @@ private fun BookingEditDialog(order: Order?, state: AdminState, model: AdminMode
     var service by remember { mutableStateOf(init?.serviceType ?: ServiceType.AIRPORT_PICKUP) }
     var customer by remember { mutableStateOf(init?.customerName.orEmpty()) }
     var phone by remember { mutableStateOf(init?.customerPhone.orEmpty()) }
+    var whatsapp by remember { mutableStateOf(init?.customerWhatsapp.orEmpty()) }
+    var wechat by remember { mutableStateOf(init?.customerWechat.orEmpty()) }
+    val whatsappOk = whatsapp.isBlank() || Regex("^\\+?[0-9]{8,15}$").matches(whatsapp.filter { it.isDigit() || it == '+' })
+    val wechatOk = wechat.isBlank() || Regex("^[A-Za-z0-9_-]{5,40}$").matches(wechat.trim())
     var pax by remember { mutableStateOf(init?.pax?.toString().orEmpty()) }
     var luggage by remember { mutableStateOf(init?.luggage?.toString().orEmpty()) }
     var flight by remember { mutableStateOf(init?.flightNo.orEmpty()) }
@@ -201,7 +205,7 @@ private fun BookingEditDialog(order: Order?, state: AdminState, model: AdminMode
     var internal by remember { mutableStateOf(init?.internalNote.orEmpty()) }
     val scheduled = parseLocalDateTime(date, time)
     val currency = state.cities.firstOrNull { it.code == city }?.currency?.name.orEmpty()
-    val valid = customer.isNotBlank() && pickup.isNotBlank() && city.isNotBlank() && scheduled.isSuccess
+    val valid = customer.isNotBlank() && pickup.isNotBlank() && city.isNotBlank() && scheduled.isSuccess && whatsappOk && wechatOk
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -214,6 +218,13 @@ private fun BookingEditDialog(order: Order?, state: AdminState, model: AdminMode
                 }
                 FormField(f.customerName, customer, { customer = it })
                 FormField(f.customerPhone, phone, { phone = it }, keyboard = KeyboardType.Phone)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FormField(f.customerWhatsapp, whatsapp, { whatsapp = it.filter { c -> c.isDigit() || c in "+ -" }.take(20) },
+                        Modifier.weight(1f), KeyboardType.Phone)
+                    FormField(f.customerWechat, wechat, { wechat = it.filter { c -> !c.isWhitespace() }.take(40) }, Modifier.weight(1f))
+                }
+                if (!whatsappOk) Text(f.whatsappInvalid, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (!wechatOk) Text(f.wechatInvalid, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FormField(f.pax, pax, { pax = it.digitsInput().take(2) }, Modifier.weight(1f), KeyboardType.Number)
                     FormField(f.luggage, luggage, { luggage = it.digitsInput().take(2) }, Modifier.weight(1f), KeyboardType.Number)
@@ -253,6 +264,8 @@ private fun BookingEditDialog(order: Order?, state: AdminState, model: AdminMode
             TextButton(enabled = valid, onClick = {
                 val input = BookingInput(
                     serviceType = service, customerName = customer.trim(), customerPhone = phone.trim().ifEmpty { null },
+                    customerWhatsapp = whatsapp.filter { it.isDigit() || it == '+' }.ifEmpty { null },
+                    customerWechat = wechat.trim().ifEmpty { null },
                     pax = pax.toIntOrNull(), luggage = luggage.toIntOrNull(), flightNo = flight.trim().ifEmpty { null },
                     pickupAddress = pickup.trim(), dropoffAddress = dropoff.trim().ifEmpty { null },
                     scheduledAt = scheduled.getOrNull(), vehicleClass = cls, cityCode = city,

@@ -137,6 +137,18 @@ class DriverHomeModel(
         refreshNow()
     }
 
+    /** 当前任务滑块：未上车 → 任务中（中间的“出发 / 到达”一起推进）。 */
+    fun startTrip(order: Order) = launchCatching {
+        orders.startTrip(order.id)
+        refreshNow()
+    }
+
+    /** 当前任务滑块：任务中 → 已下车（完成）。 */
+    fun finishTrip(order: Order) = launchCatching {
+        orders.advanceStatus(order.id, OrderStatus.COMPLETED)
+        refreshNow()
+    }
+
     fun saveTrip(order: Order, record: TripRecordInput) = launchCatching {
         fleet.saveTripRecord(order.id, record)
         refreshNow()

@@ -125,4 +125,18 @@ class ComplianceTest {
         assertTrue(owner.copy(companyRole = null).isCompanyOwner)     // 迁移前的旧数据
         assertEquals(CompanyRole.MANAGER, json.decodeFromString<StaffMember>("""{"id":"m","email":"m@x"}""").companyRole)
     }
+
+    @Test
+    fun mapAppLinksAndWhatsapp() {
+        assertEquals("https://www.google.com/maps/dir/?api=1&destination=3.1,101.6",
+            ExternalLinks.navigateWith(ExternalLinks.MapApp.GOOGLE, "KLCC", 3.1, 101.6))
+        assertEquals("https://maps.apple.com/?daddr=KLCC%20Tower",
+            ExternalLinks.navigateWith(ExternalLinks.MapApp.APPLE, "KLCC Tower"))
+        assertEquals("https://waze.com/ul?ll=3.1,101.6&navigate=yes",
+            ExternalLinks.navigateWith(ExternalLinks.MapApp.WAZE, null, 3.1, 101.6))
+        assertEquals("https://waze.com/ul?q=KLIA&navigate=yes", ExternalLinks.navigateWith(ExternalLinks.MapApp.WAZE, "KLIA"))
+        assertEquals(null, ExternalLinks.navigateWith(ExternalLinks.MapApp.GOOGLE, " "))
+        assertEquals("https://wa.me/60123456789", ExternalLinks.whatsapp("+60 12-345 6789"))
+        assertEquals(null, ExternalLinks.whatsapp("123"))
+    }
 }
