@@ -1,23 +1,27 @@
-name: iOS
+name: Car Plate iOS
 
 on:
   push:
     paths:
-      - "StellarElite/**"
-      - "StellarElite.xcodeproj/**"
-      - "scripts/**"
-      - ".github/workflows/ios.yml"
+      - "carplate-ios/**"
+      - ".github/workflows/carplate-ios.yml"
   pull_request:
+    paths:
+      - "carplate-ios/**"
+      - ".github/workflows/carplate-ios.yml"
   workflow_dispatch:
 
 concurrency:
-  group: ios-${{ github.ref }}
+  group: carplate-ios-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: macos-15
     timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: carplate-ios
     steps:
       - uses: actions/checkout@v4
 
@@ -45,7 +49,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: screenshots
-          path: screenshots
+          path: carplate-ios/screenshots
           if-no-files-found: ignore
 
       - name: Upload build log
@@ -53,4 +57,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: build-log
-          path: build.log
+          path: carplate-ios/build.log
