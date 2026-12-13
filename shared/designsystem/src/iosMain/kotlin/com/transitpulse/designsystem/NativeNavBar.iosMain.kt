@@ -16,6 +16,8 @@ import platform.CoreGraphics.CGRectMake
 import platform.UIKit.UIAction
 import platform.UIKit.UIBarButtonItem
 import platform.UIKit.UIBarButtonItemStyle
+import platform.UIKit.UIBarButtonItemBadge
+import platform.Foundation.setValue
 import platform.UIKit.UIBlurEffect
 import platform.UIKit.UIBlurEffectStyle
 import platform.UIKit.UIButton
@@ -60,7 +62,14 @@ private class NavBarHolder {
 
 @OptIn(ExperimentalForeignApi::class)
 private fun barButton(item: BarItem, tint: UIColor, error: UIColor): UIBarButtonItem = when (item) {
-    is BarItem.Icon -> if (item.badge > 0) {
+    is BarItem.Icon -> if (item.badge > 0 && navIosMajor >= 26) {
+        // iOS 26：系统标题栏按钮自带角标（UIBarButtonItem.badge，Kotlin 绑定没有 setter，用 KVC 设置）
+        UIBarButtonItem(image = UIImage.systemImageNamed(item.symbol), style = UIBarButtonItemStyle.UIBarButtonItemStylePlain, target = null, action = null).apply {
+            primaryAction = UIAction.actionWithTitle("", image = UIImage.systemImageNamed(item.symbol), identifier = null) { _ -> item.onClick() }
+            accessibilityLabel = item.label
+            runCatching { setValue(UIBarButtonItemBadge.badgeWithCount(item.badge.coerceAtMost(99).toULong()), forKey = "badge") }
+        }
+    } else if (item.badge > 0) {
         // 带角标（通知铃铛）：原生 UIButton + 原生角标 UILabel 作为自定义视图
         val button = UIButton.buttonWithType(UIButtonTypeSystem).apply {
             configuration = plainConfiguration(item.symbol)
