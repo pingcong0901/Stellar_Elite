@@ -10,6 +10,8 @@ on:
       - 'shared/designsystem/src/iosMain/**'
       - 'shared/designsystem/src/commonMain/kotlin/com/transitpulse/designsystem/WorkspaceComponents.kt'
       - 'shared/designsystem/src/commonMain/kotlin/com/transitpulse/designsystem/TabBarPreview.kt'
+      - 'shared/designsystem/src/commonMain/kotlin/com/transitpulse/designsystem/GlassHeader.kt'
+      - 'shared/designsystem/src/commonMain/kotlin/com/transitpulse/designsystem/NavBarItems.kt'
   workflow_dispatch:
 
 concurrency:

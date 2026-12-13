@@ -51,7 +51,16 @@ fun TabBarPreview(dark: Boolean) {
                 )
                 val colors = listOf(BrandColors.Royal, BrandColors.Orange, BrandColors.Success, BrandColors.Sky, BrandColors.Danger, BrandColors.Warning)
                 BottomTabScaffold(tabs, selected, { selected = it }) {
-                    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                  // 同时核对原生标题栏：铃铛角标、菜单按钮、文字按钮；列表一开始就滚到标题栏下面，看玻璃是否透出内容
+                  GlassPage("标题栏预览", actions = {
+                      PlatformIconButton("bell", AppIcons.Bell, "通知", {}, badge = 3)
+                      PlatformMenuButton("square.and.arrow.up", AppIcons.Export, "导出", listOf(MenuAction("Excel", "tablecells") {}, MenuAction("CSV", "doc.plaintext") {}))
+                      HeaderTextButton("保存", {})
+                  }) { top ->
+                    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                        state = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = 1, initialFirstVisibleItemScrollOffset = 40),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = top),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         item { Text("底部栏预览", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp)) }
                         items((0 until 14).toList()) { i ->
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(colors[i % colors.size]).height(96.dp).padding(16.dp)) {
@@ -60,6 +69,7 @@ fun TabBarPreview(dark: Boolean) {
                         }
                         item { BottomBarSpacer() }
                     }
+                  }
                 }
             }
         }
