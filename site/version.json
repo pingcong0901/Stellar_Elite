@@ -1,0 +1,8 @@
+{
+  "driver": { "file": "transit-pulse-driver.apk", "version": "0.1.85", "build": 85, "beta": true, "size": "41.6 MB", "updated": "2026-12-13" },
+  "driver_windows": { "file": "transit-pulse-driver.msi", "version": "1.0.85", "build": 85, "beta": true, "size": "82.0 MB", "updated": "2026-12-13" },
+  "driver_mac": { "file": "transit-pulse-driver.dmg", "version": "1.0.85", "build": 85, "beta": true, "size": "84.5 MB", "updated": "2026-12-13" },
+  "admin": { "file": "transit-pulse-admin.apk", "version": "0.1.85", "build": 85, "beta": true, "size": "42.1 MB", "updated": "2026-12-13" },
+  "admin_windows": { "file": "transit-pulse-admin.msi", "version": "1.0.85", "build": 85, "beta": true, "size": "82.8 MB", "updated": "2026-12-13" },
+  "admin_mac": { "file": "transit-pulse-admin.dmg", "version": "1.0.85", "build": 85, "beta": true, "size": "85.4 MB", "updated": "2026-12-13" }
+}

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>途脉 · 车队管理后台下载</title>
+<meta name="theme-color" content="#020F38">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <img src="/assets/icon-128.png" alt="" width="34" height="34">
+      <span>途脉 <small>Transit Pulse</small></span>
+    </div>
+    <div class="lang" role="group" aria-label="Language"></div>
+  </header>
+
+  <section class="hero">
+    <img class="logo" src="/assets/logo.png" alt="途脉 Transit Pulse" width="220" height="220">
+    <span class="tag" data-i18n="tag"></span>
+    <h1 data-i18n="heroTitle"></h1>
+    <p data-i18n="heroSub"></p>
+  </section>
+
+  <!-- 四个平台的下载按钮由 /assets/site.js 生成，当前设备的平台排第一 -->
+  <section class="card">
+    <div id="platforms"></div>
+  </section>
+
+  <section class="steps">
+    <p data-i18n="note"></p>
+  </section>
+
+  <section class="steps" id="install"></section>
+
+  <footer>© <span id="year"></span> Transit Pulse 途脉</footer>
+</div>
+
+<script>
+window.SE_PAGE = {
+  "app": "admin",
+  "i18n": {
+    "zh": {
+      "title": "途脉 · 车队管理后台下载",
+      "tag": "运输企业后台",
+      "heroTitle": "车队<em>数字化</em>管理",
+      "heroSub": "订单台账 · 自主调度 · 司机人事 · 车辆车队 · 行程台账 · 营运报表",
+      "note": "运输公司下载后点击“运输公司入驻注册”提交资料，平台审核通过即可免费试用。途脉 Transit Pulse 为纯软件技术工具，不提供客运服务、不参与派单履约、不代收车费；运输资质、派单、定价收款、安全责任及跨境合规均由使用本软件的运输企业独立承担。"
+    },
+    "en": {
+      "title": "Transit Pulse · Fleet Management Console",
+      "tag": "For transport companies",
+      "heroTitle": "Digital <em>Fleet</em> Management",
+      "heroSub": "Bookings · Dispatch · Drivers · Fleet · Trip records · Reports",
+      "note": "After installing, tap “Register your transport company” to apply. Start your free trial once approved. Transit Pulse is a software tool only: it does not provide passenger transport, dispatch trips or collect fares. Licensing, dispatch, pricing and collection, safety and cross-border compliance remain the responsibility of the transport company."
+    }
+  }
+};
+</script>
+<script src="/assets/site.js"></script>
+</body>
+</html>
