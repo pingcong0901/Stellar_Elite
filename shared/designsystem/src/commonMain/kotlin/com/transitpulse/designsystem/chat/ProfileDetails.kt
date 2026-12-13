@@ -1,5 +1,6 @@
 package com.transitpulse.designsystem.chat
 
+import com.transitpulse.designsystem.GlassPage
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -166,9 +167,8 @@ fun ProfileDetailScreen(profile: Profile, onBack: () -> Unit, onChanged: () -> U
         )) { avatarMenu = false }
     }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        PageHeader(c.profileDetails, onBack = onBack)
-        Column(Modifier.fillMaxWidth().widthIn(max = 720.dp).verticalScroll(rememberScrollState())) {
+    GlassPage(c.profileDetails, onBack = onBack, modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { top ->
+        Column(Modifier.fillMaxWidth().widthIn(max = 720.dp).verticalScroll(rememberScrollState()).padding(top = top)) {
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp)) }
             notice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp)) }
             Row(Modifier.fillMaxWidth().clickable(enabled = !busy) { avatarMenu = true }.padding(horizontal = 16.dp, vertical = 12.dp),

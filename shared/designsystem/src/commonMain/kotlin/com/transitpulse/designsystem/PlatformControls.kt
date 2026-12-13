@@ -33,9 +33,12 @@ import androidx.compose.ui.unit.dp
 /** 菜单里的一项。 */
 data class MenuAction(val label: String, val symbol: String? = null, val destructive: Boolean = false, val onClick: () -> Unit)
 
-/** 原生分段筛选栏：iOS = UISegmentedControl；Android / 桌面 = Material 分段按钮。 */
+/**
+ * 原生分段筛选栏：iOS = UISegmentedControl；Android / 桌面 = Material 分段按钮。
+ * [onCard]：放在卡片上时传 true，iOS 改用 Compose 画的同款外观（原生控件透明处会露出底层方块）。
+ */
 @Composable
-expect fun PlatformSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier.fillMaxWidth())
+expect fun PlatformSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier.fillMaxWidth(), onCard: Boolean = false)
 
 /**
  * 点击弹出选项的按钮。iOS = UIButton + 原生 UIMenu（[symbol] 为 SF Symbol）；其他平台 = 图标按钮 + 下拉菜单。

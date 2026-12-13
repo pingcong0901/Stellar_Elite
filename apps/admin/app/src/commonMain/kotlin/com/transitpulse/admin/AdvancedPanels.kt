@@ -170,12 +170,11 @@ private fun OrgContent(kind: OrgKind, state: AdminState, isOwner: Boolean) {
     }
 
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (isOwner) "" else a.ownerOnlyOrg, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-            if (isOwner) OutlinedButton(onClick = { editing = null to emptyMap() }) {
-                Text(if (kind == OrgKind.DEPARTMENT) a.addDepartment else a.addBranch)
-            }
-        }
+        // 新增部门 / 分行：右上角圆形按钮（iOS 原生）
+        if (isOwner) HeaderActions {
+            com.transitpulse.designsystem.PlatformIconButton("plus", com.transitpulse.designsystem.AppIcons.Add,
+                if (kind == OrgKind.DEPARTMENT) a.addDepartment else a.addBranch, { editing = null to emptyMap() })
+        } else Text(a.ownerOnlyOrg, style = MaterialTheme.typography.bodySmall)
         ErrorText(error)
         if (items.isEmpty()) Text(if (kind == OrgKind.DEPARTMENT) a.noDepartments else a.noBranches,
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -356,13 +355,14 @@ internal fun TrendSection(state: AdminState) {
         runCatching { repo.trend(from, to, bucket) }.onSuccess { rows = it; error = null }.onFailure { error = it.toUserMessage(t) }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TrendBucket.entries.forEach { b -> FilterChip(bucket == b, { bucket = b }, label = { Text(a.bucket(b)) }) }
-            ExportButton({ "trend-$from-$to" }) {
+        Column {
+            val buckets = TrendBucket.entries
+            com.transitpulse.designsystem.PlatformSegmented(buckets.map { a.bucket(it) }, buckets.indexOf(bucket), { bucket = buckets[it] })
+            HeaderActions { ExportMenuButton({ "trend-$from-$to" }) {
                 ExportTable(a.trend, listOf("", "", a.bookings, a.completed, a.revenue, a.collected, a.tripCost, a.expenses, a.profit),
                     rows.map { r -> listOf(r.period.toString(), r.currency, r.bookings.toString(), r.completed.toString(), r.revenue.toString(),
                         r.collected.toString(), r.tripCost.toString(), r.expenses.toString(), r.profit.toString()) })
-            }
+            } }
         }
         ErrorText(error)
         if (rows.isEmpty()) Text(a.noData, style = MaterialTheme.typography.bodySmall)
@@ -526,18 +526,17 @@ private fun AdvancedFinanceContent(state: AdminState) {
         }.onSuccess { error = null }.onFailure { error = it.toUserMessage(t) }
     }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(tab == 0, { tab = 0 }, label = { Text(a.receivables) })
-            FilterChip(tab == 1, { tab = 1 }, label = { Text(a.vehicleProfit) })
-        }
+        com.transitpulse.designsystem.PlatformSegmented(listOf(a.receivables, a.vehicleProfit), tab, { tab = it })
         ErrorText(error)
         info?.let { Text(it, color = BrandColors.Success, style = MaterialTheme.typography.bodySmall) }
         if (tab == 0) {
             Text(t.workspace.financeHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ExportButton({ "receivables-${com.transitpulse.core.model.today()}" }) {
-                ExportTable(a.receivables, listOf("", "", "", a.outstanding, a.days0to30, a.days31to60, a.days61to90, a.days90plus, a.oldest),
-                    aging.map { r -> listOf(r.customerName.orEmpty(), r.customerPhone.orEmpty(), r.currency, r.outstanding.toString(), r.d0to30.toString(),
-                        r.d31to60.toString(), r.d61to90.toString(), r.d90plus.toString(), r.oldest?.toString().orEmpty()) })
+            HeaderActions {
+                ExportMenuButton({ "receivables-${com.transitpulse.core.model.today()}" }) {
+                    ExportTable(a.receivables, listOf("", "", "", a.outstanding, a.days0to30, a.days31to60, a.days61to90, a.days90plus, a.oldest),
+                        aging.map { r -> listOf(r.customerName.orEmpty(), r.customerPhone.orEmpty(), r.currency, r.outstanding.toString(), r.d0to30.toString(),
+                            r.d31to60.toString(), r.d61to90.toString(), r.d90plus.toString(), r.oldest?.toString().orEmpty()) })
+                }
             }
             if (aging.isEmpty()) Text(a.noReceivables, style = MaterialTheme.typography.bodySmall)
             aging.groupBy { it.currency }.forEach { (cur, list) ->
@@ -573,18 +572,15 @@ private fun AdvancedFinanceContent(state: AdminState) {
                 }
             }
         } else {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(Period.THIS_MONTH, Period.LAST_MONTH, Period.THIS_YEAR).forEach { p ->
-                    FilterChip(period == p, { period = p }, label = { Text(t.fleet.period(p)) })
-                }
-            }
+            val periods = listOf(Period.THIS_MONTH, Period.LAST_MONTH, Period.THIS_YEAR)
+            com.transitpulse.designsystem.PlatformSegmented(periods.map { t.fleet.period(it) }, periods.indexOf(period), { period = periods[it] })
             val header = listOf(t.fleet.plateNumber, a.trips, a.revenue, a.tripCost, a.expenses, a.profit, a.distance, a.revenuePerKm)
             val body = profit.map { r ->
                 listOf("${r.plateNumber} · ${r.currency}", r.trips.toString(), money(r.revenue, r.currency), money(r.tripCost, r.currency),
                     money(r.expenses, r.currency), money(r.profit, r.currency), r.distanceKm.toString(),
                     r.revenuePerKm?.let { money(it, r.currency) } ?: "—")
             }
-            ExportButton({ "vehicle-profit-${period.name.lowercase()}" }) { ExportTable(a.vehicleProfit, header, body) }
+            HeaderActions { ExportMenuButton({ "vehicle-profit-${period.name.lowercase()}" }) { ExportTable(a.vehicleProfit, header, body) } }
             if (profit.isEmpty()) Text(a.noData, style = MaterialTheme.typography.bodySmall) else DataTable(header, body, firstWidth = 140.dp, width = 104.dp)
         }
     }

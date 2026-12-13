@@ -47,7 +47,6 @@ import com.transitpulse.designsystem.LocalAccessGate
 import com.transitpulse.designsystem.LocalBottomBarInset
 import com.transitpulse.designsystem.MenuAction
 import com.transitpulse.designsystem.OrderStatusChip
-import com.transitpulse.designsystem.PageHeader
 import com.transitpulse.designsystem.PlatformAlert
 import com.transitpulse.designsystem.PlatformCircleButton
 import com.transitpulse.designsystem.PlatformMenuButton
@@ -101,8 +100,8 @@ internal fun OrdersScreen(state: AdminState, model: AdminModel) {
         .mapIndexed { i, l -> if (counts[i] > 0 && i in 1..2) "$l ${counts[i]}" else l }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            PageHeader(t.workspace.tabOrders) {
+        // 玻璃标题栏：搜索与筛选放在列表顶部，随列表一起滚到标题栏下面
+        com.transitpulse.designsystem.GlassPage(t.workspace.tabOrders, actions = {
                 PlatformMenuButton("calendar", AppIcons.Calendar, c.period,
                     Period.entries.filter { it != Period.THIS_YEAR }.map { p ->
                         MenuAction((if (p == state.bookingPeriod) "✓ " else "") + f.period(p), null) { model.loadBookings(p) }
@@ -111,14 +110,16 @@ internal fun OrdersScreen(state: AdminState, model: AdminModel) {
                     MenuAction(c.exportExcel, "tablecells") { export(true) },
                     MenuAction(c.exportCsv, "doc.plaintext") { export(false) },
                 ))
-            }
-            Column(Modifier.padding(horizontal = 16.dp).widthIn(max = 1100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SearchField(query, { query = it }, c.searchOrders)
-                PlatformSegmented(labels, group, { group = it })
-                Text(f.period(state.bookingPeriod), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                ErrorText(state.error)
-            }
-            LazyColumn(Modifier.fillMaxSize().widthIn(max = 1100.dp)) {
+            }) { top ->
+            LazyColumn(Modifier.fillMaxSize().widthIn(max = 1100.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = top)) {
+                item(key = "filters") {
+                    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SearchField(query, { query = it }, c.searchOrders)
+                        PlatformSegmented(labels, group, { group = it })
+                        Text(f.period(state.bookingPeriod), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        ErrorText(state.error)
+                    }
+                }
                 if (list.isEmpty()) item {
                     Text(if (state.loading) t.loading else if (query.isNotBlank()) c.noResults else f.noBookings,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))

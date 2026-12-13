@@ -193,9 +193,8 @@ fun SettingsScreen(session: SessionController, showCurrency: Boolean, onBack: ()
     val t = strings
     val c = t.compliance
     val profile = state.profile
-    Column(Modifier.fillMaxSize()) {
-        PageHeader(t.settings, onBack = onBack)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)
+    GlassPage(t.settings, onBack = onBack) { top ->
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = top, bottom = 24.dp)
             .widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SettingsLabel(t.languageLabel, divider = false)
             val languages = listOf<AppLanguage?>(null) + AppLanguage.entries

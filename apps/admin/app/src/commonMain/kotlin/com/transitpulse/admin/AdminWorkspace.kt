@@ -109,7 +109,6 @@ import com.transitpulse.designsystem.MenuRow
 import com.transitpulse.designsystem.chat.ChatHost
 import com.transitpulse.designsystem.chat.MessagesScreen
 import com.transitpulse.designsystem.OrderCard
-import com.transitpulse.designsystem.PageHeader
 import com.transitpulse.designsystem.PlanPickerDialog
 import com.transitpulse.designsystem.PrimaryButton
 import com.transitpulse.designsystem.SectionTitle
@@ -264,13 +263,17 @@ private fun SubPageScreen(page: SubPage, profile: Profile, company: Company, sta
     openDriver?.let { DriverProfileScreen(it, state, model) { openDriver = null }; return }
     openVehicle?.let { VehicleProfileScreen(it, state, model, profile.isCompanyOwner) { openVehicle = null }; return }
     if (addingVehicle) AddVehicleFlow(state, model, profile.isCompanyOwner) { addingVehicle = false }
-    Column(Modifier.fillMaxSize()) {
-        PageHeader(title, onBack) {
+    // 面板自己的右上角按钮（部门 / 分行新增、导出菜单）
+    val headerSlot = remember(page) { mutableStateOf<(@Composable () -> Unit)?>(null) }
+    CompositionLocalProvider(LocalHeaderActions provides headerSlot) {
+    // 玻璃标题栏（与其他页面一致）；面板各自滚动，从标题栏下方开始
+    com.transitpulse.designsystem.GlassPage(title, onBack, actions = {
             // 车辆车队：右上角圆形“+”添加车辆
             if (page == SubPage.VEHICLES) PlatformIconButton("plus", AppIcons.Add, f.newVehicle, { addingVehicle = true })
-        }
+            headerSlot.value?.invoke()
+        }) { top ->
         // 订单、司机、车辆等列表自带滚动：整体让出悬浮底部栏的高度
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = LocalBottomBarInset.current).widthIn(max = 1100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(top = top).padding(horizontal = 16.dp).padding(bottom = LocalBottomBarInset.current).widthIn(max = 1100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ErrorText(state.error)
             when (page) {
                 SubPage.DRIVERS -> DriversPanel(state, model) { openDriver = it }
@@ -288,6 +291,7 @@ private fun SubPageScreen(page: SubPage, profile: Profile, company: Company, sta
                 SubPage.API -> ApiKeysPanel()
             }
         }
+    }
     }
 }
 
@@ -334,12 +338,11 @@ private fun HomeTab(
     AutoRefresh(15_000) { refresh(full = tick++ % 2 == 0); com.transitpulse.designsystem.StartupGate.markReady() }
     if (showNotifications) { NotificationsScreen(onBack = { showNotifications = false }); return }
     val today = state.homeToday
-    Column(Modifier.fillMaxSize()) {
-    PageHeader(w.tabHome) {
+    com.transitpulse.designsystem.GlassPage(w.tabHome, actions = {
         com.transitpulse.designsystem.NotificationBell(t.chat.notifications) { showNotifications = true }
-    }
+    }) { top ->
     RefreshableBox({ refresh(full = true) }, Modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = top), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { ErrorText(state.error) }
         item { Text(w.todayOverview, style = MaterialTheme.typography.titleMedium) }
         item {
@@ -570,10 +573,9 @@ private fun MeTab(profile: Profile, session: SessionController, company: Company
     if (legal) { LegalCenterScreen(profile) { legal = false }; return }
     if (privacy) { com.transitpulse.designsystem.PrivacyCenterScreen(profile) { privacy = false }; return }
     verify?.let { VerificationEntryDialog(it, profile) { verify = null }; return }
-    Column(Modifier.fillMaxSize()) {
-    PageHeader(w.tabMe)
+    com.transitpulse.designsystem.GlassPage(w.tabMe) { top ->
     // 分组不用卡片：行铺满宽度、同组之间用分隔线；只有最上面的个人卡片保留卡片
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp).widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top, bottom = 16.dp).widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Box(Modifier.padding(horizontal = 16.dp)) {
             com.transitpulse.designsystem.chat.MeProfileCard(profile, profile.fullName ?: t.adminDefaultName, company.name(t.language)) { details = true }
         }

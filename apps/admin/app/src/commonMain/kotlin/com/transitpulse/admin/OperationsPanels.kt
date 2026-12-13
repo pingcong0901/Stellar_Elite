@@ -380,7 +380,7 @@ private fun ExpensesContent(state: AdminState) {
             Text("${month.year}-${month.month.ordinal.plus(1).toString().padStart(2, '0')}", style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = { month = month.plus(DatePeriod(months = 1)) }) { Text("›") }
             OutlinedButton(onClick = { adding = true }) { Text("+ " + w.addExpense) }
-            ExportButton({ "${company.code}-expenses-$month" }) { expensesTable(list, state, t) }
+            HeaderActions { ExportMenuButton({ "${company.code}-expenses-$month" }) { expensesTable(list, state, t) } }
         }
         ErrorText(error)
 

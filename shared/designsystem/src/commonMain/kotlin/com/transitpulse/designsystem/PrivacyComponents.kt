@@ -105,10 +105,9 @@ fun PrivacyCenterScreen(profile: Profile, onBack: () -> Unit) {
             busy = false
         }
     }
-    Column(Modifier.fillMaxSize()) {
-        PageHeader(p.center, onBack = onBack)
+    GlassPage(p.center, onBack = onBack) { top ->
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).widthIn(max = 720.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top).padding(horizontal = 16.dp).widthIn(max = 720.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(p.intro, style = MaterialTheme.typography.bodySmall)
@@ -387,7 +386,7 @@ private fun BreachEditor(initial: BreachIncident, onDone: () -> Unit, onCancel: 
         singleLine = true, modifier = Modifier.fillMaxWidth())
     CapsuleTextField(subjects, { subjects = it }, label = { Text(p.subjectsNotified) }, singleLine = true, modifier = Modifier.fillMaxWidth())
     CapsuleTextField(containment, { containment = it.take(4000) }, label = { Text(p.containment) }, minLines = 2, modifier = Modifier.fillMaxWidth())
-    PlatformSegmented(BreachStatus.entries.map(p::breachStatus), BreachStatus.entries.indexOf(status), { status = BreachStatus.entries[it] })
+    PlatformSegmented(BreachStatus.entries.map(p::breachStatus), BreachStatus.entries.indexOf(status), { status = BreachStatus.entries[it] }, onCard = true)
     ErrorText(error)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = onCancel) { Text(p.dismiss) }

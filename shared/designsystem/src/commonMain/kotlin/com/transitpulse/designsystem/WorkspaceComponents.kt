@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import com.transitpulse.designsystem.resources.Res
 import com.transitpulse.designsystem.resources.brand_logo
@@ -127,6 +128,33 @@ val LocalBottomBarInset = compositionLocalOf { 0.dp }
 @Composable
 fun BottomBarSpacer() = Spacer(Modifier.height(16.dp + LocalBottomBarInset.current))
 
+/**
+ * 全屏页面层：[FullScreenDialog] 不再用系统弹窗，而是登记到这里，盖在当前页面上方（底部栏随之隐藏）。
+ * 下面的页面保持组合，返回后状态不丢。没有底部五页框架的地方（例如审核中页面）退回系统弹窗。
+ */
+internal class FullScreenHost {
+    val pages = androidx.compose.runtime.mutableStateListOf<Pair<Any, @Composable () -> Unit>>()
+}
+
+internal val LocalFullScreenHost = staticCompositionLocalOf<FullScreenHost?> { null }
+
+@Composable
+internal fun FullScreenHostBox(content: @Composable () -> Unit) {
+    val host = remember { FullScreenHost() }
+    CompositionLocalProvider(LocalFullScreenHost provides host) {
+        Box(Modifier.fillMaxSize()) {
+            content()
+            host.pages.forEach { (key, page) ->
+                androidx.compose.runtime.key(key) {
+                    // 不透明背景并拦下点击，下面的页面不会被误触
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+                        .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) { page() }
+                }
+            }
+        }
+    }
+}
+
 /** 子页面在场的数量（> 0 时底部五页框架隐藏底部栏）。 */
 private val LocalSubPageCount = staticCompositionLocalOf<MutableIntState?> { null }
 
@@ -169,7 +197,7 @@ fun BottomTabScaffold(tabs: List<TabItem>, selected: String, onSelect: (String) 
             }
             Box(Modifier.fillMaxSize()) {
                 CompositionLocalProvider(LocalBottomBarInset provides inset) {
-                    Box(Modifier.fillMaxSize().then(if (hidden) safeBottom else Modifier)) { content() }
+                    Box(Modifier.fillMaxSize().then(if (hidden) safeBottom else Modifier)) { FullScreenHostBox(content) }
                 }
                 if (!hidden) {
                     if (nativeTabBarExtendsToBottom) {
@@ -187,7 +215,7 @@ fun BottomTabScaffold(tabs: List<TabItem>, selected: String, onSelect: (String) 
             return@CompositionLocalProvider
         }
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxWidth().then(if (hidden) safeBottom else Modifier)) { content() }
+            Box(Modifier.weight(1f).fillMaxWidth().then(if (hidden) safeBottom else Modifier)) { FullScreenHostBox(content) }
             if (!hidden) NavigationBar {
                 tabs.forEach { tab ->
                     NavigationBarItem(
@@ -275,13 +303,12 @@ fun NotificationsScreen(onBack: () -> Unit, onChanged: () -> Unit = {}) {
     }
     fun statusName(s: String) = OrderStatus.entries.firstOrNull { it.name.equals(s, ignoreCase = true) }?.let { t.status(it) } ?: s
 
-    Column(Modifier.fillMaxSize()) {
-        PageHeader(w.notificationsTitle, onBack = onBack) {
+    GlassPage(w.notificationsTitle, onBack = onBack, actions = {
             if (items.any { it.unread }) TextButton(onClick = {
                 scope.launch { runCatching { repo.markRead() }; reload++; onChanged() }
             }) { Text(w.markAllRead) }
-        }
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        }) { top ->
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(top = top), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { ErrorText(error) }
             if (alerts.isNotEmpty()) {
                 item { Text(w.alertsTitle, style = MaterialTheme.typography.titleSmall) }
@@ -438,9 +465,8 @@ fun SubscriptionScreen(isOwner: Boolean, onBack: (() -> Unit)? = null, company: 
             AlertAction(cs.confirmCancel, AlertAction.Style.DESTRUCTIVE) { setCancel(true) },
         )) { confirmCancel = false }
     }
-    Column(Modifier.fillMaxSize()) {
-        PageHeader(w.subscription, onBack)
-        LazyColumn(Modifier.fillMaxSize().widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    GlassPage(w.subscription, onBack) { top ->
+        LazyColumn(Modifier.fillMaxSize().widthIn(max = 720.dp), contentPadding = PaddingValues(top = top), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (!isOwner) { item { Text(w.ownerOnlySubscription, modifier = Modifier.padding(horizontal = 16.dp)) }; return@LazyColumn }
             item { Box(Modifier.padding(horizontal = 16.dp)) { ErrorText(error) } }
             notice?.let { item { Text(it, color = BrandColors.Success, modifier = Modifier.padding(horizontal = 16.dp)) } }

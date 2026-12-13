@@ -125,10 +125,9 @@ fun PermissionsScreen(driver: Boolean, onDone: () -> Unit) {
         }
         running = false
     }
-    Column(Modifier.fillMaxSize()) {
-        PageHeader(p.title, onBack = onDone)
+    GlassPage(p.title, onBack = onDone) { top ->
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).widthIn(max = 720.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top).padding(horizontal = 16.dp).widthIn(max = 720.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(p.intro, style = MaterialTheme.typography.bodySmall)

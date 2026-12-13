@@ -26,7 +26,6 @@ import com.transitpulse.designsystem.MenuGroup
 import com.transitpulse.designsystem.MenuRow
 import com.transitpulse.designsystem.chat.ChatHost
 import com.transitpulse.designsystem.chat.MessagesScreen
-import com.transitpulse.designsystem.PageHeader
 import com.transitpulse.designsystem.SettingsDialog
 import com.transitpulse.designsystem.StatTile
 import com.transitpulse.designsystem.TabIcons
@@ -221,13 +220,12 @@ private fun DriverHomeTab(state: DriverHomeState, model: DriverHomeModel, locati
     val approved = company != null && driver?.verificationStatus == DriverVerificationStatus.APPROVED
     var showNotifications by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (showNotifications) { com.transitpulse.designsystem.NotificationsScreen(onBack = { showNotifications = false }); return }
-    Column(Modifier.fillMaxSize()) {
     // 右上角铃铛：与讯息页相同的通知入口
-    PageHeader(w.tabHome) {
+    com.transitpulse.designsystem.GlassPage(w.tabHome, actions = {
         com.transitpulse.designsystem.NotificationBell(com.transitpulse.core.i18n.ChatStrings.of(t.language).notifications) { showNotifications = true }
-    }
+    }) { top ->
     com.transitpulse.designsystem.RefreshableBox({ model.reload() }, Modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = top), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { ErrorText(state.error) }
         item { DutyCard(state, locationDenied, model) }
         if (company != null) item { EmergencyButton() }
@@ -314,14 +312,16 @@ private fun DriverOrdersTab(state: DriverHomeState, model: DriverHomeModel) {
     val f = t.fleet
     val w = t.workspace
     var showHistory by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize()) {
-        PageHeader(w.tabOrders)
-        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !showHistory, onClick = { showHistory = false }, label = { Text("${f.myJobs} ${state.jobs.size}") })
-            FilterChip(selected = showHistory, onClick = { showHistory = true }, label = { Text(w.historyOrders) })
-        }
+    com.transitpulse.designsystem.GlassPage(w.tabOrders) { top ->
         val list = if (showHistory) state.history else state.jobs
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = top),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = !showHistory, onClick = { showHistory = false }, label = { Text("${f.myJobs} ${state.jobs.size}") })
+                    FilterChip(selected = showHistory, onClick = { showHistory = true }, label = { Text(w.historyOrders) })
+                }
+            }
             item { ErrorText(state.error) }
             if (list.isEmpty()) item { Text(if (state.loading) t.loading else if (showHistory) w.noTrips else f.noJobs, style = MaterialTheme.typography.bodySmall) }
             items(list, key = { it.id }) { job -> JobCard(job, state.plate(job.vehicleId), state.loading, model) }
@@ -360,8 +360,9 @@ private fun DriverFinanceTab(state: DriverHomeState, model: DriverHomeModel) {
         categories = ExpenseCategory.claimable, vehicles = null, drivers = null, onDismiss = { claiming = false },
         title = w.newClaim, hint = w.claimHint,
     ) { e -> claiming = false; model.submitClaim(e) }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { PageHeader(w.financeTitle) }
+    com.transitpulse.designsystem.GlassPage(w.financeTitle) { top ->
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = top),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FinancePeriod.entries.forEach { p ->
@@ -423,6 +424,7 @@ private fun DriverFinanceTab(state: DriverHomeState, model: DriverHomeModel) {
         }
         item { BottomBarSpacer() }
     }
+    }
 }
 
 // ---------------------------------------------------------------------
@@ -451,10 +453,9 @@ private fun DriverMeTab(profile: Profile, session: SessionController, state: Dri
     if (licence) { MyDriverDetailsScreen(state, model) { licence = false }; return }
     verify?.let { VerificationEntryDialog(it, profile) { verify = null }; return }
     val company = state.company
-    Column(Modifier.fillMaxSize()) {
-    PageHeader(w.tabMe)
+    com.transitpulse.designsystem.GlassPage(w.tabMe) { top ->
     // 分组不用卡片：行铺满宽度、同组之间用分隔线；只有最上面的个人卡片保留卡片
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             com.transitpulse.designsystem.chat.MeProfileCard(profile, profile.fullName ?: t.driverDefaultName, company?.name(t.language)) { details = true }
             if (company != null) state.driver?.let { VerificationChip(it.verificationStatus) }
@@ -508,9 +509,8 @@ private fun MyDriverDetailsScreen(state: DriverHomeState, model: DriverHomeModel
     var phone by remember { mutableStateOf(d?.emergencyPhone.orEmpty()) }
     var relation by remember { mutableStateOf(d?.emergencyRelation.orEmpty()) }
     val phoneOk = phone.isBlank() || Regex("^\\+[0-9]{8,15}$").matches(phone.replace(" ", "").replace("-", ""))
-    Column(Modifier.fillMaxSize()) {
-        PageHeader(f.myDriverDetails, onBack)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+    com.transitpulse.designsystem.GlassPage(f.myDriverDetails, onBack) { top ->
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(f.myDriverDetailsHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             com.transitpulse.designsystem.ErrorText(state.error)

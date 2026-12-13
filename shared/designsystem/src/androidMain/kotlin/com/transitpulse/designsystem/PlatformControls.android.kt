@@ -21,7 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 
 @Composable
-actual fun PlatformSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier) =
+actual fun PlatformSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier, onCard: Boolean) =
     MaterialSegmented(options, selected, onSelect, modifier)
 
 /** Android：Material 按钮（悬浮圆钮 / 图标按钮）+ 系统 PopupMenu。 */

@@ -356,6 +356,37 @@ internal fun ExportButton(fileBase: () -> String, table: () -> ExportTable?) {
     message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 }
 
+/**
+ * 右上角圆形导出按钮：点开选 Excel / CSV（iOS 原生菜单）。入门版不含导出时弹出套餐提示；结果用系统弹窗显示。
+ * 放在子页面标题栏时用 [HeaderActions] 包起来。
+ */
+@Composable
+internal fun ExportMenuButton(fileBase: () -> String, table: () -> ExportTable?) {
+    val exporter = rememberFileExporter()
+    val gate = com.transitpulse.designsystem.LocalAccessGate.current
+    val t = strings
+    val c = t.compliance
+    var message by remember { mutableStateOf<String?>(null) }
+    message?.let { m -> com.transitpulse.designsystem.PlatformAlert(t.chat.export, m, listOf(com.transitpulse.designsystem.AlertAction(t.chat.done))) { message = null } }
+    fun save(excel: Boolean) = gate.run(Feature.EXCEL_EXPORT, needsVerification = false) {
+        val tb = table()
+        val base = fileBase()
+        message = if (tb == null || tb.rows.isEmpty()) c.exportNothing else {
+            val r = if (excel) exporter.export("$base.xlsx", Xlsx.write(listOf(tb)), Xlsx.MIME)
+            else exporter.export("$base.csv", tb.toCsv().encodeToByteArray(), "text/csv")
+            when (r) {
+                is ExportResult.Saved -> c.exportedTo(r.location)
+                ExportResult.Shared -> null
+                is ExportResult.Failed -> c.exportFailed + (r.message?.let { " ($it)" } ?: "")
+            }
+        }
+    }
+    com.transitpulse.designsystem.PlatformMenuButton("square.and.arrow.up", com.transitpulse.designsystem.AppIcons.Export, t.chat.export, listOf(
+        com.transitpulse.designsystem.MenuAction(c.exportExcel, "tablecells") { save(true) },
+        com.transitpulse.designsystem.MenuAction(c.exportCsv, "doc.plaintext") { save(false) },
+    ))
+}
+
 internal fun bookingsTable(state: AdminState, t: Strings): ExportTable? {
     val list = state.visibleBookings
     if (list.isEmpty()) return null

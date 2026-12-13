@@ -1,5 +1,6 @@
 package com.transitpulse.designsystem
 
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.windowInsetsPadding
 
 import androidx.compose.foundation.layout.safeDrawing
@@ -42,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -105,6 +107,23 @@ private suspend fun PlatformFile.toPicked(): PickedFile {
 /** 全屏弹窗（手机上占满屏幕，桌面上居中最宽 720dp）。 */
 @Composable
 fun FullScreenDialog(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    val host = LocalFullScreenHost.current
+    if (host != null) {
+        // 在底部五页框架里：作为全屏页面盖在当前页面上（不是弹窗），沿用调用处的主题、文案与权限等环境
+        val locals = androidx.compose.runtime.currentCompositionLocalContext
+        val latestTitle by androidx.compose.runtime.rememberUpdatedState(title)
+        val latestDismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
+        val latestContent by androidx.compose.runtime.rememberUpdatedState(content)
+        val latestLocals by androidx.compose.runtime.rememberUpdatedState(locals)
+        val key = remember { Any() }
+        androidx.compose.runtime.DisposableEffect(host) {
+            host.pages.add(key to {
+                CompositionLocalProvider(latestLocals) { FullScreenPage(latestTitle, { latestDismiss() }) { latestContent() } }
+            })
+            onDispose { host.pages.removeAll { it.first === key } }
+        }
+        return
+    }
     val t = strings
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -119,6 +138,20 @@ fun FullScreenDialog(title: String, onDismiss: () -> Unit, content: @Composable 
                     ) { content() }
                 }
             }
+        }
+    }
+}
+
+/** 全屏页面：标题居中、返回在左上角，内容可滚动；宽屏时内容居中、最宽 720。 */
+@Composable
+fun FullScreenPage(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        GlassPage(title, onBack = onBack, actions = actions) { top ->
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+                    .padding(top = top + 8.dp, bottom = 24.dp).wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 720.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) { content() }
         }
     }
 }

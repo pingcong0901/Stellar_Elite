@@ -233,17 +233,17 @@ internal fun ReportsPanel(state: AdminState, model: AdminModel) {
     val gate = LocalAccessGate.current
     // 0 = 概览（基础）、1 = 趋势（进阶报表）、2 = 多维分析（多维报表）
     var view by remember { mutableIntStateOf(0) }
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(view == 0, { view = 0 }, label = { Text(f.tabReports) })
-        FilterChip(view == 1, { gate.run(Feature.ADVANCED_REPORTS) { view = 1 } }, label = { Text(a.trend) })
-        FilterChip(view == 2, { gate.run(Feature.MULTI_REPORTS) { view = 2 } }, label = { Text(a.multiReport) })
-    }
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(Period.TODAY, Period.PAST_7, Period.THIS_MONTH, Period.LAST_MONTH, Period.THIS_YEAR).forEach { p ->
-            FilterChip(selected = state.reportPeriod == p, onClick = { model.loadReport(p) }, label = { Text(f.period(p)) })
+    // 两行原生筛选栏：报表类型、时间范围；导出在右上角圆钮
+    PlatformSegmented(listOf(f.tabReports, a.trend, a.multiReport), view, { i ->
+        when (i) {
+            1 -> gate.run(Feature.ADVANCED_REPORTS) { view = 1 }
+            2 -> gate.run(Feature.MULTI_REPORTS) { view = 2 }
+            else -> view = 0
         }
-        if (view == 0) ExportButton({ exportName(state, "report", state.reportPeriod) }) { reportTable(state.report, t) }
-    }
+    })
+    val periods = listOf(Period.TODAY, Period.PAST_7, Period.THIS_MONTH, Period.LAST_MONTH, Period.THIS_YEAR)
+    PlatformSegmented(periods.map { f.period(it) }, periods.indexOf(state.reportPeriod).coerceAtLeast(0), { model.loadReport(periods[it]) })
+    if (view == 0) HeaderActions { ExportMenuButton({ exportName(state, "report", state.reportPeriod) }) { reportTable(state.report, t) } }
     if (view == 1) { Column(Modifier.verticalScroll(rememberScrollState())) { TrendSection(state) }; return }
     if (view == 2) { Column(Modifier.verticalScroll(rememberScrollState())) { PivotSection(state) }; return }
     Text(f.reportHint, style = MaterialTheme.typography.bodySmall)

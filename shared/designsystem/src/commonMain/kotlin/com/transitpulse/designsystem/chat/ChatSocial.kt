@@ -1,5 +1,6 @@
 package com.transitpulse.designsystem.chat
 
+import com.transitpulse.designsystem.GlassPage
 import com.transitpulse.designsystem.CapsuleTextField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -217,9 +218,8 @@ internal fun ChatInfoScreen(chat: OpenChat, onBack: () -> Unit, onLeft: () -> Un
         )) { confirmLeave = false }
     }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
-        PageHeader(c.chatInfo, onBack = onBack)
-        LazyColumn(Modifier.fillMaxSize().widthIn(max = 900.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+    GlassPage(c.chatInfo, onBack = onBack, modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) { top ->
+        LazyColumn(Modifier.fillMaxSize().widthIn(max = 900.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp, top = top + 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item { ErrorText(error) }
             if (!chat.isGroup && peer != null) {
@@ -331,9 +331,8 @@ fun BlockedUsersScreen(onBack: () -> Unit) {
     var loaded by remember { mutableStateOf(false) }
     var version by remember { mutableIntStateOf(0) }
     LaunchedEffect(version) { runCatching { repo.blockedUsers() }.onSuccess { list = it }; loaded = true }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        PageHeader(c.blockedUsers, onBack = onBack)
-        LazyColumn(Modifier.fillMaxSize()) {
+    GlassPage(c.blockedUsers, onBack = onBack, modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { top ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = top)) {
             if (loaded && list.isEmpty()) item { Text(c.noBlocked, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp)) }
             items(list, key = { it.userId }) { b ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,

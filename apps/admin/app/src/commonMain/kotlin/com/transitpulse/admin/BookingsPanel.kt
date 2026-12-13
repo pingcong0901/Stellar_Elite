@@ -39,6 +39,8 @@ import com.transitpulse.core.model.TripRecordInput
 import com.transitpulse.core.model.VehicleClass
 import com.transitpulse.designsystem.BookingCard
 import com.transitpulse.designsystem.ErrorText
+import com.transitpulse.designsystem.FullScreenDialog
+import com.transitpulse.designsystem.PrimaryButton
 import com.transitpulse.designsystem.FormField
 import com.transitpulse.designsystem.color
 import com.transitpulse.designsystem.dateText
@@ -207,11 +209,9 @@ private fun BookingEditDialog(order: Order?, state: AdminState, model: AdminMode
     val currency = state.cities.firstOrNull { it.code == city }?.currency?.name.orEmpty()
     val valid = customer.isNotBlank() && pickup.isNotBlank() && city.isNotBlank() && scheduled.isSuccess && whatsappOk && wechatOk
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (order == null) f.newBooking else "${f.editBooking} ${order.orderNo}") },
-        text = {
-            Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // 新建 / 编辑订单：全屏页面（不是弹窗），底部是保存按钮
+    FullScreenDialog(if (order == null) f.newBooking else "${f.editBooking} ${order.orderNo}", onDismiss) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChipRow(ServiceType.entries, service, { f.serviceType(it) }) {
                     service = it
                     if (it == ServiceType.CROSS_BORDER) crossBorder = true
@@ -258,10 +258,7 @@ private fun BookingEditDialog(order: Order?, state: AdminState, model: AdminMode
                 FormField(f.customerNote, note, { note = it }, singleLine = false)
                 FormField(f.internalNote, internal, { internal = it }, singleLine = false)
                 ErrorText(null)
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = valid, onClick = {
+            PrimaryButton(t.save, enabled = valid, onClick = {
                 val input = BookingInput(
                     serviceType = service, customerName = customer.trim(), customerPhone = phone.trim().ifEmpty { null },
                     customerWhatsapp = whatsapp.filter { it.isDigit() || it == '+' }.ifEmpty { null },
@@ -275,10 +272,9 @@ private fun BookingEditDialog(order: Order?, state: AdminState, model: AdminMode
                 model.saveBooking(order?.id, input, onDismiss) { saved ->
                     if (branchId != saved.branchId && orgData.branches.isNotEmpty()) advanced.setBookingBranch(saved.id, branchId)
                 }
-            }) { Text(t.save) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
-    )
+            })
+            }
+    }
 }
 
 @Composable

@@ -55,7 +55,6 @@ import com.transitpulse.designsystem.ExpiryChips
 import com.transitpulse.designsystem.FormField
 import com.transitpulse.designsystem.LocalBottomBarInset
 import com.transitpulse.designsystem.LocalEntitlements
-import com.transitpulse.designsystem.PageHeader
 import com.transitpulse.designsystem.PlatformSegmented
 import com.transitpulse.designsystem.PrimaryButton
 import com.transitpulse.designsystem.StatusChip
@@ -167,10 +166,24 @@ internal fun DriverProfileScreen(driverId: String, state: AdminState, model: Adm
         addAll(listOf(EmploymentStatus.ACTIVE, EmploymentStatus.ON_LEAVE, EmploymentStatus.SUSPENDED))
         if (driver.employmentStatus == EmploymentStatus.RESIGNED) add(EmploymentStatus.RESIGNED)
     }
-    Column(Modifier.fillMaxSize()) {
-        PageHeader(f.driverProfile, onBack)
+    // 停用 / 恢复启用 / 通过 / 驳回放在右上角
+    com.transitpulse.designsystem.GlassPage(f.driverProfile, onBack, actions = {
+            when (driver.verificationStatus) {
+                DriverVerificationStatus.PENDING, DriverVerificationStatus.REJECTED -> {
+                    if (driver.verificationStatus == DriverVerificationStatus.PENDING)
+                        TextButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.REJECTED) }, enabled = !state.loading) { Text(t.reject) }
+                    TextButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.APPROVED) }, enabled = !state.loading) { Text(t.approve) }
+                }
+                DriverVerificationStatus.APPROVED ->
+                    TextButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.SUSPENDED) }, enabled = !state.loading) {
+                        Text(f.deactivate, color = MaterialTheme.colorScheme.error)
+                    }
+                DriverVerificationStatus.SUSPENDED ->
+                    TextButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.APPROVED) }, enabled = !state.loading) { Text(f.reactivate) }
+            }
+        }) { top ->
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top).padding(horizontal = 16.dp)
                 .padding(bottom = LocalBottomBarInset.current + 16.dp).widthIn(max = 900.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -185,7 +198,7 @@ internal fun DriverProfileScreen(driverId: String, state: AdminState, model: Adm
             SectionCard {
                 FormField(f.employeeNo, employeeNo, { employeeNo = it.take(30) })
                 Text(f.employmentState, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
-                PlatformSegmented(statuses.map { f.employment(it) }, statuses.indexOf(status).coerceAtLeast(0), { status = statuses[it] })
+                PlatformSegmented(statuses.map { f.employment(it) }, statuses.indexOf(status).coerceAtLeast(0), { status = statuses[it] }, onCard = true)
                 Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OrgAssignFields(orgData, org) { org = it }
                     FormField(f.hrNote, note, { note = it.take(500) }, singleLine = false)
@@ -217,23 +230,6 @@ internal fun DriverProfileScreen(driverId: String, state: AdminState, model: Adm
             ExpiryChips(listOf(f.licenseExpiry to driver.licenseExpiry,
                 f.passportExpiry to identity?.takeIf { it.isPassport }?.passportExpiry), onlyWarnings = true)
 
-            // 审核 / 停用
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                when (driver.verificationStatus) {
-                    DriverVerificationStatus.PENDING, DriverVerificationStatus.REJECTED -> {
-                        OutlinedButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.APPROVED) }, enabled = !state.loading) { Text(t.approve) }
-                        if (driver.verificationStatus == DriverVerificationStatus.PENDING) {
-                            TextButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.REJECTED) }, enabled = !state.loading) { Text(t.reject) }
-                        }
-                    }
-                    DriverVerificationStatus.APPROVED ->
-                        OutlinedButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.SUSPENDED) }, enabled = !state.loading) {
-                            Text(f.deactivate, color = MaterialTheme.colorScheme.error)
-                        }
-                    DriverVerificationStatus.SUSPENDED ->
-                        OutlinedButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.APPROVED) }, enabled = !state.loading) { Text(f.reactivate) }
-                }
-            }
             PrimaryButton(t.save, loading = state.loading, onClick = {
                 model.saveDriverHr(driver.id, DriverHrUpdate(
                     employeeNo = employeeNo.trim().ifEmpty { null }, employmentStatus = status, hrNote = note.trim().ifEmpty { null },
@@ -310,10 +306,9 @@ internal fun VehicleProfileScreen(vehicleId: String, state: AdminState, model: A
     LaunchedEffect(vehicleId, maintenanceOn) { if (maintenanceOn) model.loadMaintenance(vehicleId) }
     val classes = VehicleClass.entries
     val statuses = FleetStatus.entries
-    Column(Modifier.fillMaxSize()) {
-        PageHeader(f.vehicleProfile, onBack)
+    com.transitpulse.designsystem.GlassPage(f.vehicleProfile, onBack) { top ->
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top).padding(horizontal = 16.dp)
                 .padding(bottom = LocalBottomBarInset.current + 16.dp).widthIn(max = 900.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -339,9 +334,9 @@ internal fun VehicleProfileScreen(vehicleId: String, state: AdminState, model: A
             SectionCard {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(f.vehicleClassLabel, style = MaterialTheme.typography.labelLarge)
-                    PlatformSegmented(classes.map { t.vehicleClass(it) }, classes.indexOf(cls), { cls = classes[it] })
+                    PlatformSegmented(classes.map { t.vehicleClass(it) }, classes.indexOf(cls), { cls = classes[it] }, onCard = true)
                     Text(f.statusLabel, style = MaterialTheme.typography.labelLarge)
-                    PlatformSegmented(statuses.map { f.fleetStatus(it) }, statuses.indexOf(status), { status = statuses[it] })
+                    PlatformSegmented(statuses.map { f.fleetStatus(it) }, statuses.indexOf(status), { status = statuses[it] }, onCard = true)
                     FormField(f.seatsLabel, seats, { seats = it.filter(Char::isDigit).take(2) }, keyboard = KeyboardType.Number)
                     OrgAssignFields(orgData, org) { org = it }
                     FormField(f.currentKm, odometer, { odometer = it.filter(Char::isDigit).take(7) }, keyboard = KeyboardType.Number)

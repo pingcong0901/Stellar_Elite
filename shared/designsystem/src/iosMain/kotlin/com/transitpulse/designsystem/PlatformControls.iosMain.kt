@@ -1,5 +1,7 @@
 package com.transitpulse.designsystem
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -55,15 +57,22 @@ private fun Color.toUi() = UIColor(red = red.toDouble(), green = green.toDouble(
 /** iOS：原生 UISegmentedControl。 */
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-actual fun PlatformSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
+actual fun PlatformSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier, onCard: Boolean) {
+    if (onCard) { IosStyleSegmented(options, selected, onSelect, modifier); return }
     val select by rememberUpdatedState(onSelect)
+    val current by rememberUpdatedState(selected)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val style = interfaceStyle()
     val key = options.joinToString("|")
     androidx.compose.runtime.key(key) {
         UIKitView(
             factory = {
                 UISegmentedControl(items = options).apply {
-                    addAction(UIAction.actionWithHandler { _ -> select(selectedSegmentIndex.toInt()) }, forControlEvents = UIControlEventValueChanged)
+                    addAction(UIAction.actionWithHandler { _ ->
+                        select(selectedSegmentIndex.toInt())
+                        // 外部没有接受（例如套餐不含、被拦截弹窗挡下）时恢复成实际选中项
+                        scope.launch { kotlinx.coroutines.delay(400); if (selectedSegmentIndex.toInt() != current) selectedSegmentIndex = current.toLong() }
+                    }, forControlEvents = UIControlEventValueChanged)
                 }
             },
             update = { control ->

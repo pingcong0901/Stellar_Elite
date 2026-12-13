@@ -257,9 +257,8 @@ fun LegalCenterScreen(profile: Profile?, onDismiss: () -> Unit) {
         openError = runCatching { uri.openUri(link) }.isFailure
     }
     // 子页面（标题居中、返回在左上角，不显示底部栏）
-    Column(Modifier.fillMaxSize()) {
-        PageHeader(c.legalCenter, onBack = onDismiss)
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp).widthIn(max = 720.dp),
+    GlassPage(c.legalCenter, onBack = onDismiss) { top ->
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = top, bottom = 24.dp).widthIn(max = 720.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // 联系我们 / 投诉
                 Text(c.contactUs, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)

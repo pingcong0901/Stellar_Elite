@@ -140,20 +140,22 @@ fun MessagesScreen(onChanged: () -> Unit = {}, platform: Boolean = false) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            PageHeader(if (platform) c.supportInbox else c.messages) {
+        // 玻璃标题栏：搜索与筛选放在列表顶部，随列表一起滚到标题栏下面
+        com.transitpulse.designsystem.GlassPage(if (platform) c.supportInbox else c.messages, actions = {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (platform) PlatformIconButton("flag", AppIcons.Flag, c.reports, { showReports = true })
                     com.transitpulse.designsystem.NotificationBell(c.notifications) { showNotifications = true }
                 }
-            }
-            Column(Modifier.padding(horizontal = 16.dp).widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SearchField(query, { query = it }, c.searchChats)
-                PlatformSegmented(listOf(c.all, c.read, c.unread), filter, { filter = it })
-                ErrorText(error)
-            }
+            }) { top ->
             com.transitpulse.designsystem.RefreshableBox({ reload() }, Modifier.fillMaxSize()) {
-            LazyColumn(Modifier.fillMaxSize().widthIn(max = 900.dp).padding(top = 6.dp)) {
+            LazyColumn(Modifier.fillMaxSize().widthIn(max = 900.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = top)) {
+                item(key = "filters") {
+                    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SearchField(query, { query = it }, c.searchChats)
+                        PlatformSegmented(listOf(c.all, c.read, c.unread), filter, { filter = it })
+                        ErrorText(error)
+                    }
+                }
                 if (!platform && query.isBlank() && filter != 1) item {
                     SupportRow(supportChat, c, ::openSupport)
                     RowDivider()
