@@ -42,7 +42,11 @@ fun <T> ChoiceField(label: String, options: List<Pair<T, String>>, selected: T, 
         CapsuleTextField(options.firstOrNull { it.first == selected }?.second.orEmpty(), {}, label = { Text(label) },
             readOnly = true, singleLine = true, modifier = Modifier.fillMaxWidth())
         Box(Modifier.matchParentSize().clickable { open = true })
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        // iOS：系统原生选项表；Android / 桌面：下拉菜单
+        if (hasNativeNavBar) {
+            if (open) PlatformActionSheet(label.ifBlank { null },
+                options.map { (value, text) -> AlertAction(if (value == selected) "✓ $text" else text) { onSelect(value) } }) { open = false }
+        } else DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { (value, text) -> DropdownMenuItem(text = { Text(text) }, onClick = { onSelect(value); open = false }) }
         }
     }
@@ -69,11 +73,16 @@ fun ExpenseForm(
     var driverId by remember { mutableStateOf<String?>(null) }
     var description by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FullScreenDialog(title, onDismiss, actions = {
+        HeaderTextButton(t.save, onClick = {
+                val a = amount.toDoubleOrNull()
+                val d = date
+                if (a == null || a <= 0 || d == null) { error = w.invalidAmount; return@HeaderTextButton }
+                onSubmit(NewExpense(category = category, amount = a, currency = currency, date = d, vehicleId = vehicleId,
+                    driverId = driverId, description = description.trim().ifEmpty { null }))
+            })
+    }) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 hint?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 ChoiceField(w.category, categories.map { it to w.categoryName(it) }, category) { category = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -89,17 +98,6 @@ fun ExpenseForm(
                 CapsuleTextField(description, { description = it.take(500) }, label = { Text(w.description) }, modifier = Modifier.fillMaxWidth())
                 ErrorText(error)
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val a = amount.toDoubleOrNull()
-                val d = date
-                if (a == null || a <= 0 || d == null) { error = w.invalidAmount; return@TextButton }
-                onSubmit(NewExpense(category = category, amount = a, currency = currency, date = d, vehicleId = vehicleId,
-                    driverId = driverId, description = description.trim().ifEmpty { null }))
-            }) { Text(t.save) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(t.fleet.cancel) } },
-    )
+    }
 }
 

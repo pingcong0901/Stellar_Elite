@@ -29,16 +29,8 @@ fun UpdatePrompt(app: AppBuildInfo?) {
 
     val r = release ?: return
     if (dismissed) return
-    AlertDialog(
-        onDismissRequest = { dismissed = true },
-        title = { Text(strings.updateTitle(r.version)) },
-        text = { Text(strings.updateBody(r.size)) },
-        confirmButton = {
-            TextButton(onClick = {
-                runCatching { uriHandler.openUri(r.downloadUrl) }
-                dismissed = true
-            }) { Text(strings.updateNow) }
-        },
-        dismissButton = { TextButton(onClick = { dismissed = true }) { Text(strings.updateLater) } },
-    )
+    PlatformAlert(strings.updateTitle(r.version), strings.updateBody(r.size), listOf(
+        AlertAction(strings.updateLater, AlertAction.Style.CANCEL),
+        AlertAction(strings.updateNow) { runCatching { uriHandler.openUri(r.downloadUrl) } },
+    )) { dismissed = true }
 }

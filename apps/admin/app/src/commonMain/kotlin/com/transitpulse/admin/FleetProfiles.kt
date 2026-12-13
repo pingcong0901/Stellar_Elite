@@ -393,7 +393,7 @@ internal fun AddVehicleFlow(state: AdminState, model: AdminModel, isOwner: Boole
     if (isOwner && companyId != null) {
         VehicleCertificationEditor(companyId, null) { onDismiss(); model.loadFleet() }
     } else {
-        AlertDialog(onDismissRequest = onDismiss, text = { Text(t.fleet.addVehicleOwnerOnly) },
-            confirmButton = { TextButton(onClick = onDismiss) { Text(t.close) } })
+        com.transitpulse.designsystem.PlatformAlert(t.fleet.addVehicleOwnerOnly, null,
+            listOf(com.transitpulse.designsystem.AlertAction(t.close)), onDismiss)
     }
 }

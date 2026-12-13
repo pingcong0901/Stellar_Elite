@@ -161,25 +161,21 @@ private fun AdminTabs(profile: Profile, state: AdminState, model: AdminModel, is
     }
     state.myCompany?.let { CompanyBanner(it) }
     if (!state.isPlatform) Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { VerificationNotice(profile, state.myCompany) }
-    ScrollableTabRow(selectedTabIndex = tabs.indexOf(tab).coerceAtLeast(0), edgePadding = 16.dp) {
-        tabs.forEach { tb ->
-            Tab(selected = tab == tb, onClick = { tab = tb }, text = {
-                Text(
-                    when (tb) {
-                        AdminTab.BOOKINGS -> f.tabBookings
-                        AdminTab.DRIVERS -> f.tabDrivers
-                        AdminTab.VEHICLES -> f.tabVehicles
-                        AdminTab.REPORTS -> f.tabReports
-                        AdminTab.COMPANIES -> t.tabCompanies
-                        AdminTab.FARES -> t.tabFares
-                        AdminTab.COMPANY -> t.compliance.tabCompany
-                        AdminTab.AUDIT -> t.compliance.tabAudit
-                        AdminTab.SUPPORT -> com.transitpulse.core.i18n.ChatStrings.of(t.language).supportInbox
-                        AdminTab.PRIVACY -> com.transitpulse.core.i18n.PrivacyStrings.of(t.language).tab
-                    },
-                )
-            })
+    // 页签：原生标题菜单（iOS UIMenu）
+    fun tabName(tb: AdminTab) = when (tb) {
+            AdminTab.BOOKINGS -> f.tabBookings
+            AdminTab.DRIVERS -> f.tabDrivers
+            AdminTab.VEHICLES -> f.tabVehicles
+            AdminTab.REPORTS -> f.tabReports
+            AdminTab.COMPANIES -> t.tabCompanies
+            AdminTab.FARES -> t.tabFares
+            AdminTab.COMPANY -> t.compliance.tabCompany
+            AdminTab.AUDIT -> t.compliance.tabAudit
+            AdminTab.SUPPORT -> com.transitpulse.core.i18n.ChatStrings.of(t.language).supportInbox
+            AdminTab.PRIVACY -> com.transitpulse.core.i18n.PrivacyStrings.of(t.language).tab
         }
+    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+        com.transitpulse.designsystem.PlatformTitleMenu(tabName(tab), tabs.map(::tabName), tabs.indexOf(tab).coerceAtLeast(0), { tab = tabs[it] })
     }
     if (tab == AdminTab.SUPPORT) {
         com.transitpulse.designsystem.chat.MessagesScreen(platform = true)
@@ -335,11 +331,8 @@ private fun NewCompanyForm(loading: Boolean, onCreate: (NewCompanyInput) -> Unit
             CapsuleTextField(license, { license = it }, label = { Text(t.licenseNo) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             CapsuleTextField(phone, { phone = it }, label = { Text(t.contactPhone) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             CapsuleTextField(email, { email = it }, label = { Text(t.contactEmail) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(t.initialTerm)
-                FilterChip(selected = months == 1, onClick = { months = 1 }, label = { Text(t.oneMonth) })
-                FilterChip(selected = months == 12, onClick = { months = 12 }, label = { Text(t.oneYear) })
-            }
+            Text(t.initialTerm)
+            com.transitpulse.designsystem.PlatformSegmented(listOf(t.oneMonth, t.oneYear), if (months == 12) 1 else 0, { months = if (it == 1) 12 else 1 })
             PrimaryButton(
                 text = t.create,
                 loading = loading,
@@ -422,11 +415,7 @@ internal fun FaresPanel(state: AdminState, model: AdminModel) {
     val t = strings
     val companyId = state.fareCompanyId
     if (state.isPlatform && state.companies.size > 1) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            state.companies.forEach { c ->
-                FilterChip(selected = companyId == c.id, onClick = { model.loadFares(c.id) }, label = { Text(c.name(t.language)) })
-            }
-        }
+        com.transitpulse.designsystem.ChoiceField(t.tabCompanies, state.companies.map { it.id to it.name(t.language) }, companyId) { id -> id?.let { model.loadFares(it) } }
     }
     if (companyId == null) {
         Text(if (state.loading) t.loading else t.noCompanies)

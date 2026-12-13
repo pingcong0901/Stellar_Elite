@@ -12,6 +12,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 
 /**
  * 标题栏右上角的一个按钮（iOS 原生标题栏用它生成 UIBarButtonItem）。
@@ -74,3 +80,22 @@ expect val hasNativeNavBar: Boolean
 /** iOS：原生 UINavigationBar（标题、返回键、右上角按钮都由系统绘制，系统毛玻璃 / iOS 26 液态玻璃）。 */
 @Composable
 internal expect fun NativeNavBar(title: String, onBack: (() -> Unit)?, collector: BarCollector, modifier: Modifier)
+
+/**
+ * 列表多选的勾选：iOS = 系统列表的圆形勾选样式（蓝底白勾 / 空心圆）；Android / 桌面 = Material 复选框。
+ * iOS 没有复选框控件，列表多选用这种圆形勾选。
+ */
+@Composable
+fun PlatformCheck(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    if (!hasNativeNavBar) { androidx.compose.material3.Checkbox(checked, onCheckedChange); return }
+    val shape = androidx.compose.foundation.shape.CircleShape
+    androidx.compose.foundation.layout.Box(
+        Modifier.size(24.dp).clip(shape)
+            .then(if (checked) Modifier.background(MaterialTheme.colorScheme.primary)
+                  else Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, shape))
+            .clickable { onCheckedChange(!checked) },
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        if (checked) androidx.compose.material3.Icon(AppIcons.Check, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(16.dp))
+    }
+}

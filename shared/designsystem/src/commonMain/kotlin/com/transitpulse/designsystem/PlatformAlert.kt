@@ -19,6 +19,13 @@ data class AlertAction(val label: String, val style: Style = Style.DEFAULT, val 
 @Composable
 expect fun PlatformAlert(title: String, message: String?, actions: List<AlertAction>, onDismiss: () -> Unit)
 
+/**
+ * 选项列表：iOS = 原生 UIAlertController 底部选项表（action sheet）；Android / 桌面 = Material 弹窗。
+ * 选中任一项后先关闭（调用 [onDismiss]）再执行。
+ */
+@Composable
+expect fun PlatformActionSheet(title: String?, actions: List<AlertAction>, onDismiss: () -> Unit)
+
 /** Android / 桌面的实现。 */
 @Composable
 internal fun MaterialAlert(title: String, message: String?, actions: List<AlertAction>, onDismiss: () -> Unit) {

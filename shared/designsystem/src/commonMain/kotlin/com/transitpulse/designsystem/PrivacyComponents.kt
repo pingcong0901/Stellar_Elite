@@ -146,12 +146,8 @@ fun PrivacyCenterScreen(profile: Profile, onBack: () -> Unit) {
 
             MenuGroup(p.newRequest) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    PrivacyRequestKind.entries.filter { it != PrivacyRequestKind.DELETION }.forEach { k ->
-                        Row(Modifier.fillMaxWidth().clickable { kind = k }, verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = kind == k, onClick = { kind = k })
-                            Text(p.kind(k))
-                        }
-                    }
+                    val kinds = PrivacyRequestKind.entries.filter { it != PrivacyRequestKind.DELETION }
+                    ChoiceField("", kinds.map { it to p.kind(it) }, kind) { kind = it }
                     CapsuleTextField(details, { details = it.take(2000) }, label = { Text(p.details) }, minLines = 2, modifier = Modifier.fillMaxWidth())
                     Button(enabled = !busy, onClick = { submit(kind, details) }) { Text(p.submit) }
                 }
@@ -381,7 +377,7 @@ private fun BreachEditor(initial: BreachIncident, onDone: () -> Unit, onCancel: 
     CapsuleTextField(detected, { detected = it }, label = { Text(p.detectedAt) }, singleLine = true, modifier = Modifier.fillMaxWidth())
     CapsuleTextField(categories, { categories = it }, label = { Text(p.categories) }, singleLine = true, modifier = Modifier.fillMaxWidth())
     CapsuleTextField(affected, { affected = it.filter(Char::isDigit).take(9) }, label = { Text(p.affected) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(significant, { significant = it }); Text(p.significant) }
+    Row(verticalAlignment = Alignment.CenterVertically) { Text(p.significant, modifier = Modifier.weight(1f)); PlatformSwitch(significant, { significant = it }) }
     CapsuleTextField(commissioner, { commissioner = it }, label = { Text(p.commissionerNotified + " · " + p.detectedAt.substringAfter("（").substringAfter("(").trimEnd('）', ')')) },
         singleLine = true, modifier = Modifier.fillMaxWidth())
     CapsuleTextField(subjects, { subjects = it }, label = { Text(p.subjectsNotified) }, singleLine = true, modifier = Modifier.fillMaxWidth())

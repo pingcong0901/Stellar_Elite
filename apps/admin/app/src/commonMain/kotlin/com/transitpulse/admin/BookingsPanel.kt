@@ -37,6 +37,7 @@ import com.transitpulse.core.model.PaymentStatus
 import com.transitpulse.core.model.ServiceType
 import com.transitpulse.core.model.TripRecordInput
 import com.transitpulse.core.model.VehicleClass
+import com.transitpulse.designsystem.HeaderTextButton
 import com.transitpulse.designsystem.BookingCard
 import com.transitpulse.designsystem.ErrorText
 import com.transitpulse.designsystem.FullScreenDialog
@@ -86,23 +87,16 @@ internal fun BookingsPanel(state: AdminState, model: AdminModel) {
 
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (manage) OutlinedButton(onClick = { gate.run { dialog = BookingDialog.Edit(null) } }, enabled = !state.loading) { Text("+ ${f.newBooking}") }
-        Period.entries.filter { it != Period.THIS_YEAR }.forEach { p ->
-            FilterChip(selected = state.bookingPeriod == p, onClick = { model.loadBookings(p) }, label = { Text(f.period(p)) })
-        }
         ExportButton({ exportName(state, "bookings", state.bookingPeriod) }) { bookingsTable(state, t) }
     }
+    // 期间：原生筛选栏；状态：原生选项表
+    val periods = Period.entries.filter { it != Period.THIS_YEAR }
+    com.transitpulse.designsystem.PlatformSegmented(periods.map { f.period(it) }, periods.indexOf(state.bookingPeriod).coerceAtLeast(0), { model.loadBookings(periods[it]) })
     val counts = state.bookings.groupingBy { it.status }.eachCount()
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = state.bookingFilter == null, onClick = { model.setBookingFilter(null) }, label = { Text("${t.all} ${state.bookings.size}") })
-        OrderStatus.entries.forEach { s ->
-            val n = counts[s] ?: 0
-            if (n > 0 || state.bookingFilter == s) {
-                val label = if (s == OrderStatus.PENDING) f.toDispatch else t.status(s)
-                FilterChip(selected = state.bookingFilter == s, onClick = { model.setBookingFilter(s) },
-                    label = { Text("$label $n", color = if (s == OrderStatus.PENDING && n > 0) s.color() else MaterialTheme.colorScheme.onSurface) })
-            }
-        }
-    }
+    val statusOptions = listOf<Pair<OrderStatus?, String>>(null to "${t.all} ${state.bookings.size}") +
+        OrderStatus.entries.filter { (counts[it] ?: 0) > 0 || state.bookingFilter == it }
+            .map { s -> s to "${if (s == OrderStatus.PENDING) f.toDispatch else t.status(s)} ${counts[s] ?: 0}" }
+    com.transitpulse.designsystem.ChoiceField("", statusOptions, state.bookingFilter) { model.setBookingFilter(it) }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (state.visibleBookings.isEmpty()) item { Text(if (state.loading) t.loading else f.noBookings) }
         items(state.visibleBookings, key = { it.id }) { order ->
@@ -252,7 +246,7 @@ private fun BookingEditDialog(order: Order?, state: AdminState, model: AdminMode
                     FormField(f.charterHours, hours, { hours = it.decimalInput() }, Modifier.weight(1f), KeyboardType.Decimal)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(crossBorder, { crossBorder = it })
+                    com.transitpulse.designsystem.PlatformSwitch(crossBorder, { crossBorder = it })
                     Text(f.crossBorder)
                 }
                 FormField(f.customerNote, note, { note = it }, singleLine = false)
@@ -279,9 +273,9 @@ private fun BookingEditDialog(order: Order?, state: AdminState, model: AdminMode
 
 @Composable
 internal fun <T> ChipRow(options: List<T>, selected: T?, label: (T) -> String, onSelect: (T) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(label(o)) }) }
-    }
+    // 原生控件：4 项以内用分段筛选栏，更多用系统选项表
+    if (options.size <= 4) com.transitpulse.designsystem.PlatformSegmented(options.map(label), options.indexOf(selected), { onSelect(options[it]) })
+    else com.transitpulse.designsystem.ChoiceField("", options.map { it to label(it) }, selected) { it?.let(onSelect) }
 }
 
 // ---------------------------------------------------------------------
@@ -300,53 +294,36 @@ private fun DispatchDialog(order: Order, state: AdminState, model: AdminModel, o
     val day = order.scheduledAt?.dateText()
     val sameDay = state.upcoming.filter { it.id != order.id && day != null && it.scheduledAt?.dateText() == day }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("${f.dispatch} ${order.orderNo}") },
-        text = {
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FullScreenDialog("${f.dispatch} ${order.orderNo}", onDismiss, actions = {
+        HeaderTextButton(f.confirmDispatch, enabled = driverId != null && vehicleId != null, onClick = {
+                model.assign(order, driverId!!, vehicleId!!)
+                onDismiss()
+            })
+    }) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${order.scheduledAt?.shortText() ?: f.noTime}　${f.serviceType(order.serviceType)}　${t.vehicleClass(order.vehicleClass)}",
                     style = MaterialTheme.typography.bodySmall)
                 Text(f.chooseDriver, fontWeight = FontWeight.SemiBold)
                 if (drivers.isEmpty()) Text(f.noDispatchableDrivers, style = MaterialTheme.typography.bodySmall)
-                drivers.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        row.forEach { d ->
-                            FilterChip(selected = driverId == d.id, onClick = {
-                                driverId = d.id
-                                // 选司机时自动带出他的常用车辆
-                                state.vehicles.firstOrNull { it.driverId == d.id && it.isActive }?.let { vehicleId = it.id }
-                            }, label = { Text(d.name ?: t.unnamed) })
-                        }
-                    }
+                // 原生选项表选司机；选司机时自动带出他的常用车辆
+                if (drivers.isNotEmpty()) com.transitpulse.designsystem.ChoiceField(f.chooseDriver, drivers.map { it.id to (it.name ?: t.unnamed) }, driverId) { id ->
+                    driverId = id
+                    state.vehicles.firstOrNull { it.driverId == id && it.isActive }?.let { vehicleId = it.id }
                 }
                 sameDay.firstOrNull { it.driverId == driverId }?.let {
                     Text(f.busyWarning(it.orderNo, it.scheduledAt?.timeText().orEmpty()), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
                 Text(f.chooseVehicle, fontWeight = FontWeight.SemiBold)
                 if (vehicles.isEmpty()) Text(f.noActiveVehicles, style = MaterialTheme.typography.bodySmall)
-                vehicles.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        row.forEach { v ->
-                            val tag = if (v.driverId != null && v.driverId == driverId) " · ${f.defaultDriverTag}" else ""
-                            FilterChip(selected = vehicleId == v.id, onClick = { vehicleId = v.id },
-                                label = { Text("${v.plateNumber} · ${t.vehicleClass(v.vehicleClass)}$tag") })
-                        }
-                    }
-                }
+                if (vehicles.isNotEmpty()) com.transitpulse.designsystem.ChoiceField(f.chooseVehicle, vehicles.map { v ->
+                    val tag = if (v.driverId != null && v.driverId == driverId) " · ${f.defaultDriverTag}" else ""
+                    v.id to "${v.plateNumber} · ${t.vehicleClass(v.vehicleClass)}$tag"
+                }, vehicleId) { vehicleId = it }
                 sameDay.firstOrNull { it.vehicleId == vehicleId }?.let {
                     Text(f.vehicleWarning(it.orderNo), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
-        },
-        confirmButton = {
-            TextButton(enabled = driverId != null && vehicleId != null, onClick = {
-                model.assign(order, driverId!!, vehicleId!!)
-                onDismiss()
-            }) { Text(f.confirmDispatch) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
-    )
+    }
 }
 
 // ---------------------------------------------------------------------
@@ -361,11 +338,13 @@ private fun PaymentDialog(order: Order, model: AdminModel, onDismiss: () -> Unit
     var amount by remember { mutableStateOf(order.paidAmount?.toString().orEmpty()) }
     var method by remember { mutableStateOf(order.paymentMethod.orEmpty()) }
     var note by remember { mutableStateOf(order.paymentNote.orEmpty()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("${f.recordPayment} ${order.orderNo}") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FullScreenDialog("${f.recordPayment} ${order.orderNo}", onDismiss, actions = {
+        HeaderTextButton(t.save, enabled = status != PaymentStatus.PARTIAL || amount.toDoubleOrNull() != null, onClick = {
+                model.setPayment(order, status, amount.toDoubleOrNull(), method, note)
+                onDismiss()
+            })
+    }) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChipRow(PaymentStatus.entries, status, { f.payment(it) }) { status = it }
                 if (status != PaymentStatus.UNPAID) {
                     FormField("${f.paidAmount} ${order.currency.name}", amount, { amount = it.decimalInput() }, keyboard = KeyboardType.Decimal)
@@ -374,31 +353,17 @@ private fun PaymentDialog(order: Order, model: AdminModel, onDismiss: () -> Unit
                 FormField(f.paymentNote, note, { note = it })
                 Text(f.paymentHint, style = MaterialTheme.typography.labelSmall)
             }
-        },
-        confirmButton = {
-            TextButton(enabled = status != PaymentStatus.PARTIAL || amount.toDoubleOrNull() != null, onClick = {
-                model.setPayment(order, status, amount.toDoubleOrNull(), method, note)
-                onDismiss()
-            }) { Text(t.save) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
-    )
+    }
 }
 
 @Composable
 private fun TripDialog(order: Order, model: AdminModel, onDismiss: () -> Unit) {
     val t = strings
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("${t.fleet.tripRecord} ${order.orderNo}") },
-        text = {
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+    FullScreenDialog("${t.fleet.tripRecord} ${order.orderNo}", onDismiss) {
+        Column(Modifier.fillMaxWidth()) {
                 TripRecordFields(order, onSave = { model.saveTrip(order, it); onDismiss() }, saveLabel = t.save)
             }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
-    )
+    }
 }
 
 @Composable
@@ -406,11 +371,9 @@ private fun CancelDialog(order: Order, model: AdminModel, onDismiss: () -> Unit)
     val t = strings
     val f = t.fleet
     var reason by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("${f.cancelBooking} ${order.orderNo}") },
-        text = { FormField(f.cancelReason, reason, { reason = it }, Modifier.width(320.dp)) },
-        confirmButton = { TextButton(onClick = { model.cancel(order, reason); onDismiss() }) { Text(f.cancelBooking) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
-    )
+    FullScreenDialog("${f.cancelBooking} ${order.orderNo}", onDismiss, actions = {
+        HeaderTextButton(f.cancelBooking, onClick = { model.cancel(order, reason); onDismiss() })
+    }) {
+        FormField(f.cancelReason, reason, { reason = it }, Modifier.width(320.dp))
+    }
 }

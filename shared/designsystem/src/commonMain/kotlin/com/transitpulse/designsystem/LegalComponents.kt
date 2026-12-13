@@ -103,11 +103,8 @@ fun LegalDocumentDialog(code: String, onDismiss: () -> Unit) {
             .onSuccess { doc = it; if (it == null) error = t.genericError }
             .onFailure { error = it.toUserMessage(t) }
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(doc?.let { "${it.docNo}. ${it.title(legal)}" } ?: t.loading) },
-        text = {
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    FullScreenDialog(doc?.let { "${it.docNo}. ${it.title(legal)}" } ?: t.loading, onDismiss) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val d = doc
                 when {
                     error != null -> ErrorText(error)
@@ -119,25 +116,18 @@ fun LegalDocumentDialog(code: String, onDismiss: () -> Unit) {
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
-    )
+    }
 }
 
 /** 查看一份企业自有文件（纯文本，内容由企业负责）。 */
 @Composable
 fun CompanyDocumentDialog(title: String, body: String, onDismiss: () -> Unit) {
     val t = strings
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+    FullScreenDialog(title, onDismiss) {
+        Column(Modifier.fillMaxWidth()) {
                 Text(body.ifBlank { t.compliance.companyDocEmpty }, style = MaterialTheme.typography.bodyMedium)
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
-    )
+    }
 }
 
 // ---------------------------------------------------------------------
@@ -153,7 +143,7 @@ fun ConsentCheckbox(codes: List<String>, checked: Boolean, onCheckedChange: (Boo
     var viewing by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { runCatching { repo.legalIndex() }.onSuccess { list -> titles = list.associateBy { it.code } } }
     Row(verticalAlignment = Alignment.Top) {
-        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+        PlatformSwitch(checked, onCheckedChange)
         Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(t.compliance.agreePrefix, style = MaterialTheme.typography.bodySmall, modifier = Modifier.clickable { onCheckedChange(!checked) })
             codes.forEach { code ->

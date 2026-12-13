@@ -652,10 +652,7 @@ fun PlanPickerDialog(
     var s by remember { mutableStateOf(initial) }
     var note by remember { mutableStateOf("") }
     FullScreenDialog(title, onDismiss) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !s.yearly, onClick = { s = s.copy(yearly = false) }, label = { Text(w.monthly) })
-            FilterChip(selected = s.yearly, onClick = { s = s.copy(yearly = true) }, label = { Text("${w.yearly} · ${w.yearlyHint}") })
-        }
+        PlatformSegmented(listOf(w.monthly, "${w.yearly} · ${w.yearlyHint}"), if (s.yearly) 1 else 0, { s = s.copy(yearly = it == 1) })
         Tier.entries.forEach { tier -> TierCard(tier, s.yearly, s.tier == tier) { s = s.withTier(tier) } }
         SectionTitle(w.extras)
         Stepper(w.vehicles, s.extraVehicles, ExtraPrice.VEHICLE) { s = s.copy(extraVehicles = it) }
@@ -671,11 +668,7 @@ fun PlanPickerDialog(
                     Text(w.featureName(f))
                     Text("RM${f.addonPrice} ${w.perMonth}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                FilterChip(
-                    selected = f in s.addons,
-                    onClick = { s = s.copy(addons = if (f in s.addons) s.addons - f else s.addons + f) },
-                    label = { Text(if (f in s.addons) "✓" else "+") },
-                )
+                PlatformSwitch(f in s.addons, { on -> s = s.copy(addons = if (on) s.addons + f else s.addons - f) })
             }
         }
         if (included.isNotEmpty()) Text(w.includedInPlan + "：" + included.joinToString("、") { w.featureName(it) },

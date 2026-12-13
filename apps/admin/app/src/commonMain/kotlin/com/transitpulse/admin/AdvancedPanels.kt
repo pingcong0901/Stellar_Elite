@@ -1,5 +1,7 @@
 package com.transitpulse.admin
 
+import com.transitpulse.designsystem.HeaderTextButton
+import com.transitpulse.designsystem.FullScreenDialog
 import com.transitpulse.designsystem.CapsuleTextField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -202,18 +204,21 @@ private fun OrgContent(kind: OrgKind, state: AdminState, isOwner: Boolean) {
         var city by remember(id) { mutableStateOf(values["city"]?.ifBlank { null }) }
         var address by remember(id) { mutableStateOf(values["address"].orEmpty()) }
         var phone by remember(id) { mutableStateOf(values["phone"].orEmpty()) }
-        AlertDialog(
-            onDismissRequest = { editing = null },
-            title = {
-                Text(when {
+        FullScreenDialog(when {
                     kind == OrgKind.DEPARTMENT && id == null -> a.addDepartment
                     kind == OrgKind.DEPARTMENT -> a.editDepartment
                     id == null -> a.addBranch
                     else -> a.editBranch
+                }, { editing = null }, actions = {
+            HeaderTextButton(t.save, enabled = name.isNotBlank(), onClick = {
+                    editing = null
+                    act {
+                        if (kind == OrgKind.DEPARTMENT) repo.saveDepartment(Department(id, companyId, name.trim(), note.trim().ifEmpty { null }))
+                        else repo.saveBranch(Branch(id, companyId, name.trim(), city, address.trim().ifEmpty { null }, phone.trim().ifEmpty { null }))
+                    }
                 })
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        }) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CapsuleTextField(name, { name = it.take(60) }, label = { Text(a.name) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (kind == OrgKind.DEPARTMENT) {
                         CapsuleTextField(note, { note = it.take(300) }, label = { Text(a.note) }, modifier = Modifier.fillMaxWidth())
@@ -223,18 +228,7 @@ private fun OrgContent(kind: OrgKind, state: AdminState, isOwner: Boolean) {
                         CapsuleTextField(phone, { phone = it.take(30) }, label = { Text(a.phone) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(enabled = name.isNotBlank(), onClick = {
-                    editing = null
-                    act {
-                        if (kind == OrgKind.DEPARTMENT) repo.saveDepartment(Department(id, companyId, name.trim(), note.trim().ifEmpty { null }))
-                        else repo.saveBranch(Branch(id, companyId, name.trim(), city, address.trim().ifEmpty { null }, phone.trim().ifEmpty { null }))
-                    }
-                }) { Text(t.save) }
-            },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text(t.fleet.cancel) } },
-        )
+        }
     }
     deleting?.let { (id, name) ->
         PlatformAlert(
@@ -267,11 +261,15 @@ internal fun ManagerAccessDialog(member: StaffMember, current: ManagerAccess?, b
     var perms by remember { mutableStateOf(current?.permissions ?: Permission.entries.toSet()) }
     var branchId by remember { mutableStateOf(current?.branchId) }
     var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("${a.managerPermissions} · ${member.fullName ?: t.unnamed}") },
-        text = {
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    FullScreenDialog("${a.managerPermissions} · ${member.fullName ?: t.unnamed}", onDismiss, actions = {
+        HeaderTextButton(t.save, onClick = {
+                scope.launch {
+                    runCatching { repo.setManagerAccess(member.id, if (custom) perms else null, branchId) }
+                        .onSuccess { onSaved(); onDismiss() }.onFailure { error = it.toUserMessage(t) }
+                }
+            })
+    }) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(a.permissionsHint, style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(a.customPermissions, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
@@ -279,7 +277,7 @@ internal fun ManagerAccessDialog(member: StaffMember, current: ManagerAccess?, b
                 }
                 if (custom) Permission.entries.forEach { p ->
                     Row(Modifier.fillMaxWidth().clickable { perms = if (p in perms) perms - p else perms + p }, verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(p in perms, { perms = if (p in perms) perms - p else perms + p })
+                        com.transitpulse.designsystem.PlatformCheck(p in perms, { perms = if (p in perms) perms - p else perms + p })
                         Text(a.permission(p), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -289,17 +287,7 @@ internal fun ManagerAccessDialog(member: StaffMember, current: ManagerAccess?, b
                 }
                 ErrorText(error)
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                scope.launch {
-                    runCatching { repo.setManagerAccess(member.id, if (custom) perms else null, branchId) }
-                        .onSuccess { onSaved(); onDismiss() }.onFailure { error = it.toUserMessage(t) }
-                }
-            }) { Text(t.save) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(t.fleet.cancel) } },
-    )
+    }
 }
 
 // ---------------------------------------------------------------------
@@ -451,9 +439,7 @@ internal fun PivotSection(state: AdminState) {
                     colDim) { colDim = it }
             }
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PivotMetric.entries.forEach { m -> FilterChip(metric == m, { metric = m }, label = { Text(metricName.getValue(m)) }) }
-        }
+        com.transitpulse.designsystem.PlatformSegmented(PivotMetric.entries.map { metricName.getValue(it) }, PivotMetric.entries.indexOf(metric), { metric = PivotMetric.entries[it] })
         ErrorText(error)
         if (rows.isEmpty()) { Text(a.noData, style = MaterialTheme.typography.bodySmall); return@Column }
         rows.groupBy { it.currency }.forEach { (cur, list) ->
@@ -616,21 +602,25 @@ private fun ReconcileDialog(row: AgingRow, fleet: FleetRepository, repo: Advance
             }.onFailure { error = it.toUserMessage(t) }
     }
     fun owed(o: Order) = ((o.finalFare ?: o.agreedPrice ?: o.estimatedFare ?: 0.0) - (o.paidAmount ?: 0.0)).coerceAtLeast(0.0)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("${a.reconcile} · ${row.customerName ?: t.unnamed}") },
-        text = {
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    FullScreenDialog("${a.reconcile} · ${row.customerName ?: t.unnamed}", onDismiss, actions = {
+        HeaderTextButton(a.markPaid, enabled = selected.isNotEmpty(), onClick = {
+                scope.launch {
+                    runCatching { repo.recordPayments(selected.toList(), method.trim().ifEmpty { null }, note.trim().ifEmpty { null }) }
+                        .onSuccess { onDone(it); onDismiss() }.onFailure { error = it.toUserMessage(t) }
+                }
+            })
+    }) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(a.reconcileHint, style = MaterialTheme.typography.bodySmall)
                 if (orders.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(selected.size == orders.size, { selected = if (it) orders.map { o -> o.id }.toSet() else emptySet() })
+                    com.transitpulse.designsystem.PlatformCheck(selected.size == orders.size, { selected = if (it) orders.map { o -> o.id }.toSet() else emptySet() })
                     Text(a.selectAll, modifier = Modifier.weight(1f))
                     Text(money(orders.filter { it.id in selected }.sumOf(::owed), row.currency), fontWeight = FontWeight.Bold)
                 }
                 orders.forEach { o ->
                     Row(Modifier.fillMaxWidth().clickable { selected = if (o.id in selected) selected - o.id else selected + o.id },
                         verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(o.id in selected, { selected = if (o.id in selected) selected - o.id else selected + o.id })
+                        com.transitpulse.designsystem.PlatformCheck(o.id in selected, { selected = if (o.id in selected) selected - o.id else selected + o.id })
                         Column(Modifier.weight(1f)) {
                             Text(o.orderNo, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
                             Text(listOfNotNull(o.scheduledAt?.dateText(), o.pickupAddress).joinToString(" · "),
@@ -643,17 +633,7 @@ private fun ReconcileDialog(row: AgingRow, fleet: FleetRepository, repo: Advance
                 CapsuleTextField(note, { note = it.take(200) }, label = { Text(a.paymentNote) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 ErrorText(error)
             }
-        },
-        confirmButton = {
-            TextButton(enabled = selected.isNotEmpty(), onClick = {
-                scope.launch {
-                    runCatching { repo.recordPayments(selected.toList(), method.trim().ifEmpty { null }, note.trim().ifEmpty { null }) }
-                        .onSuccess { onDone(it); onDismiss() }.onFailure { error = it.toUserMessage(t) }
-                }
-            }) { Text(a.markPaid) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(t.fleet.cancel) } },
-    )
+    }
 }
 
 // ---------------------------------------------------------------------
@@ -711,45 +691,34 @@ private fun ApiKeysContent() {
     if (creating) {
         var name by remember { mutableStateOf("") }
         var write by remember { mutableStateOf(false) }
-        AlertDialog(
-            onDismissRequest = { creating = false },
-            title = { Text(a.createKey) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FullScreenDialog(a.createKey, { creating = false }, actions = {
+            HeaderTextButton(a.createKey, enabled = name.isNotBlank(), onClick = {
+                    creating = false
+                    scope.launch {
+                        runCatching { repo.createApiKey(name.trim(), write) }
+                            .onSuccess { created = it.apiKey; reload++ }.onFailure { error = it.toUserMessage(t) }
+                    }
+                })
+        }) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CapsuleTextField(name, { name = it.take(60) }, label = { Text(a.keyName) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(a.allowWrite, modifier = Modifier.weight(1f))
                         PlatformSwitch(write, { write = it })
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(enabled = name.isNotBlank(), onClick = {
-                    creating = false
-                    scope.launch {
-                        runCatching { repo.createApiKey(name.trim(), write) }
-                            .onSuccess { created = it.apiKey; reload++ }.onFailure { error = it.toUserMessage(t) }
-                    }
-                }) { Text(a.createKey) }
-            },
-            dismissButton = { TextButton(onClick = { creating = false }) { Text(t.fleet.cancel) } },
-        )
+        }
     }
     created?.let { key ->
         var copied by remember { mutableStateOf(false) }
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text(a.keyCreatedTitle) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FullScreenDialog(a.keyCreatedTitle, { created = null }) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(a.keyCreatedHint, style = MaterialTheme.typography.bodySmall)
                     Text(key, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp)).padding(8.dp))
                     TextButton(onClick = { clipboard.setText(AnnotatedString(key)); copied = true }) { Text(if (copied) a.copied else a.copy) }
                 }
-            },
-            confirmButton = { TextButton(onClick = { created = null }) { Text(t.workspace.gotIt) } },
-        )
+        }
     }
     revoking?.let { k ->
         PlatformAlert(

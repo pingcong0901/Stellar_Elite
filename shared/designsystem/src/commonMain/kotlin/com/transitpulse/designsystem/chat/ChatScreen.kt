@@ -241,6 +241,25 @@ internal fun ChatScreen(chat: OpenChat, onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        fun call(kind: CallKind) {
+            if (chat.isGroup) { notice = c.groupCallUnsupported; return }
+            scope.launch {
+                runCatching { repo.startCall(chat.conversationId, kind) }
+                    .onSuccess { nav?.showCall(it, chat.title) }
+                    .onFailure { notice = it.toUserMessage(t) }
+            }
+        }
+        if (com.transitpulse.designsystem.hasNativeNavBar) {
+            // iOS：系统原生标题栏（返回、名称、通话与聊天信息按钮都由系统绘制）
+            val title = if (chat.isGroup) "${chat.title} (${members.size.takeIf { it > 0 } ?: chat.memberCount})" else chat.title
+            com.transitpulse.designsystem.PageHeader(title, onBack) {
+                if (!chat.isSupport) {
+                    PlatformIconButton("phone.fill", AppIcons.Phone, c.voiceCall, { call(CallKind.VOICE) })
+                    PlatformIconButton("video.fill", AppIcons.Video, c.videoCall, { call(CallKind.VIDEO) })
+                    PlatformIconButton("info.circle", AppIcons.Group, c.chatInfo, { overlay = Overlay.Info })
+                }
+            }
+        } else
         // 标题栏：返回 / 居中名称 / 语音、视频通话
         Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 110.dp)
@@ -251,14 +270,6 @@ internal fun ChatScreen(chat: OpenChat, onBack: () -> Unit) {
             }
             IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) { Icon(AppIcons.Back, c.back) }
             if (!chat.isSupport) Row(Modifier.align(Alignment.CenterEnd)) {
-                fun call(kind: CallKind) {
-                    if (chat.isGroup) { notice = c.groupCallUnsupported; return }
-                    scope.launch {
-                        runCatching { repo.startCall(chat.conversationId, kind) }
-                            .onSuccess { nav?.showCall(it, chat.title) }
-                            .onFailure { notice = it.toUserMessage(t) }
-                    }
-                }
                 PlatformIconButton("phone.fill", AppIcons.Phone, c.voiceCall, { call(CallKind.VOICE) })
                 PlatformIconButton("video.fill", AppIcons.Video, c.videoCall, { call(CallKind.VIDEO) })
             }

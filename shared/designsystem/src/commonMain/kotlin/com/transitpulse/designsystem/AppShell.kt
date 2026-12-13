@@ -251,13 +251,9 @@ private fun LocalPrefsSection(session: SessionController) {
     PrefSwitchRow(ch.syncData, ch.syncDataHint, profile?.syncData == true) { on ->
         scope.launch { runCatching { session.setSync(data = on, settings = if (on) AppPrefs.settingsJson() else null) } }
     }
-    if (confirmSyncOff) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { confirmSyncOff = false },
-        title = { Text(ch.syncOffConfirmTitle) },
-        text = { Text(ch.syncOffConfirm) },
-        confirmButton = {
-            TextButton(onClick = {
-                confirmSyncOff = false
+    if (confirmSyncOff) PlatformAlert(ch.syncOffConfirmTitle, ch.syncOffConfirm, listOf(
+        AlertAction(ch.cancel, AlertAction.Style.CANCEL),
+        AlertAction(ch.turnOffSync, AlertAction.Style.DESTRUCTIVE) {
                 syncBusy = ch.savingToDevice
                 scope.launch {
                     // 先把服务器上的记录与附件存到本机，再关闭（之后服务器送达后删除）
@@ -268,10 +264,8 @@ private fun LocalPrefsSection(session: SessionController) {
                     } else message = ch.backupFailed
                     syncBusy = null
                 }
-            }) { Text(ch.turnOffSync) }
         },
-        dismissButton = { TextButton(onClick = { confirmSyncOff = false }) { Text(ch.cancel) } },
-    )
+    )) { confirmSyncOff = false }
 
     SettingsLabel(ch.chatBackup)
     PrefSwitchRow(ch.chatBackup, ch.chatBackupHint, AppPrefs.chatBackup) { AppPrefs.updateChatBackup(it); pushSettings() }

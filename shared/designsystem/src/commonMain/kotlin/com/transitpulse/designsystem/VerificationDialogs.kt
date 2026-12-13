@@ -376,18 +376,11 @@ private fun VehicleEditor(companyId: String, initial: VehicleVerification?, onDi
         FilteredField(v.bodyType, form.bodyType, { form = form.copy(bodyType = it.uppercase().take(40)) })
         FilteredField(t.fleet.colorLabel, form.color, { form = form.copy(color = it.take(30)) })
         Text(v.fuelType, style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FuelType.entries.forEach { f ->
-                FilterChip(selected = form.fuelType == f, onClick = { form = form.copy(fuelType = f) }, label = { Text(v.fuel(f)) })
-            }
-        }
+        if (FuelType.entries.size <= 4) PlatformSegmented(FuelType.entries.map { v.fuel(it) }, FuelType.entries.indexOf(form.fuelType), { form = form.copy(fuelType = FuelType.entries[it]) })
+        else ChoiceField("", FuelType.entries.map { it to v.fuel(it) }, form.fuelType) { form = form.copy(fuelType = it) }
         if (vehicle == null) {
             Text(v.vehicleClass, style = MaterialTheme.typography.labelLarge)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                VehicleClass.entries.forEach { c ->
-                    FilterChip(selected = form.vehicleClass == c, onClick = { form = form.copy(vehicleClass = c) }, label = { Text(t.vehicleClass(c)) })
-                }
-            }
+            ChoiceField("", VehicleClass.entries.map { it to t.vehicleClass(it) }, form.vehicleClass) { form = form.copy(vehicleClass = it) }
         }
         DateField(v.roadTaxExpiry, form.roadTaxExpiry, { form = form.copy(roadTaxExpiry = it) }, showExpiry = true)
         DateField(v.insuranceExpiry, form.insuranceExpiry, { form = form.copy(insuranceExpiry = it) }, showExpiry = true)

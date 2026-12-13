@@ -39,6 +39,7 @@ import com.transitpulse.core.model.Feature
 import com.transitpulse.core.model.Order
 import com.transitpulse.core.model.OrderStatus
 import com.transitpulse.core.model.Xlsx
+import com.transitpulse.designsystem.FullScreenDialog
 import com.transitpulse.designsystem.AlertAction
 import com.transitpulse.designsystem.AppIcons
 import com.transitpulse.designsystem.BookingCard
@@ -171,20 +172,15 @@ private fun OrderRow(o: Order, state: AdminState, onClick: () -> Unit) {
 @Composable
 private fun OrderDetailDialog(o: Order, state: AdminState, model: AdminModel, onDismiss: () -> Unit) {
     val t = strings
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(t.chat.orderDetail) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+    FullScreenDialog(t.chat.orderDetail, onDismiss) {
+        Column(Modifier.fillMaxWidth()) {
                 BookingCard(o,
                     carrierName = if (state.isPlatform) state.companyName(o.companyId, t) else null,
                     driverName = state.driverName(o.driverId), vehiclePlate = state.plate(o.vehicleId)) {
                     if (!state.isPlatform) BookingActionsFor(o, state, model)
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(t.chat.done) } },
-    )
+    }
 }
 
 /** 订单导出（Excel / CSV）；入门版不含导出时弹出套餐提示。 */

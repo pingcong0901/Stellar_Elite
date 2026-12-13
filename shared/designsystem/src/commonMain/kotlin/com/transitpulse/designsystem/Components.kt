@@ -126,10 +126,7 @@ fun AuthScreen(
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
             if (signUpMode && companyMode && onSignUpManager != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    FilterChip(selected = !managerMode, onClick = { managerMode = false }, label = { Text(t.compliance.signUpAsOwner) })
-                    FilterChip(selected = managerMode, onClick = { managerMode = true }, label = { Text(t.compliance.signUpAsManager) })
-                }
+                PlatformSegmented(listOf(t.compliance.signUpAsOwner, t.compliance.signUpAsManager), if (managerMode) 1 else 0, { managerMode = it == 1 })
             }
             if (signUpMode && manager) {
                 Text(t.compliance.managerSignUpHint, style = MaterialTheme.typography.bodySmall)
@@ -189,34 +186,24 @@ fun AuthScreen(
     }
     if (forgotOpen && onForgotPassword != null) {
         var resetEmail by remember { mutableStateOf(email) }
-        AlertDialog(
-            onDismissRequest = { forgotOpen = false },
-            title = { Text(w.resetPasswordTitle) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        FullScreenDialog(w.resetPasswordTitle, { forgotOpen = false }, actions = {
+            HeaderTextButton(w.sendResetLink, enabled = resetEmail.contains('@'), onClick = { forgotOpen = false; onForgotPassword(resetEmail) })
+        }) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(w.resetPasswordHint, style = MaterialTheme.typography.bodyMedium)
                     CapsuleTextField(
                         resetEmail, { resetEmail = it.trim() }, label = { Text(t.email) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(),
                     )
                 }
-            },
-            confirmButton = {
-                TextButton(enabled = resetEmail.contains('@'), onClick = { forgotOpen = false; onForgotPassword(resetEmail) }) { Text(w.sendResetLink) }
-            },
-            dismissButton = { TextButton(onClick = { forgotOpen = false }) { Text(f.cancel) } },
-        )
+        }
     }
 }
 
 /** 中文 / English 切换。 */
 @Composable
 fun LanguageSwitch(language: AppLanguage, onChange: (AppLanguage) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        AppLanguage.entries.forEach { lang ->
-            FilterChip(selected = lang == language, onClick = { onChange(lang) }, label = { Text(lang.nativeName()) })
-        }
-    }
+    PlatformSegmented(AppLanguage.entries.map { it.nativeName() }, AppLanguage.entries.indexOf(language), { onChange(AppLanguage.entries[it]) }, modifier)
 }
 
 fun AppLanguage.nativeName() = when (this) {

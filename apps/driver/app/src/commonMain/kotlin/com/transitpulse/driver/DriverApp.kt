@@ -1,5 +1,6 @@
 package com.transitpulse.driver
 
+import com.transitpulse.designsystem.FullScreenDialog
 import com.transitpulse.designsystem.CapsuleTextField
 import com.transitpulse.designsystem.ExpenseForm
 import com.transitpulse.core.model.today
@@ -317,10 +318,8 @@ private fun DriverOrdersTab(state: DriverHomeState, model: DriverHomeModel) {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = top),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !showHistory, onClick = { showHistory = false }, label = { Text("${f.myJobs} ${state.jobs.size}") })
-                    FilterChip(selected = showHistory, onClick = { showHistory = true }, label = { Text(w.historyOrders) })
-                }
+                com.transitpulse.designsystem.PlatformSegmented(listOf("${f.myJobs} ${state.jobs.size}", w.historyOrders), if (showHistory) 1 else 0,
+                    { showHistory = it == 1 })
             }
             item { ErrorText(state.error) }
             if (list.isEmpty()) item { Text(if (state.loading) t.loading else if (showHistory) w.noTrips else f.noJobs, style = MaterialTheme.typography.bodySmall) }
@@ -364,13 +363,8 @@ private fun DriverFinanceTab(state: DriverHomeState, model: DriverHomeModel) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = top),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FinancePeriod.entries.forEach { p ->
-                    FilterChip(selected = period == p, onClick = { period = p }, label = {
-                        Text(when (p) { FinancePeriod.TODAY -> w.periodToday; FinancePeriod.WEEK -> w.periodWeek; FinancePeriod.MONTH -> w.periodMonth })
-                    })
-                }
-            }
+            com.transitpulse.designsystem.PlatformSegmented(listOf(w.periodToday, w.periodWeek, w.periodMonth), FinancePeriod.entries.indexOf(period),
+                { period = FinancePeriod.entries[it] })
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -696,11 +690,8 @@ private fun EmergencyButton() {
         modifier = Modifier.fillMaxWidth(),
     ) { Text("SOS · ${c.emergency}", fontWeight = FontWeight.SemiBold) }
     if (!open) return
-    AlertDialog(
-        onDismissRequest = { open = false },
-        title = { Text(c.emergency) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    FullScreenDialog(c.emergency, { open = false }) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(c.emergencyHint, style = MaterialTheme.typography.bodySmall)
                 val phoneLink = contact?.contactPhone?.let { ExternalLinks.tel(it) }
                 when {
@@ -717,9 +708,7 @@ private fun EmergencyButton() {
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(c.call999) }
             }
-        },
-        confirmButton = { TextButton(onClick = { open = false }) { Text(t.close) } },
-    )
+    }
 }
 
 @Composable

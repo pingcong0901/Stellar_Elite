@@ -104,9 +104,9 @@ private suspend fun PlatformFile.toPicked(): PickedFile {
     else PickedFile(readBytes(), ext.ifBlank { "jpg" }, if (ext == "png") "image/png" else "image/jpeg")
 }
 
-/** 全屏弹窗（手机上占满屏幕，桌面上居中最宽 720dp）。 */
+/** 全屏页面（不是弹窗）：标题居中、返回在左上角，[actions] 放在右上角（iOS 为原生标题栏按钮，用 [HeaderTextButton] 等）。 */
 @Composable
-fun FullScreenDialog(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+fun FullScreenDialog(title: String, onDismiss: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     val host = LocalFullScreenHost.current
     if (host != null) {
         // 在底部五页框架里：作为全屏页面盖在当前页面上（不是弹窗），沿用调用处的主题、文案与权限等环境
@@ -114,13 +114,14 @@ fun FullScreenDialog(title: String, onDismiss: () -> Unit, content: @Composable 
         val latestTitle by androidx.compose.runtime.rememberUpdatedState(title)
         val latestDismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
         val latestContent by androidx.compose.runtime.rememberUpdatedState(content)
+        val latestActions by androidx.compose.runtime.rememberUpdatedState(actions)
         val latestLocals by androidx.compose.runtime.rememberUpdatedState(locals)
         val key = remember { Any() }
         androidx.compose.runtime.DisposableEffect(host) {
             host.pages.add(key to {
                 CompositionLocalProvider(latestLocals) {
                     CompositionLocalProvider(LocalNavCovered provides host.covered(key)) {
-                        FullScreenPage(latestTitle, { latestDismiss() }) { latestContent() }
+                        FullScreenPage(latestTitle, { latestDismiss() }, actions = { latestActions() }) { latestContent() }
                     }
                 }
             })
@@ -134,7 +135,7 @@ fun FullScreenDialog(title: String, onDismiss: () -> Unit, content: @Composable 
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
                     // 与子页面一致：标题居中、返回在左上角
-                    PageHeader(title, onBack = onDismiss)
+                    PageHeader(title, onBack = onDismiss, actions = actions)
                     HorizontalDivider()
                     Column(
                         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -259,21 +260,8 @@ fun GenderField(value: Gender?, onChange: (Gender) -> Unit, enabled: Boolean = t
         Box(Modifier.matchParentSize().clickable(enabled = enabled) { open = true })
     }
     if (open) {
-        AlertDialog(
-            onDismissRequest = { open = false },
-            title = { Text(v.gender) },
-            text = {
-                Column {
-                    Gender.entries.forEach { g ->
-                        TextButton(onClick = { onChange(g); open = false }, modifier = Modifier.fillMaxWidth()) {
-                            Text(v.gender(g), style = MaterialTheme.typography.titleMedium)
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { open = false }) { Text(v.cancel) } },
-        )
+        PlatformAlert(v.gender, null,
+            Gender.entries.map { g -> AlertAction(v.gender(g)) { onChange(g) } } + AlertAction(v.cancel, AlertAction.Style.CANCEL)) { open = false }
     }
 }
 
@@ -288,7 +276,12 @@ fun MobileField(dial: String, local: String, onDial: (String) -> Unit, onLocal: 
             OutlinedButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.height(56.dp)) {
                 Text("${PhoneNumbers.mobileDialCodes.firstOrNull { it.dial == dial }?.iso.orEmpty()} $dial")
             }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (hasNativeNavBar) {
+                // iOS：系统原生选项表
+                if (open) PlatformActionSheet(null, PhoneNumbers.mobileDialCodes.map { code ->
+                    AlertAction("${code.dial}  ${code.name(t.language)}") { onDial(code.dial) }
+                }) { open = false }
+            } else DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 PhoneNumbers.mobileDialCodes.forEach { code ->
                     DropdownMenuItem(text = { Text("${code.dial}  ${code.name(t.language)}") }, onClick = { onDial(code.dial); open = false })
                 }

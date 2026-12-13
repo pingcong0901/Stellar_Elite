@@ -2,6 +2,7 @@ package com.transitpulse.admin
 
 import com.transitpulse.core.i18n.workspace
 import com.transitpulse.core.i18n.chat
+import com.transitpulse.designsystem.FullScreenDialog
 import com.transitpulse.designsystem.SearchField
 import com.transitpulse.designsystem.PlatformSegmented
 import com.transitpulse.designsystem.RefreshableBox
@@ -173,11 +174,8 @@ internal fun MaintenanceDialog(vehicle: Vehicle, state: AdminState, model: Admin
     var vendor by remember { mutableStateOf("") }
     var nextDue by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("${f.maintenance} · ${vehicle.plateNumber}") },
-        text = {
-            Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FullScreenDialog("${f.maintenance} · ${vehicle.plateNumber}", onDismiss) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (records.isEmpty()) Text(f.noMaintenance, style = MaterialTheme.typography.bodySmall)
                 records.forEach { r ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -216,9 +214,7 @@ internal fun MaintenanceDialog(vehicle: Vehicle, state: AdminState, model: Admin
                     },
                 ) { Text(f.addMaintenance) }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
-    )
+    }
 }
 
 // =====================================================================

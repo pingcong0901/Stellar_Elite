@@ -115,7 +115,7 @@ internal fun NewChatScreen(group: Boolean, onBack: () -> Unit, onOpen: (OpenChat
                         Text(p.fullName ?: "—", fontWeight = FontWeight.Medium)
                         Text(c.personLine(p), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (group) Checkbox(checked, { selected = if (it) selected + p.userId else selected - p.userId })
+                    if (group) com.transitpulse.designsystem.PlatformCheck(checked, { selected = if (it) selected + p.userId else selected - p.userId })
                 }
                 RowDivider(72.dp)
             }

@@ -1,5 +1,7 @@
 package com.transitpulse.admin
 
+import com.transitpulse.designsystem.HeaderTextButton
+import com.transitpulse.designsystem.FullScreenDialog
 import com.transitpulse.designsystem.CapsuleTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
@@ -287,11 +289,20 @@ private fun ShiftDialog(
     var vehicleId by remember { mutableStateOf(initial.vehicleId) }
     var note by remember { mutableStateOf(initial.note.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial.id == null) w.addShift else w.editShift) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FullScreenDialog(if (initial.id == null) w.addShift else w.editShift, onDismiss, actions = {
+        if (onDelete != null) HeaderTextButton(t.workspace.delete, { confirmDelete = true }, destructive = true)
+        HeaderTextButton(t.save, onClick = {
+                val s = ShiftWeek.parseTime(start)
+                val e = ShiftWeek.parseTime(end)
+                val d = date
+                if (s == null || e == null || d == null) { error = w.invalidTime; return@HeaderTextButton }
+                val shift = initial.copy(driverId = driverId, date = d, start = s, end = e, vehicleId = vehicleId, note = note.trim().ifEmpty { null })
+                // 先在本地提示重叠（数据库仍会最终校验）
+                if (others.any { it.id != initial.id && ShiftWeek.overlaps(it, shift) }) { error = w.shiftOverlapLocal; return@HeaderTextButton }
+                onSave(shift)
+            })
+    }) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChoiceField(w.pickDriver, state.drivers.map { it.id to (it.name ?: "—") }, driverId) { driverId = it ?: driverId }
                 DateField(w.shiftDate, date, { date = it })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -303,26 +314,7 @@ private fun ShiftDialog(
                 CapsuleTextField(note, { note = it.take(300) }, label = { Text(w.shiftNote) }, modifier = Modifier.fillMaxWidth())
                 ErrorText(error)
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val s = ShiftWeek.parseTime(start)
-                val e = ShiftWeek.parseTime(end)
-                val d = date
-                if (s == null || e == null || d == null) { error = w.invalidTime; return@TextButton }
-                val shift = initial.copy(driverId = driverId, date = d, start = s, end = e, vehicleId = vehicleId, note = note.trim().ifEmpty { null })
-                // 先在本地提示重叠（数据库仍会最终校验）
-                if (others.any { it.id != initial.id && ShiftWeek.overlaps(it, shift) }) { error = w.shiftOverlapLocal; return@TextButton }
-                onSave(shift)
-            }) { Text(t.save) }
-        },
-        dismissButton = {
-            Row {
-                if (onDelete != null) TextButton(onClick = { confirmDelete = true }) { Text(t.workspace.delete, color = MaterialTheme.colorScheme.error) }
-                TextButton(onClick = onDismiss) { Text(t.fleet.cancel) }
-            }
-        },
-    )
+    }
 }
 
 private fun scheduleTable(shifts: List<DriverShift>, state: AdminState, t: com.transitpulse.core.i18n.Strings): ExportTable? {
@@ -433,15 +425,11 @@ private fun ExpensesContent(state: AdminState) {
     if (adding) ExpenseDialog(state, onDismiss = { adding = false }) { e -> adding = false; act { repo.addExpense(e.copy(companyId = company.id)) } }
     rejecting?.let { e ->
         var reason by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { rejecting = null },
-            title = { Text(w.reject) },
-            text = { CapsuleTextField(reason, { reason = it.take(300) }, label = { Text(w.rejectReason) }, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = {
-                TextButton(enabled = reason.isNotBlank(), onClick = { rejecting = null; act { repo.reviewExpense(e.id!!, ExpenseStatus.REJECTED, reason.trim()) } }) { Text(w.reject) }
-            },
-            dismissButton = { TextButton(onClick = { rejecting = null }) { Text(t.fleet.cancel) } },
-        )
+        FullScreenDialog(w.reject, { rejecting = null }, actions = {
+            HeaderTextButton(w.reject, enabled = reason.isNotBlank(), onClick = { rejecting = null; act { repo.reviewExpense(e.id!!, ExpenseStatus.REJECTED, reason.trim()) } })
+        }) {
+            CapsuleTextField(reason, { reason = it.take(300) }, label = { Text(w.rejectReason) }, modifier = Modifier.fillMaxWidth())
+        }
     }
     deleting?.let { e ->
         PlatformAlert(

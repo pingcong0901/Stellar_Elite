@@ -1,5 +1,7 @@
 package com.transitpulse.admin
 
+import com.transitpulse.designsystem.HeaderTextButton
+import com.transitpulse.designsystem.FullScreenDialog
 import com.transitpulse.designsystem.CapsuleTextField
 import com.transitpulse.core.i18n.workspace
 import com.transitpulse.core.model.Feature
@@ -179,26 +181,20 @@ internal fun CompanyPanel(company: Company, model: AdminModel, isOwner: Boolean)
 
     editing?.let { kind ->
         var body by remember(kind) { mutableStateOf(docs.firstOrNull { it.kind == kind }?.body.orEmpty()) }
-        AlertDialog(
-            onDismissRequest = { editing = null },
-            title = { Text(c.companyDocKind(kind)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(c.companyDocsHint, style = MaterialTheme.typography.labelSmall)
-                    CapsuleTextField(body, { body = it.take(50_000) }, modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp, max = 420.dp))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
+        FullScreenDialog(c.companyDocKind(kind), { editing = null }, actions = {
+            HeaderTextButton(t.save, onClick = {
                     act {
                         repo.saveCompanyDocument(company.id, kind, body)
                         docs = repo.companyDocuments(company.id)
                         editing = null
                     }
-                }, enabled = !busy) { Text(t.save) }
-            },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text(t.close) } },
-        )
+                }, enabled = !busy)
+        }) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(c.companyDocsHint, style = MaterialTheme.typography.labelSmall)
+                    CapsuleTextField(body, { body = it.take(50_000) }, modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp, max = 420.dp))
+                }
+        }
     }
 }
 
@@ -282,12 +278,9 @@ private fun AuditCard(e: AuditEntry) {
 @Composable
 internal fun AuditDialog(company: Company, onDismiss: () -> Unit) {
     val t = strings
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("${t.compliance.auditTitle} · ${company.name(t.language)}") },
-        text = { AuditList(company.id, Modifier.heightIn(max = 520.dp)) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
-    )
+    FullScreenDialog("${t.compliance.auditTitle} · ${company.name(t.language)}", onDismiss) {
+        AuditList(company.id, Modifier.heightIn(max = 520.dp))
+    }
 }
 
 /** 平台管理员：只读查看某公司的企业文件（处理投诉时核查）。 */
@@ -299,11 +292,8 @@ internal fun CompanyDocsDialog(company: Company, onDismiss: () -> Unit) {
     var docs by remember(company.id) { mutableStateOf<List<CompanyDocument>?>(null) }
     var viewing by remember { mutableStateOf<CompanyDocument?>(null) }
     LaunchedEffect(company.id) { docs = runCatching { repo.companyDocuments(company.id) }.getOrDefault(emptyList()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("${c.companyDocsTitle} · ${company.name(t.language)}") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    FullScreenDialog("${c.companyDocsTitle} · ${company.name(t.language)}", onDismiss) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(c.customerChannelTitle + "：" + c.customerChannel(company.customerChannel), style = MaterialTheme.typography.bodySmall)
                 CompanyDocumentKind.entries.forEach { kind ->
                     val doc = docs?.firstOrNull { it.kind == kind }
@@ -314,9 +304,7 @@ internal fun CompanyDocsDialog(company: Company, onDismiss: () -> Unit) {
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
-    )
+    }
     viewing?.let { d -> CompanyDocumentDialog(c.companyDocKind(d.kind), d.body) { viewing = null } }
 }
 
@@ -508,16 +496,9 @@ private fun StaffCard() {
         }
     }
     removing?.let { member ->
-        AlertDialog(
-            onDismissRequest = { removing = null },
-            title = { Text(c.removeManager) },
-            text = { Text(c.removeManagerConfirm(member.fullName ?: member.email.orEmpty())) },
-            confirmButton = {
-                TextButton(onClick = { removing = null; act { repo.removeManager(member.id) } }) {
-                    Text(c.removeManager, color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text(t.close) } },
-        )
+        com.transitpulse.designsystem.PlatformAlert(c.removeManager, c.removeManagerConfirm(member.fullName ?: member.email.orEmpty()), listOf(
+            com.transitpulse.designsystem.AlertAction(t.close, com.transitpulse.designsystem.AlertAction.Style.CANCEL),
+            com.transitpulse.designsystem.AlertAction(c.removeManager, com.transitpulse.designsystem.AlertAction.Style.DESTRUCTIVE) { act { repo.removeManager(member.id) } },
+        )) { removing = null }
     }
 }
