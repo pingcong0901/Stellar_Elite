@@ -50,6 +50,7 @@ import com.transitpulse.core.model.VehicleProfileUpdate
 import com.transitpulse.core.model.today
 import com.transitpulse.designsystem.BrandColors
 import com.transitpulse.designsystem.ErrorText
+import com.transitpulse.designsystem.HeaderTextButton
 import com.transitpulse.core.i18n.workspace
 import com.transitpulse.designsystem.ExpiryChips
 import com.transitpulse.designsystem.FormField
@@ -171,15 +172,13 @@ internal fun DriverProfileScreen(driverId: String, state: AdminState, model: Adm
             when (driver.verificationStatus) {
                 DriverVerificationStatus.PENDING, DriverVerificationStatus.REJECTED -> {
                     if (driver.verificationStatus == DriverVerificationStatus.PENDING)
-                        TextButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.REJECTED) }, enabled = !state.loading) { Text(t.reject) }
-                    TextButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.APPROVED) }, enabled = !state.loading) { Text(t.approve) }
+                        HeaderTextButton(t.reject, { model.setVerification(driver.id, DriverVerificationStatus.REJECTED) }, enabled = !state.loading)
+                    HeaderTextButton(t.approve, { model.setVerification(driver.id, DriverVerificationStatus.APPROVED) }, enabled = !state.loading)
                 }
                 DriverVerificationStatus.APPROVED ->
-                    TextButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.SUSPENDED) }, enabled = !state.loading) {
-                        Text(f.deactivate, color = MaterialTheme.colorScheme.error)
-                    }
+                    HeaderTextButton(f.deactivate, { model.setVerification(driver.id, DriverVerificationStatus.SUSPENDED) }, enabled = !state.loading, destructive = true)
                 DriverVerificationStatus.SUSPENDED ->
-                    TextButton(onClick = { model.setVerification(driver.id, DriverVerificationStatus.APPROVED) }, enabled = !state.loading) { Text(f.reactivate) }
+                    HeaderTextButton(f.reactivate, { model.setVerification(driver.id, DriverVerificationStatus.APPROVED) }, enabled = !state.loading)
             }
         }) { top ->
         Column(

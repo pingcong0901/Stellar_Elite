@@ -70,7 +70,8 @@ internal fun NewChatScreen(group: Boolean, onBack: () -> Unit, onOpen: (OpenChat
 
     Column(Modifier.fillMaxSize()) {
         PageHeader(if (group) c.newGroup else c.newChat, onBack = onBack) {
-            if (group) TextButton(
+            if (group) com.transitpulse.designsystem.HeaderTextButton(
+                c.create,
                 enabled = !busy && title.isNotBlank() && selected.isNotEmpty(),
                 onClick = {
                     busy = true
@@ -81,7 +82,7 @@ internal fun NewChatScreen(group: Boolean, onBack: () -> Unit, onOpen: (OpenChat
                         busy = false
                     }
                 },
-            ) { Text(c.create) }
+            )
         }
         Column(Modifier.padding(horizontal = 16.dp).widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!group) AddByCodeSection(busy, ::direct)

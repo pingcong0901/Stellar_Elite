@@ -147,7 +147,7 @@ fun MessagesScreen(onChanged: () -> Unit = {}, platform: Boolean = false) {
                     com.transitpulse.designsystem.NotificationBell(c.notifications) { showNotifications = true }
                 }
             }) { top ->
-            com.transitpulse.designsystem.RefreshableBox({ reload() }, Modifier.fillMaxSize()) {
+            com.transitpulse.designsystem.RefreshableBox({ reload() }, Modifier.fillMaxSize(), indicatorTop = top) {
             LazyColumn(Modifier.fillMaxSize().widthIn(max = 900.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = top)) {
                 item(key = "filters") {
                     Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

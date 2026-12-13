@@ -341,7 +341,7 @@ private fun HomeTab(
     com.transitpulse.designsystem.GlassPage(w.tabHome, actions = {
         com.transitpulse.designsystem.NotificationBell(t.chat.notifications) { showNotifications = true }
     }) { top ->
-    RefreshableBox({ refresh(full = true) }, Modifier.fillMaxSize()) {
+    RefreshableBox({ refresh(full = true) }, Modifier.fillMaxSize(), indicatorTop = top) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = top), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { ErrorText(state.error) }
         item { Text(w.todayOverview, style = MaterialTheme.typography.titleMedium) }

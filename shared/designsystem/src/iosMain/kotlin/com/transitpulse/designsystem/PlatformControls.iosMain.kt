@@ -85,7 +85,7 @@ actual fun PlatformSegmented(options: List<String>, selected: Int, onSelect: (In
     }
 }
 
-private fun symbolImage(name: String, pointSize: Double) =
+internal fun symbolImage(name: String, pointSize: Double) =
     UIImage.systemImageNamed(name, withConfiguration = UIImageSymbolConfiguration.configurationWithPointSize(pointSize, weight = UIImageSymbolWeightSemibold))
 
 /** 圆形“+”按钮：iOS 26 起为系统透明液态玻璃（clear glass，图标用主题色），更早为系统灰色半透明圆钮。 */
@@ -97,14 +97,14 @@ private fun circleConfiguration(symbol: String, tint: UIColor): UIButtonConfigur
     return c
 }
 
-private fun plainConfiguration(symbol: String): UIButtonConfiguration {
+internal fun plainConfiguration(symbol: String): UIButtonConfiguration {
     val c = if (iosMajor >= 26) UIButtonConfiguration.glassButtonConfiguration() else UIButtonConfiguration.plainButtonConfiguration()
     c.image = symbolImage(symbol, 17.0)
     c.cornerStyle = UIButtonConfigurationCornerStyleCapsule
     return c
 }
 
-private fun menuOf(actions: List<MenuAction>) = UIMenu.menuWithChildren(actions.map { a ->
+internal fun menuOf(actions: List<MenuAction>) = UIMenu.menuWithChildren(actions.map { a ->
     UIAction.actionWithTitle(a.label, image = a.symbol?.let { UIImage.systemImageNamed(it) }, identifier = null) { _ -> a.onClick() }.apply {
         if (a.destructive) attributes = UIMenuElementAttributesDestructive
     }
@@ -114,6 +114,8 @@ private fun menuOf(actions: List<MenuAction>) = UIMenu.menuWithChildren(actions.
 @OptIn(ExperimentalForeignApi::class)
 @Composable
 actual fun PlatformMenuButton(symbol: String, icon: ImageVector, contentDescription: String, actions: List<MenuAction>, circle: Boolean, modifier: Modifier) {
+    // 在原生标题栏里：变成 UIBarButtonItem（带 UIMenu）
+    if (!circle && registerBarItem(BarItem.Menu(symbol, contentDescription, actions))) return
     val style = interfaceStyle()
     val tint = MaterialTheme.colorScheme.primary.toUi()
     val current by rememberUpdatedState(actions)
@@ -165,6 +167,9 @@ actual fun PlatformCircleButton(symbol: String, icon: ImageVector, contentDescri
 @OptIn(ExperimentalForeignApi::class)
 @Composable
 actual fun PlatformIconButton(symbol: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier, badge: Int) {
+    // 在原生标题栏里：变成 UIBarButtonItem
+    val barClick = stableClick(onClick)
+    if (registerBarItem(BarItem.Icon(symbol, contentDescription, badge, barClick))) return
     val style = interfaceStyle()
     val tint = MaterialTheme.colorScheme.primary.toUi()
     val click by rememberUpdatedState(onClick)
@@ -193,7 +198,7 @@ private const val BADGE_TAG = 9_301L
  * Compose 画的角标在 iOS 上会被原生按钮盖住，所以角标也用原生视图。
  */
 @OptIn(ExperimentalForeignApi::class)
-private fun setBadge(button: UIButton, count: Int) {
+internal fun setBadge(button: UIButton, count: Int) {
     var label = button.viewWithTag(BADGE_TAG) as? UILabel
     if (count <= 0) { label?.removeFromSuperview(); return }
     if (label == null) {

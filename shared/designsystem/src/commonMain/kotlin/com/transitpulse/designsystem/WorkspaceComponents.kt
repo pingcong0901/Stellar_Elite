@@ -134,6 +134,8 @@ fun BottomBarSpacer() = Spacer(Modifier.height(16.dp + LocalBottomBarInset.curre
  */
 internal class FullScreenHost {
     val pages = androidx.compose.runtime.mutableStateListOf<Pair<Any, @Composable () -> Unit>>()
+    /** 这一页上面还盖着别的页面。 */
+    fun covered(key: Any): Boolean = pages.lastOrNull()?.first !== key
 }
 
 internal val LocalFullScreenHost = staticCompositionLocalOf<FullScreenHost?> { null }
@@ -143,7 +145,8 @@ internal fun FullScreenHostBox(content: @Composable () -> Unit) {
     val host = remember { FullScreenHost() }
     CompositionLocalProvider(LocalFullScreenHost provides host) {
         Box(Modifier.fillMaxSize()) {
-            content()
+            // 有全屏页面盖着时，下面页面的 iOS 原生标题栏要收起
+            CompositionLocalProvider(LocalNavCovered provides host.pages.isNotEmpty()) { content() }
             host.pages.forEach { (key, page) ->
                 androidx.compose.runtime.key(key) {
                     // 不透明背景并拦下点击，下面的页面不会被误触
@@ -234,10 +237,25 @@ fun BottomTabScaffold(tabs: List<TabItem>, selected: String, onSelect: (String) 
     }
 }
 
+/** iOS 原生标题栏的高度（系统标准 44pt）。 */
+internal val NAV_BAR_HEIGHT = 44.dp
+
 /** 页面标题栏：标题 + 右侧操作；[onBack] 不为空时显示返回。 */
 @Composable
 fun PageHeader(title: String, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}) {
     if (onBack != null) HideTabBar()
+    if (hasNativeNavBar) {
+        // iOS：系统原生 UINavigationBar（标题、返回键、右上角按钮都由系统绘制）。
+        // actions 里的原生按钮（PlatformIconButton / PlatformMenuButton / HeaderTextButton）会登记成 UIBarButtonItem，
+        // 本身不画；同时 actions 里的提示框等照常工作。
+        val collector = remember { BarCollector() }
+        Box(Modifier.fillMaxWidth().height(NAV_BAR_HEIGHT)) {
+            Box(Modifier.size(0.dp)) { CompositionLocalProvider(LocalBarCollector provides collector) { actions() } }
+            // 被别的全屏页面盖住时收起（原生标题栏浮在最上层）
+            if (!LocalNavCovered.current) NativeNavBar(title, onBack, collector, Modifier.fillMaxSize())
+        }
+        return
+    }
     // 标题始终居中（iOS 导航栏风格）；返回在左、操作在右
     Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 8.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1,
@@ -304,9 +322,9 @@ fun NotificationsScreen(onBack: () -> Unit, onChanged: () -> Unit = {}) {
     fun statusName(s: String) = OrderStatus.entries.firstOrNull { it.name.equals(s, ignoreCase = true) }?.let { t.status(it) } ?: s
 
     GlassPage(w.notificationsTitle, onBack = onBack, actions = {
-            if (items.any { it.unread }) TextButton(onClick = {
+            if (items.any { it.unread }) HeaderTextButton(w.markAllRead, {
                 scope.launch { runCatching { repo.markRead() }; reload++; onChanged() }
-            }) { Text(w.markAllRead) }
+            })
         }) { top ->
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(top = top), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { ErrorText(error) }

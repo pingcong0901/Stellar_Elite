@@ -1,0 +1,146 @@
+package com.transitpulse.designsystem
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
+import androidx.compose.ui.viewinterop.UIKitInteropProperties
+import androidx.compose.ui.viewinterop.UIKitView
+import kotlinx.cinterop.ExperimentalForeignApi
+import platform.CoreGraphics.CGRectMake
+import platform.UIKit.UIAction
+import platform.UIKit.UIBarButtonItem
+import platform.UIKit.UIBarButtonItemStyle
+import platform.UIKit.UIBlurEffect
+import platform.UIKit.UIBlurEffectStyle
+import platform.UIKit.UIButton
+import platform.UIKit.UIButtonTypeSystem
+import platform.UIKit.UIColor
+import platform.UIKit.UIControlEventPrimaryActionTriggered
+import platform.UIKit.UIDevice
+import platform.UIKit.UIImage
+import platform.UIKit.UINavigationBar
+import platform.UIKit.UINavigationBarAppearance
+import platform.UIKit.UINavigationBarDelegateProtocol
+import platform.UIKit.UINavigationItem
+import platform.UIKit.UINavigationItemBackButtonDisplayModeMinimal
+import platform.UIKit.accessibilityLabel
+import platform.darwin.NSObject
+
+private val navIosMajor: Int = UIDevice.currentDevice.systemVersion.substringBefore('.').toIntOrNull() ?: 0
+
+actual val hasNativeNavBar: Boolean = true
+
+private fun Color.toUiColor() = UIColor(red = red.toDouble(), green = green.toDouble(), blue = blue.toDouble(), alpha = alpha.toDouble())
+
+/** 返回键：系统返回按钮点下去时会询问委托，交给 Compose 处理，不让系统自己弹出条目。 */
+private class NavBarDelegate : NSObject(), UINavigationBarDelegateProtocol {
+    var onBack: () -> Unit = {}
+    override fun navigationBar(navigationBar: UINavigationBar, shouldPopItem: UINavigationItem): Boolean {
+        onBack()
+        return false
+    }
+}
+
+/** 委托是弱引用，必须由 Compose 持有；同时记住当前条目，内容不变时不重建。 */
+private class NavBarHolder {
+    val delegate = NavBarDelegate()
+    val backItem = UINavigationItem(title = "").apply {
+        backButtonDisplayMode = UINavigationItemBackButtonDisplayModeMinimal
+    }
+    val item = UINavigationItem(title = "")
+    var hasBack: Boolean? = null
+    var signature: List<BarItem> = emptyList()
+}
+
+@OptIn(ExperimentalForeignApi::class)
+private fun barButton(item: BarItem, tint: UIColor, error: UIColor): UIBarButtonItem = when (item) {
+    is BarItem.Icon -> if (item.badge > 0) {
+        // 带角标（通知铃铛）：原生 UIButton + 原生角标 UILabel 作为自定义视图
+        val button = UIButton.buttonWithType(UIButtonTypeSystem).apply {
+            configuration = plainConfiguration(item.symbol)
+            tintColor = tint
+            accessibilityLabel = item.label
+            setFrame(CGRectMake(0.0, 0.0, 40.0, 40.0))
+            addAction(UIAction.actionWithHandler { _ -> item.onClick() }, forControlEvents = UIControlEventPrimaryActionTriggered)
+        }
+        setBadge(button, item.badge)
+        UIBarButtonItem(customView = button)
+    } else {
+        UIBarButtonItem(image = UIImage.systemImageNamed(item.symbol), style = UIBarButtonItemStyle.UIBarButtonItemStylePlain, target = null, action = null).apply {
+            primaryAction = UIAction.actionWithTitle("", image = UIImage.systemImageNamed(item.symbol), identifier = null) { _ -> item.onClick() }
+            accessibilityLabel = item.label
+        }
+    }
+    is BarItem.Menu -> UIBarButtonItem(image = UIImage.systemImageNamed(item.symbol), style = UIBarButtonItemStyle.UIBarButtonItemStylePlain, target = null, action = null).apply {
+        menu = menuOf(item.actions)
+        accessibilityLabel = item.label
+    }
+    is BarItem.Label -> UIBarButtonItem(title = item.label, style = UIBarButtonItemStyle.UIBarButtonItemStylePlain, target = null, action = null).apply {
+        primaryAction = UIAction.actionWithTitle(item.label, image = null, identifier = null) { _ -> item.onClick() }
+        enabled = item.enabled
+        if (item.destructive) tintColor = error
+    }
+}
+
+@OptIn(ExperimentalForeignApi::class, ExperimentalComposeUiApi::class)
+@Composable
+internal actual fun NativeNavBar(title: String, onBack: (() -> Unit)?, collector: BarCollector, modifier: Modifier) {
+    val holder = remember { NavBarHolder() }
+    val back by rememberUpdatedState(onBack)
+    holder.delegate.onBack = { back?.invoke() }
+    val style = interfaceStyle()
+    val tint = MaterialTheme.colorScheme.primary.toUiColor()
+    val error = MaterialTheme.colorScheme.error.toUiColor()
+    // 在组合里读取登记的按钮：按钮变化时重新组合，update 随之执行
+    val items = collector.ordered
+    UIKitView(
+        factory = {
+            UINavigationBar().apply {
+                delegate = holder.delegate
+                translucent = true
+                prefersLargeTitles = false
+                // 系统毛玻璃背景（iOS 26 起按钮自动是液态玻璃）
+                val look = UINavigationBarAppearance().apply {
+                    configureWithDefaultBackground()
+                    backgroundEffect = UIBlurEffect.effectWithStyle(
+                        if (navIosMajor >= 26) UIBlurEffectStyle.UIBlurEffectStyleSystemThinMaterial
+                        else UIBlurEffectStyle.UIBlurEffectStyleSystemChromeMaterial,
+                    )
+                }
+                standardAppearance = look
+                scrollEdgeAppearance = look
+                compactAppearance = look
+            }
+        },
+        update = { bar ->
+            // 跟随 App 内选择的浅色 / 深色
+            bar.overrideUserInterfaceStyle = style
+            bar.tintColor = tint
+            holder.item.title = title
+            val hasBack = onBack != null
+            if (holder.hasBack != hasBack) {
+                // 有返回：先放一个空标题的上一级条目，系统就会画出原生返回键（只显示箭头）
+                bar.setItems(if (hasBack) listOf(holder.backItem, holder.item) else listOf(holder.item), animated = false)
+                holder.hasBack = hasBack
+            }
+            if (items != holder.signature) {
+                // UIKit 的右侧按钮从右往左排
+                holder.item.rightBarButtonItems = items.reversed().map { barButton(it, tint, error) }
+                holder.signature = items
+            }
+        },
+        modifier = modifier,
+        // 放在 Compose 内容之上，系统毛玻璃才能透出下面滚动的内容
+        properties = UIKitInteropProperties(
+            interactionMode = UIKitInteropInteractionMode.NonCooperative,
+            isNativeAccessibilityEnabled = true,
+            placedAsOverlay = true,
+        ),
+    )
+}

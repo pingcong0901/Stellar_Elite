@@ -224,7 +224,7 @@ private fun DriverHomeTab(state: DriverHomeState, model: DriverHomeModel, locati
     com.transitpulse.designsystem.GlassPage(w.tabHome, actions = {
         com.transitpulse.designsystem.NotificationBell(com.transitpulse.core.i18n.ChatStrings.of(t.language).notifications) { showNotifications = true }
     }) { top ->
-    com.transitpulse.designsystem.RefreshableBox({ model.reload() }, Modifier.fillMaxSize()) {
+    com.transitpulse.designsystem.RefreshableBox({ model.reload() }, Modifier.fillMaxSize(), indicatorTop = top) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = top), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { ErrorText(state.error) }
         item { DutyCard(state, locationDenied, model) }

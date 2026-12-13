@@ -312,7 +312,7 @@
 ### 3.17 界面规范（两端共用）
 - 操作日志：顶部搜索框（操作者、对象、修改内容），下面筛选栏（全部 / 新增 / 修改 / 删除），每条记录一张卡片——左上日期时间、右上动作，日期下方操作者，中间修改内容。
 - 订单页、讯息页右下角“+”：iOS 26 起为系统透明液态玻璃圆钮（clear glass），更早为系统灰色半透明圆钮；页面右上角多个按钮之间留间距，不再重叠。
-- 标题栏为 iOS 风格玻璃（`GlassPage`，Haze 毛玻璃模糊）：标题栏浮在内容上方，停在顶部时透明，内容滚上来后在标题栏下模糊透出。已套用：两端首页、订单、讯息、「我」、司机财务、后台各子页面、司机 / 车辆档案、设置、通知、订阅、隐私中心、权限、协议、个人资料、聊天信息、黑名单、所有全屏页面。后台子页面的面板各自滚动，暂从标题栏下方开始（不滚到标题栏下）。
+- 标题栏：**iOS 用系统原生 `UINavigationBar`**（标题、原生返回键、右上角 `UIBarButtonItem` 与 `UIMenu` 都由系统绘制；背景为系统毛玻璃，iOS 26 起按钮为系统液态玻璃），浮在内容上方，内容滚到标题栏下由系统模糊；页面放进标题栏的 `PlatformIconButton` / `PlatformMenuButton` / `HeaderTextButton` 会自动变成原生条目（`BarCollector`），通知铃铛角标为原生视图；被全屏页面盖住时收起。Android / 桌面用 `GlassPage` 的 Haze 毛玻璃（停在顶部时透明）。下拉刷新圈从标题栏下方出现。已套用：两端首页、订单、讯息、「我」、司机财务、后台各子页面、司机 / 车辆档案、设置、通知、订阅、隐私中心、权限、协议、个人资料、聊天信息、黑名单、所有全屏页面。后台子页面的面板各自滚动，暂从标题栏下方开始（不滚到标题栏下）。
 - 全屏页面（不是弹窗）：变更套餐 / 增购、企业资料、KYC、车辆认证、成员 KYC 重审、新建 / 编辑订单等都用 `FullScreenDialog`——在底部五页框架内（`FullScreenHostBox`）盖在当前页面上并隐藏底部栏，标题居中、返回在左上角。
 - 子页面右上角按钮：面板通过 `HeaderActions { ... }` 把按钮放进标题栏右上角——部门 / 分行「新增」为原生圆形 + 按钮（只有老板）；费用与报销、营运报表、趋势、进阶财务（应收账款 / 单车利润）的导出合并为一个圆形菜单按钮（Excel / CSV，`ExportMenuButton`）；进阶财务的应收账款 / 单车利润切换与期间也用原生筛选栏。司机档案的停用 / 恢复启用 / 通过 / 驳回放在右上角。
 - 卡片里的分段筛选栏（司机档案在职状态、车辆档案车型与状态等）在 iOS 用 Compose 画的 iOS 样式分段控件（`PlatformSegmented(onCard = true)` → `IosStyleSegmented`），浅色 / 深色都不会露出白 / 黑方块。
@@ -415,7 +415,7 @@
 | 项目 | 用途 | 位置 / 密钥 |
 |---|---|---|
 | Supabase（Postgres + Auth + Storage + Realtime） | 全部数据与权限 | 客户端只用 anon key |
-| Haze（开源库，Apache-2.0） | 标题栏毛玻璃效果（只在本机绘制，不传任何数据） | `gradle/libs.versions.toml` 的 `haze` |
+| Haze（开源库，Apache-2.0） | Android / 桌面标题栏毛玻璃效果（只在本机绘制，不传任何数据；iOS 用系统原生） | `gradle/libs.versions.toml` 的 `haze` |
 | Edge Function `ocr-document` | 证件识别（Google Cloud Vision） | `GOOGLE_CLOUD_API_KEY`（Supabase Secrets） |
 | Edge Function `places` | 地点搜索、周边地点 | 同上 |
 | Edge Function `static-map` | 静态地图图片（聊天位置、桌面版定位页与司机轨迹） | 同上 |

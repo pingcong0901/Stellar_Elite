@@ -1,5 +1,6 @@
 package com.transitpulse.designsystem
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -81,12 +82,26 @@ fun AutoRefresh(intervalMs: Long, vararg keys: Any?, block: suspend () -> Unit) 
 /** 下拉刷新。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RefreshableBox(onRefresh: suspend () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun RefreshableBox(
+    onRefresh: suspend () -> Unit,
+    modifier: Modifier = Modifier,
+    indicatorTop: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp(0f),
+    content: @Composable () -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
+    val state = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = { scope.launch { refreshing = true; runCatching { onRefresh() }; refreshing = false } },
         modifier = modifier,
+        state = state,
+        // 内容滚到浮动标题栏下面时，刷新圈要从标题栏下方出现，否则会被挡住
+        indicator = {
+            androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator(
+                state = state, isRefreshing = refreshing,
+                modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = indicatorTop),
+            )
+        },
     ) { content() }
 }

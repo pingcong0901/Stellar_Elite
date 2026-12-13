@@ -23,8 +23,8 @@ import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 
 /**
- * 带 iOS 风格玻璃标题栏的页面：标题栏浮在内容上方，内容可以滚到标题栏下面并模糊透出
- * （与 iOS 原生导航栏一致：停在顶部时透明，内容滚上来后呈毛玻璃）。
+ * 玻璃标题栏页面：标题栏浮在内容上方，内容可以滚到标题栏下面并模糊透出。
+ * iOS = 系统原生 UINavigationBar（系统毛玻璃，iOS 26 起液态玻璃按钮）；Android / 桌面 = Haze 模糊（停在顶部时透明）。
  *
  * [content] 收到标题栏高度 `top`，滚动容器要把它作为“滚动区内”的顶部留白
  * （`verticalScroll(...).padding(top = top)` 或 `LazyColumn(contentPadding = PaddingValues(top = top))`），
@@ -51,11 +51,12 @@ fun GlassPage(
         }
     }
     Box(modifier) {
-        Box(Modifier.fillMaxSize().hazeSource(haze)) { content(headerHeight) }
+        // iOS：标题栏是系统原生 UINavigationBar（系统毛玻璃），不用 Compose 模糊
+        Box(Modifier.fillMaxSize().then(if (hasNativeNavBar) Modifier else Modifier.hazeSource(haze))) { content(headerHeight) }
         Box(
             Modifier.align(Alignment.TopCenter).fillMaxWidth()
                 .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
-                .hazeBlur(HazeInput.Sources(haze), style),
+                .then(if (hasNativeNavBar) Modifier else Modifier.hazeBlur(HazeInput.Sources(haze), style)),
         ) { PageHeader(title, onBack, actions) }
     }
 }

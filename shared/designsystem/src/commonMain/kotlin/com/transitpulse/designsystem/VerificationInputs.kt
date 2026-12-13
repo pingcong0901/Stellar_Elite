@@ -118,7 +118,11 @@ fun FullScreenDialog(title: String, onDismiss: () -> Unit, content: @Composable 
         val key = remember { Any() }
         androidx.compose.runtime.DisposableEffect(host) {
             host.pages.add(key to {
-                CompositionLocalProvider(latestLocals) { FullScreenPage(latestTitle, { latestDismiss() }) { latestContent() } }
+                CompositionLocalProvider(latestLocals) {
+                    CompositionLocalProvider(LocalNavCovered provides host.covered(key)) {
+                        FullScreenPage(latestTitle, { latestDismiss() }) { latestContent() }
+                    }
+                }
             })
             onDispose { host.pages.removeAll { it.first === key } }
         }
