@@ -1,0 +1,15 @@
+{
+  "name": "stellar-elite",
+  "private": true,
+  "description": "星域臻旅 Stellar Elite（公司自营专属版）：司机端 + 运营后台 + Supabase 后端",
+  "scripts": {
+    "test": "vitest run",
+    "test:db": "scripts/db-test.sh",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "@se/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "星域臻旅：司机端与后台端共用的类型、状态机、链接、财务汇总、三语文案（纯 TypeScript，无依赖）",
+  "main": "src/index.ts",
+  "types": "src/index.ts"
+}

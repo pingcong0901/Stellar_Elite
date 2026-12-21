@@ -1,0 +1,21 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.next/
+out/
+dist/
+coverage/
+*.log
+.DS_Store
+# Expo / iOS 构建产物（ios/ android/ 由 expo prebuild 在 CI 生成，不入库）
+apps/driver/ios/
+apps/driver/android/
+apps/driver/.expo/
+*.ipa
+*.xcarchive
+*.p8
+*.p12
+*.mobileprovision
+*.keystore
+*.jks
