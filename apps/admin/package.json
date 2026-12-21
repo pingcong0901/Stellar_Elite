@@ -1,0 +1,28 @@
+{
+  "name": "@se/admin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "星域臻旅 运营后台（admin / dispatcher / finance）",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "npx serve out",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@se/shared": "file:../../packages/shared",
+    "@supabase/supabase-js": "2.119.2",
+    "next": "15.5.29",
+    "react": "19.2.9",
+    "react-dom": "19.2.9"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.1.18",
+    "@types/node": "22.20.7",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.7",
+    "tailwindcss": "4.1.18",
+    "typescript": "5.9.3"
+  }
+}

@@ -19,3 +19,5 @@ apps/driver/.expo/
 *.mobileprovision
 *.keystore
 *.jks
+next-env.d.ts
+*.tsbuildinfo
