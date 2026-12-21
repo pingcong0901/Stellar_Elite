@@ -1,0 +1,36 @@
+# 通用检查：共用包单测、数据库迁移 + RLS 测试、运营后台类型检查与构建
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 单元测试
+        run: |
+          npm ci
+          npx tsc -p tsconfig.json
+          npx vitest run
+      - name: 数据库迁移与 RLS 测试
+        run: scripts/db-test.sh
+      - name: 运营后台类型检查与构建
+        working-directory: apps/admin
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_SUPABASE_URL: https://example.invalid
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npx next build

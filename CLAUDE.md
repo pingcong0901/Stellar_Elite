@@ -56,6 +56,11 @@
 对内用中文：先结论，再依据，最后写需要谁做什么。代码注释和变量名沿用项目现有语言。
 
 ## 7. 项目要点
-- 新项目「星域臻旅 Stellar Elite」，仓库目前只有 README，还没有代码。
-- 第一个任务开始前，需求以 Issue / 任务单为准；开工后先把技术栈、目录结构、构建方式写进 `docs/项目笔记.md` 和本节。
-- **Supabase**：项目在老板的另一个 Supabase 账号里，当前连接器看不到。需要后端时先在 Issue 里问老板，不要自己新建或挑选。
+- 「星域臻旅 Stellar Elite」：公司**自营专属**的旅游与包车调度系统（单租户），含司机端与运营后台。不做多租户、公开注册、公开抢单池；不复用旧分支 `claude/gifted-johnson-vxaodn`（途脉 Transit Pulse）的代码或品牌。
+- 技术栈与目录（详见 `docs/项目笔记.md`）：
+  - `supabase/migrations/`：Postgres 迁移（文件名 `YYYYMMDDHHMMSS_se_<名称>.sql`），所有对象 `se_` 前缀；`supabase/functions/`：Edge Function；`supabase/tests/`：本地 RLS 测试
+  - `packages/shared/`：司机端与后台共用的 TypeScript（类型、状态机、三语文案、财务汇总、CSV）
+  - `apps/admin/`：运营后台，Next.js 静态站 + Tailwind
+  - `apps/driver/`：司机端，Expo / React Native（iOS 优先，兼顾 Android）
+- 测试：根目录 `npm ci && npx vitest run`；数据库 `scripts/db-test.sh`（本地临时 Postgres，不连线上）。
+- **Supabase**：Issue #1 中老板指定复用公司项目 `stellartechstudio`（ref `ujmetvuyevkcutzkxhuw`），只用 `se_` 前缀、不碰 `sts_*` / `so_*`。这与本条原先的「独立 Supabase 项目、不要混用」写法冲突，**待老板在 Issue #1 确认后再改本条**；确认前开发阶段不读不写任何线上项目。

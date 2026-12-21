@@ -1,0 +1,138 @@
+# 司机端 iOS：先跑单元测试，通过后构建并上传 TestFlight。
+# 上传需要的 GitHub Secrets（由老板在仓库 Settings → Secrets 配置，仓库里不放任何密钥）：
+#   ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_P8   App Store Connect API Key（P8 文件内容）
+#   SE_SUPABASE_URL / SE_SUPABASE_ANON_KEY    打包进 App 的 Supabase 地址和 anon key
+# 任一缺失：测试照跑，上传步骤安全跳过（不报错）。
+name: iOS TestFlight (Driver)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/driver/**"
+      - "packages/shared/**"
+      - "supabase/**"
+      - ".github/workflows/ios-testflight.yml"
+  pull_request:
+    paths:
+      - "apps/driver/**"
+      - "packages/shared/**"
+      - "supabase/**"
+      - ".github/workflows/ios-testflight.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: 单元测试
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 共用包与 Edge Function 单元测试
+        run: |
+          npm ci
+          npx tsc -p tsconfig.json
+          npx vitest run
+      - name: 数据库迁移与 RLS 测试（本地临时 Postgres）
+        run: scripts/db-test.sh
+      - name: 司机端类型检查与 JS 打包
+        working-directory: apps/driver
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: https://example.invalid
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+        run: |
+          npm ci
+          npx tsc --noEmit
+          CI=1 npx expo export --platform ios --output-dir /tmp/driver-export
+
+  testflight:
+    name: 构建并上传 TestFlight
+    needs: test
+    runs-on: macos-15
+    # 只在 main 分支推送或手动触发时上传；PR 不上传
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SE_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SE_SUPABASE_ANON_KEY }}
+      SE_IOS_BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - name: 检查 Secrets
+        id: gate
+        run: |
+          missing=""
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON_KEY; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice title=跳过 TestFlight 上传::缺少 Secrets:$missing（测试已通过，本次不上传）"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.gate.outputs.ready == 'true'
+        uses: actions/checkout@v4
+      - if: steps.gate.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 安装依赖并生成 iOS 工程
+        if: steps.gate.outputs.ready == 'true'
+        working-directory: apps/driver
+        run: |
+          npm ci
+          CI=1 npx expo prebuild -p ios --clean
+
+      - name: 写入 App Store Connect API Key（仅本次运行的临时目录）
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s' "$ASC_KEY_P8" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+
+      - name: Archive（自动签名，Team 77LZWATM28）
+        if: steps.gate.outputs.ready == 'true'
+        working-directory: apps/driver/ios
+        run: |
+          WS=$(ls -d *.xcworkspace | head -1)
+          SCHEME="${WS%.xcworkspace}"
+          xcodebuild archive \
+            -workspace "$WS" -scheme "$SCHEME" -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/driver.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="${SE_IOS_TEAM_ID:-77LZWATM28}" \
+            | tail -n 200
+
+      - name: 导出并上传 TestFlight
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/driver.xcarchive" \
+            -exportOptionsPlist apps/driver/ios-support/ExportOptions.plist \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: 清理密钥文件
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8
