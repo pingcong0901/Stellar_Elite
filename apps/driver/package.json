@@ -1,0 +1,32 @@
+{
+  "name": "@se/driver",
+  "version": "1.0.0",
+  "private": true,
+  "description": "星域臻旅 司机端（Expo / React Native，iOS 优先，兼顾 Android）",
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "ios": "expo run:ios",
+    "android": "expo run:android",
+    "typecheck": "tsc --noEmit",
+    "prebuild:ios": "expo prebuild -p ios --clean"
+  },
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@se/shared": "file:../../packages/shared",
+    "@supabase/supabase-js": "2.119.2",
+    "expo": "58.0.24",
+    "expo-image-picker": "58.0.10",
+    "expo-localization": "58.0.5",
+    "expo-location": "58.0.21",
+    "expo-status-bar": "58.0.5",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "5.11.1",
+    "react-native-url-polyfill": "2.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.18",
+    "typescript": "5.9.3"
+  }
+}

@@ -100,3 +100,36 @@ export function totalFinance(rows: FinanceRow[]): Omit<FinanceRow, "key"> {
     net_myr: sum((r) => r.net_myr),
   };
 }
+
+export interface DriverIncomeRow {
+  month: string;                 // YYYY-MM（马来西亚时间）
+  trips: number;                 // 已完成行程数
+  trip_amount_myr: number;       // 已完成行程的订单金额
+  approved_expenses_myr: number; // 已批准报销
+}
+
+/** 司机端「收入记录」：按月汇总已完成行程与已批准报销，新月份在前 */
+export function driverIncome(
+  orders: Pick<FinanceOrder, "pickup_at" | "status" | "amount_myr">[],
+  expenses: Pick<FinanceExpense, "incurred_at" | "amount_myr" | "status">[],
+): DriverIncomeRow[] {
+  const acc = new Map<string, { n: number; amt: number; exp: number }>();
+  const get = (k: string) => {
+    let v = acc.get(k);
+    if (!v) acc.set(k, (v = { n: 0, amt: 0, exp: 0 }));
+    return v;
+  };
+  for (const o of orders) {
+    if (o.status !== "completed") continue;
+    const g = get(businessDay(o.pickup_at).slice(0, 7));
+    g.n += 1;
+    g.amt += toCents(o.amount_myr);
+  }
+  for (const e of expenses) {
+    if (e.status !== "approved") continue;
+    get(businessDay(e.incurred_at).slice(0, 7)).exp += toCents(e.amount_myr);
+  }
+  return [...acc.entries()]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([month, v]) => ({ month, trips: v.n, trip_amount_myr: fromCents(v.amt), approved_expenses_myr: fromCents(v.exp) }));
+}

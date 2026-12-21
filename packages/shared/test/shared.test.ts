@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   appleMapsUrl, canAssign, canCancel, canTransition, csvCell, DRIVER_FLOW, estimateFare, expiryLevel,
   formatMYR, googleMapsUrl, isActiveTrip, MESSAGES, nextDriverStatus, normalizePhone, ORDER_STATUSES,
-  ORDER_TRANSITIONS, paymentStatusOf, summarizeFinance, t, telUrl, toCsv, totalFinance, wazeUrl, whatsappUrl,
+  ORDER_TRANSITIONS, paymentStatusOf, driverIncome, summarizeFinance, t, telUrl, toCsv, totalFinance, wazeUrl, whatsappUrl,
 } from "../src";
 
 describe("订单状态机", () => {
@@ -121,6 +121,26 @@ describe("财务台账", () => {
     expect(v.find((r) => r.key === "v1")).toMatchObject({ order_count: 1, receivable_myr: 200, expenses_myr: 12.3 });
     expect(v.find((r) => r.key === "-")).toMatchObject({ order_count: 1, expenses_myr: 5 });
     expect(totalFinance(m)).toEqual({ order_count: 3, receivable_myr: 450.5, received_myr: 250, outstanding_myr: 200.5, expenses_myr: 17.3, net_myr: 232.7 });
+  });
+});
+
+describe("司机收入记录", () => {
+  it("按月汇总，只算已完成行程和已批准报销，新月份在前", () => {
+    const rows = driverIncome(
+      [
+        { pickup_at: "2026-11-30T16:30:00Z", status: "completed", amount_myr: 100 }, // 马来西亚 12-01
+        { pickup_at: "2026-11-15T03:00:00Z", status: "completed", amount_myr: "80.5" },
+        { pickup_at: "2026-11-16T03:00:00Z", status: "cancelled", amount_myr: 999 },
+      ],
+      [
+        { incurred_at: "2026-12-02T03:00:00Z", amount_myr: 10, status: "approved" },
+        { incurred_at: "2026-12-02T03:00:00Z", amount_myr: 50, status: "rejected" },
+      ],
+    );
+    expect(rows).toEqual([
+      { month: "2026-12", trips: 1, trip_amount_myr: 100, approved_expenses_myr: 10 },
+      { month: "2026-11", trips: 1, trip_amount_myr: 80.5, approved_expenses_myr: 0 },
+    ]);
   });
 });
 
