@@ -1,0 +1,20 @@
+package com.transitpulse.driver
+
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import com.transitpulse.core.di.initStellarKoin
+import com.transitpulse.designsystem.installedDesktopBuildInfo
+import com.transitpulse.designsystem.transitPulseWindowIcon
+
+/** Windows / macOS 桌面版入口。安装版会检查下载站的 "driver_windows" / "driver_mac" 更新。 */
+fun main() {
+    initStellarKoin()
+    val buildInfo = installedDesktopBuildInfo("driver")
+    application {
+        Window(onCloseRequest = ::exitApplication, icon = transitPulseWindowIcon(), title = "途脉 · 司机", state = rememberWindowState(width = 420.dp, height = 860.dp)) {
+            DriverApp(buildInfo)
+        }
+    }
+}

@@ -1,0 +1,4 @@
+*.xcodeproj/
+iosApp/Info.plist
+build/
+DerivedData/
