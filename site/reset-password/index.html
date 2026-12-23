@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>途脉 · 重置密码</title>
+<meta name="theme-color" content="#020F38">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/" style="text-decoration:none">
+      <img src="/assets/icon-128.png" alt="" width="34" height="34">
+      <span>途脉 <small>Transit Pulse</small></span>
+    </a>
+    <div class="lang" role="group" aria-label="Language"></div>
+  </header>
+  <section class="card" id="content" aria-live="polite"></section>
+  <footer>© <span id="year"></span> Transit Pulse 途脉</footer>
+</div>
+<script>
+window.SE_AUTH_PAGE = {
+  kind: 'reset',
+  i18n: {
+    zh: {
+      title: '途脉 · 重置密码', checking: '正在验证链接…',
+      formTitle: '设置新密码', formSub: '为你的途脉账号设置一个新密码，设置后回到 App 用新密码登录。',
+      pw1: '新密码（至少 6 位）', pw2: '再次输入新密码', submit: '保存新密码',
+      tooShort: '密码至少 6 位', mismatch: '两次输入的密码不一致', samePassword: '新密码不能与原密码相同', failed: '保存失败，请稍后再试',
+      doneTitle: '密码已更新', doneSub: '请回到途脉 App，用新密码登录。此页面可以关闭。',
+      errTitle: '链接无法使用', errExpired: '链接已过期或已被使用。请在 App 登录页点“忘记密码？”重新发送邮件。',
+      errInvalid: '链接无效。请在 App 登录页点“忘记密码？”重新发送邮件。',
+      errNoToken: '请从重置密码邮件里的链接打开本页。若还没有收到邮件，请在 App 登录页点“忘记密码？”。'
+    },
+    en: {
+      title: 'Transit Pulse · Reset password', checking: 'Checking your link…',
+      formTitle: 'Set a new password', formSub: 'Choose a new password for your Transit Pulse account, then sign in with it in the app.',
+      pw1: 'New password (at least 6 characters)', pw2: 'Repeat new password', submit: 'Save new password',
+      tooShort: 'At least 6 characters', mismatch: 'The passwords do not match', samePassword: 'Choose a password different from your current one', failed: 'Could not save. Please try again later',
+      doneTitle: 'Password updated', doneSub: 'Go back to the Transit Pulse app and sign in with your new password. You can close this page.',
+      errTitle: 'This link can’t be used', errExpired: 'The link has expired or was already used. Tap “Forgot password?” on the app’s sign-in screen to get a new email.',
+      errInvalid: 'The link is invalid. Tap “Forgot password?” on the app’s sign-in screen to get a new email.',
+      errNoToken: 'Open this page from the link in your password reset email. No email yet? Tap “Forgot password?” on the app’s sign-in screen.'
+    },
+    ms: {
+      title: 'Transit Pulse · Tetapkan semula kata laluan', checking: 'Menyemak pautan anda…',
+      formTitle: 'Tetapkan kata laluan baharu', formSub: 'Pilih kata laluan baharu untuk akaun Transit Pulse anda, kemudian log masuk dalam aplikasi.',
+      pw1: 'Kata laluan baharu (sekurang-kurangnya 6 aksara)', pw2: 'Ulang kata laluan baharu', submit: 'Simpan kata laluan',
+      tooShort: 'Sekurang-kurangnya 6 aksara', mismatch: 'Kata laluan tidak sepadan', samePassword: 'Pilih kata laluan yang berbeza daripada yang sedia ada', failed: 'Gagal disimpan. Sila cuba lagi kemudian',
+      doneTitle: 'Kata laluan dikemas kini', doneSub: 'Kembali ke aplikasi Transit Pulse dan log masuk dengan kata laluan baharu. Anda boleh menutup halaman ini.',
+      errTitle: 'Pautan tidak boleh digunakan', errExpired: 'Pautan telah tamat tempoh atau sudah digunakan. Ketik “Lupa kata laluan?” di skrin log masuk aplikasi untuk e-mel baharu.',
+      errInvalid: 'Pautan tidak sah. Ketik “Lupa kata laluan?” di skrin log masuk aplikasi untuk e-mel baharu.',
+      errNoToken: 'Buka halaman ini daripada pautan dalam e-mel tetapan semula kata laluan. Belum terima e-mel? Ketik “Lupa kata laluan?” di skrin log masuk aplikasi.'
+    }
+  }
+};
+</script>
+<script src="/assets/auth-page.js"></script>
+</body>
+</html>
