@@ -37,6 +37,16 @@ android {
             keyAlias = "stellar-beta"
             keyPassword = "stellar-beta"
         }
+        // 正式（Google Play 上传）签名：密钥只放 GitHub Secrets，打包时由 release.yml 解码到临时文件并通过环境变量传入；
+        // 没有提供时正式版不签名（只打测试版）
+        System.getenv("UPLOAD_KEYSTORE_FILE")?.takeIf { it.isNotBlank() && file(it).exists() }?.let { path ->
+            create("upload") {
+                storeFile = file(path)
+                storePassword = System.getenv("UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("UPLOAD_KEY_ALIAS")
+                keyPassword = System.getenv("UPLOAD_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -47,13 +57,17 @@ android {
             versionNameSuffix = "-beta"
             manifestPlaceholders["appLabel"] = "途脉司机 Beta"
             signingConfig = signingConfigs.getByName("beta")
+            buildConfigField("String", "UPDATE_KEY", "\"driver\"")
             isMinifyEnabled = false
             matchingFallbacks += "release"
         }
         release {
-            isMinifyEnabled = true
+            // 与测试版一致不做混淆（测试版已在真机验证）；以后要开启 R8 需先在真机完整测一遍
+            isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // 正式签名待配置：密钥由负责人保管，打包时通过环境变量提供
+            signingConfigs.findByName("upload")?.let { signingConfig = it }
+            // Google Play 版只能由商店更新：不检查下载站新版本（UPDATE_KEY 为空即不提示）
+            buildConfigField("String", "UPDATE_KEY", "\"\"")
         }
     }
 

@@ -2,6 +2,7 @@ package com.transitpulse.core.data
 
 import com.transitpulse.core.model.AppNotification
 import com.transitpulse.core.model.ChatMessage
+import com.transitpulse.core.model.NewChatMessage
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.ListSerializer
@@ -68,6 +69,24 @@ class ChatLocalCache(val userId: String) {
     fun hasFile(path: String): Boolean = store?.read(attachmentFile(path)) != null
     fun file(path: String): ByteArray? = store?.read(attachmentFile(path))
     fun saveFile(path: String, bytes: ByteArray) { runCatching { store?.write(attachmentFile(path), bytes) } }
+}
+
+/** 本机待发讯息（没网时发出的讯息）：App 被关闭后重新打开会继续补发；附件内容另存在 [ChatLocalCache]。 */
+class ChatOutboxStore(private val userId: String) {
+    private val store get() = LocalStoreHolder.store
+    private val name get() = "chat_outbox_${userId.take(8)}.json"
+
+    fun read(): List<NewChatMessage> = store?.read(name)?.let {
+        runCatching { localJson.decodeFromString(ListSerializer(NewChatMessage.serializer()), it.decodeToString()) }.getOrNull()
+    } ?: emptyList()
+
+    fun write(list: List<NewChatMessage>) {
+        val s = store ?: return
+        runCatching {
+            if (list.isEmpty()) s.delete(name)
+            else s.write(name, localJson.encodeToString(ListSerializer(NewChatMessage.serializer()), list).encodeToByteArray())
+        }
+    }
 }
 
 /** 本机通知：关闭“同步数据”时服务器只保存 30 天，较早的通知留在本机。 */

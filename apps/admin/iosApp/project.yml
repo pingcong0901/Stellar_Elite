@@ -45,7 +45,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: zh-Hans
-        CFBundleLocalizations: [zh-Hans, en]
+        CFBundleLocalizations: [zh-Hans, en, ms]
         LSRequiresIPhoneOS: true
         # Google 地图 Key（限定本 Bundle ID）：CI 用 GitHub Secret MAPS_API_KEY_IOS 作为构建设置传入
         GMSApiKey: $(MAPS_API_KEY_IOS)

@@ -1,0 +1,6 @@
+/* 系统权限说明与 App 名称（en）；中文原文在 project.yml 的 Info.plist 设置，三语要同步修改 */
+"CFBundleDisplayName" = "Transit Pulse Admin";
+"NSLocationWhenInUseUsageDescription" = "The map on the Location page shows your current position by default (on this device only). You can also choose to send or share your location in chat. Your location is not uploaded or stored otherwise.";
+"NSCameraUsageDescription" = "Used to photograph documents for KYC and vehicle verification, and to take photos, record short videos and make video calls in chat.";
+"NSPhotoLibraryUsageDescription" = "Used to choose document photos for verification, and to send photos and videos in chat.";
+"NSMicrophoneUsageDescription" = "Used to record voice messages and short videos in chat, and for voice and video calls.";

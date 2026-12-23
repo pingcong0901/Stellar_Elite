@@ -1,0 +1,6 @@
+/* 系统权限说明与 App 名称（ms）；中文原文在 project.yml 的 Info.plist 设置，三语要同步修改 */
+"CFBundleDisplayName" = "Pentadbir Transit Pulse";
+"NSLocationWhenInUseUsageDescription" = "Peta di halaman Lokasi memaparkan kedudukan semasa anda secara lalai (pada peranti ini sahaja). Anda juga boleh memilih untuk menghantar atau berkongsi lokasi dalam sembang. Lokasi anda tidak dimuat naik atau disimpan selain itu.";
+"NSCameraUsageDescription" = "Digunakan untuk mengambil gambar dokumen bagi KYC dan pengesahan kenderaan, serta untuk mengambil gambar, merakam video pendek dan membuat panggilan video dalam sembang.";
+"NSPhotoLibraryUsageDescription" = "Digunakan untuk memilih gambar dokumen bagi pengesahan, serta untuk menghantar gambar dan video dalam sembang.";
+"NSMicrophoneUsageDescription" = "Digunakan untuk merakam mesej suara dan video pendek dalam sembang, serta untuk panggilan suara dan video.";

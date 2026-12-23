@@ -39,7 +39,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: zh-Hans
-        CFBundleLocalizations: [zh-Hans, en]
+        CFBundleLocalizations: [zh-Hans, en, ms]
         LSRequiresIPhoneOS: true
         # KYC / 车辆认证：拍摄或选择证件照片
         NSCameraUsageDescription: 用于拍摄证件完成 KYC 与车辆认证，以及在聊天中拍照、录制小视频和视频通话。

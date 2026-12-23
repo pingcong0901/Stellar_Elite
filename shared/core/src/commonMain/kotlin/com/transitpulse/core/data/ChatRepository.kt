@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -83,7 +84,7 @@ class ChatRepository(private val supabase: SupabaseClient) {
     private var local: ChatLocalCache? = null
     private fun localCache(): ChatLocalCache? {
         val me = myId ?: return null
-        return local?.takeIf { it.userId == me } ?: ChatLocalCache(me).also { local = it }
+        return local?.takeIf { it.userId == me } ?: ChatLocalCache(me).also { local = it; restoreOutbox(me, it) }
     }
 
     /** 收到 / 发出的讯息写进本机。 */
@@ -235,7 +236,26 @@ class ChatRepository(private val supabase: SupabaseClient) {
     // ---------- 发送（离线补发） ----------
 
     private val _outbox = MutableStateFlow<List<OutgoingMessage>>(emptyList())
-    val outbox: StateFlow<List<OutgoingMessage>> = _outbox.asStateFlow()
+    val outbox: StateFlow<List<OutgoingMessage>>
+        get() { localCache(); return _outbox.asStateFlow() }
+
+    /** 改动待发队列，同时写进本机（App 被关闭后重新打开继续补发）。 */
+    private fun updateOutbox(transform: (List<OutgoingMessage>) -> List<OutgoingMessage>) {
+        val list = _outbox.updateAndGet(transform)
+        val me = myId ?: return
+        ChatOutboxStore(me).write(list.filter { it.message.senderId == me }.map { it.message })
+    }
+
+    /** 换账号或重新打开 App：载入这个账号上次没发出去的讯息并补发（附件从本机读回，读不到就丢弃该条）。 */
+    private fun restoreOutbox(me: String, cache: ChatLocalCache) {
+        val saved = ChatOutboxStore(me).read().mapNotNull { m ->
+            val path = m.attachmentPath
+            if (path == null) OutgoingMessage(m, null)
+            else cache.file(path)?.let { OutgoingMessage(m, it) }
+        }
+        _outbox.value = saved
+        if (saved.isNotEmpty()) scope.launch { flush() }
+    }
 
     @OptIn(ExperimentalUuidApi::class)
     fun newId(): String = Uuid.random().toString()
@@ -248,7 +268,8 @@ class ChatRepository(private val supabase: SupabaseClient) {
     fun send(message: NewChatMessage, bytes: ByteArray? = null) {
         // 自己发出的讯息与附件先存本机（对方收到后服务器可能删除）
         if (bytes != null && message.attachmentPath != null) localCache()?.saveFile(message.attachmentPath, bytes)
-        _outbox.update { it + OutgoingMessage(message, bytes) }
+        localCache()
+        updateOutbox { it + OutgoingMessage(message, bytes) }
         scope.launch { flush() }
     }
 
@@ -261,7 +282,7 @@ class ChatRepository(private val supabase: SupabaseClient) {
                 val next = _outbox.value.firstOrNull() ?: return
                 val ok = runCatching { deliver(next) }.isSuccess
                 if (ok) {
-                    _outbox.update { list -> list.filterNot { it.message.id == next.message.id } }
+                    updateOutbox { list -> list.filterNot { it.message.id == next.message.id } }
                 } else {
                     _outbox.update { list -> list.map { if (it.message.id == next.message.id) it.copy(failed = true) else it } }
                     delay(5_000)
