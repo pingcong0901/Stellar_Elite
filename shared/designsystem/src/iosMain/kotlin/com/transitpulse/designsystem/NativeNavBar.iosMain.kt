@@ -34,6 +34,11 @@ import platform.UIKit.UINavigationBarDelegateProtocol
 import platform.UIKit.UINavigationItem
 import platform.UIKit.UINavigationItemBackButtonDisplayModeMinimal
 import platform.UIKit.NSLayoutConstraint
+import platform.UIKit.UIControl
+import platform.UIKit.UIView
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
+import kotlinx.cinterop.useContents
 import platform.UIKit.NSTextAlignmentCenter
 import platform.UIKit.UIAccessibilityTraitHeader
 import platform.UIKit.UIFont
@@ -78,17 +83,38 @@ private class NavBarHolder {
         accessibilityTraits = UIAccessibilityTraitHeader
         translatesAutoresizingMaskIntoConstraints = false
     }
-    var widthLimit: NSLayoutConstraint? = null
+    var leadingLimit: NSLayoutConstraint? = null
+    var trailingLimit: NSLayoutConstraint? = null
     var hasBack: Boolean? = null
     var signature: List<BarItem> = emptyList()
 }
 
 @OptIn(ExperimentalForeignApi::class)
-/** 两侧按钮大约占多宽（左右取较大值），标题在中间按这个宽度对称留白，长标题末尾省略。 */
-private fun sideInset(hasBack: Boolean, items: List<BarItem>): Double {
-    val left = if (hasBack) 60.0 else 16.0
-    val right = 16.0 + items.sumOf { if (it is BarItem.Label) it.label.length * 16.0 + 28.0 else 48.0 }
-    return maxOf(left, right) + 6.0
+/**
+ * 标题可用的左右边界：量出标题栏里返回键与右侧按钮（都是 UIControl）的实际位置。
+ * 标题优先居中；按钮太多放不下时宁可略偏，也不压到按钮上（长标题末尾省略）。
+ */
+private fun applyTitleLimits(bar: UINavigationBar, holder: NavBarHolder) {
+    bar.layoutIfNeeded()
+    val width = bar.bounds.useContents { size.width }
+    if (width <= 0.0) return
+    var left = 16.0
+    var right = width - 16.0
+    fun scan(v: UIView) {
+        if (v === holder.titleLabel) return
+        if (v is UIControl && !v.hidden && v.alpha > 0.01) {
+            v.convertRect(v.bounds, toView = bar).useContents {
+                val minX = origin.x; val maxX = origin.x + size.width
+                if (size.width > 0.0 && size.width < width / 2) {
+                    if (maxX <= width / 2) left = maxOf(left, maxX) else if (minX >= width / 2) right = minOf(right, minX)
+                }
+            }
+        }
+        v.subviews.forEach { scan(it as UIView) }
+    }
+    scan(bar)
+    holder.leadingLimit?.constant = left + 8.0
+    holder.trailingLimit?.constant = -(width - right + 8.0)
 }
 
 private fun barButton(item: BarItem, tint: UIColor, error: UIColor): UIBarButtonItem = when (item) {
@@ -156,11 +182,15 @@ internal actual fun NativeNavBar(title: String, onBack: (() -> Unit)?, collector
                 scrollEdgeAppearance = look
                 compactAppearance = look
                 addSubview(holder.titleLabel)
+                // 居中是“高优先级”而不是必须：放不下时让位给左右边界（不压按钮）
+                val center = holder.titleLabel.centerXAnchor.constraintEqualToAnchor(centerXAnchor).apply { priority = 750f }
+                holder.leadingLimit = holder.titleLabel.leadingAnchor.constraintGreaterThanOrEqualToAnchor(leadingAnchor, constant = 60.0)
+                holder.trailingLimit = holder.titleLabel.trailingAnchor.constraintLessThanOrEqualToAnchor(trailingAnchor, constant = -60.0)
                 NSLayoutConstraint.activateConstraints(listOf(
-                    holder.titleLabel.centerXAnchor.constraintEqualToAnchor(centerXAnchor),
+                    center,
                     holder.titleLabel.centerYAnchor.constraintEqualToAnchor(centerYAnchor),
+                    holder.leadingLimit!!, holder.trailingLimit!!,
                 ))
-                holder.widthLimit = holder.titleLabel.widthAnchor.constraintLessThanOrEqualToAnchor(widthAnchor, constant = -32.0).apply { active = true }
             }
         },
         update = { bar ->
@@ -180,8 +210,9 @@ internal actual fun NativeNavBar(title: String, onBack: (() -> Unit)?, collector
                 holder.item.rightBarButtonItems = items.reversed().map { barButton(it, tint, error) }
                 holder.signature = items
             }
-            holder.widthLimit?.constant = -2 * sideInset(hasBack, items)
             bar.bringSubviewToFront(holder.titleLabel)
+            // 等系统把按钮排好后再量边界（同步量时按钮还没布局）
+            dispatch_async(dispatch_get_main_queue()) { applyTitleLimits(bar, holder) }
         },
         modifier = modifier,
         // 放在 Compose 内容之上，系统毛玻璃才能透出下面滚动的内容
