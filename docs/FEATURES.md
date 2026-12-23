@@ -8,7 +8,7 @@
 > - **🔒UI** = 目前只在界面上限制，如要严格收费，需补数据库限制；
 > - **全部套餐** = 现在不受套餐限制，所有已开通的公司都能用。将来可以考虑把它们放进套餐或加购（见第 9 节）。
 
-最后更新：2026-12-08（司机端当前任务卡片、客户 WhatsApp / 微信号）
+最后更新：2026-12-23（上架准备：iOS 隐私清单与三语权限说明、离线待发讯息保存在本机、Google Play 正式签名 AAB）
 
 ---
 
@@ -451,7 +451,11 @@
 - 聊天的位置页用静态地图图片，不能拖动（司机端没有地图 SDK）。
 - 相册编辑只支持照片（旋转、正方形裁切），不支持视频编辑。
 - 聊天文件上限暂定 50MB（原计划 2GB，需要更高的存储方案）。
-- 离线待发讯息只保存在内存里，App 被关闭后会丢失。
+- 离线待发讯息保存在本机（`ChatOutboxStore`），App 被关闭后重新打开会继续补发；附件内容读不回来的那条会被丢弃。
+- **上架准备**：
+  - iOS 两端已有隐私清单 `PrivacyInfo.xcprivacy`（不跟踪；收集的资料只用于 App 功能），系统权限说明与 App 名称有中 / 英 / 马来三语（`en.lproj`、`ms.lproj` 的 `InfoPlist.strings`）；App Store Connect 的「App 隐私」问卷要按隐私清单填写。
+  - Android 正式版（Google Play）：`release.yml` 在设置了上传密钥 Secrets 后打 `.aab`（见 `distribution/signing/README.md`），不混淆（与已真机验证的测试版一致）；Play 版不检查下载站新版本。
+  - 桌面版 `.msi` / `.dmg` 还没有代码签名与苹果公证：Windows 会出现 SmartScreen 提示，macOS 需右键打开；正式发布需要购买 Windows 代码签名证书与 Apple Developer ID 证书。
 - 腾讯云人脸核身（KYC 活体）：等腾讯云申请批准后接入。
 - 生产环境已同步到迁移 `20261225000000_order_customer_contacts.sql`（2026-12-08），Edge Functions（`ocr-document`、`places`、`static-map`、`company-api`、`privacy-purge`、`trtc-usersig`、`push-dispatch`）已部署，pg_cron `purge-expired-data`、`purge-location-track`、`purge_chat_lifecycle` 已排程；推送后工作流「部署 Edge Functions」自动部署函数。
 - 客户端（乘客端）：已有下单功能，但第一阶段不发布；以后只能做「企业专属入口」。

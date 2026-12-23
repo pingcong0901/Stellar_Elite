@@ -1,0 +1,7 @@
+/* 系统权限说明与 App 名称（en）；中文原文在 project.yml 的 Info.plist 设置，三语要同步修改 */
+"CFBundleDisplayName" = "Transit Pulse Driver";
+"NSLocationWhenInUseUsageDescription" = "While you are on duty, your location is shared with your transport company for dispatching. Sharing stops and is cleared when you go off duty. You can also choose to send or share your location in chat.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "While you are on duty, your location is shared with your transport company for dispatching even when the app is in the background or not in use. Sharing stops and is cleared when you go off duty. Platform administrators cannot see your location.";
+"NSCameraUsageDescription" = "Used to photograph documents for KYC and vehicle verification, and to take photos, record short videos and make video calls in chat.";
+"NSPhotoLibraryUsageDescription" = "Used to choose document photos for verification, and to send photos and videos in chat.";
+"NSMicrophoneUsageDescription" = "Used to record voice messages and short videos in chat, and for voice and video calls.";
