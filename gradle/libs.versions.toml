@@ -1,5 +1,4 @@
 [versions]
-haze = "2.2.0"
 maps-compose = "9.0.1"
 play-services-maps = "20.1.0"
 kotlin = "2.4.21"
@@ -25,8 +24,6 @@ firebase-messaging = "26.0.2"
 
 [libraries]
 # 标题栏 iOS 风格毛玻璃（内容滚到标题下方时模糊透出）
-haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
-haze-blur = { module = "dev.chrisbanes.haze:haze-blur", version.ref = "haze" }
 google-maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "maps-compose" }
 google-play-services-maps = { module = "com.google.android.gms:play-services-maps", version.ref = "play-services-maps" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }

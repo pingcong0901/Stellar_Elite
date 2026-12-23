@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package com.transitpulse.designsystem
 
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +33,17 @@ import platform.UIKit.UINavigationBarAppearance
 import platform.UIKit.UINavigationBarDelegateProtocol
 import platform.UIKit.UINavigationItem
 import platform.UIKit.UINavigationItemBackButtonDisplayModeMinimal
+import platform.UIKit.NSLayoutConstraint
+import platform.UIKit.NSTextAlignmentCenter
+import platform.UIKit.UIAccessibilityTraitHeader
+import platform.UIKit.UIFont
+import platform.UIKit.UIFontWeightSemibold
+import platform.UIKit.UILabel
+import platform.UIKit.NSLineBreakByTruncatingTail
 import platform.UIKit.accessibilityLabel
+import platform.UIKit.labelColor
+import platform.UIKit.accessibilityTraits
+import platform.UIKit.isAccessibilityElement
 import platform.darwin.NSObject
 
 private val navIosMajor: Int = UIDevice.currentDevice.systemVersion.substringBefore('.').toIntOrNull() ?: 0
@@ -56,11 +68,29 @@ private class NavBarHolder {
         backButtonDisplayMode = UINavigationItemBackButtonDisplayModeMinimal
     }
     val item = UINavigationItem(title = "")
+    /** 标题自己画在标题栏正中：系统标题在右侧按钮多时会被挤到左边，界面规范要求标题永远居中。 */
+    val titleLabel = UILabel().apply {
+        font = UIFont.systemFontOfSize(17.0, weight = UIFontWeightSemibold)
+        textColor = UIColor.labelColor
+        textAlignment = NSTextAlignmentCenter
+        lineBreakMode = NSLineBreakByTruncatingTail
+        isAccessibilityElement = true
+        accessibilityTraits = UIAccessibilityTraitHeader
+        translatesAutoresizingMaskIntoConstraints = false
+    }
+    var widthLimit: NSLayoutConstraint? = null
     var hasBack: Boolean? = null
     var signature: List<BarItem> = emptyList()
 }
 
 @OptIn(ExperimentalForeignApi::class)
+/** 两侧按钮大约占多宽（左右取较大值），标题在中间按这个宽度对称留白，长标题末尾省略。 */
+private fun sideInset(hasBack: Boolean, items: List<BarItem>): Double {
+    val left = if (hasBack) 60.0 else 16.0
+    val right = 16.0 + items.sumOf { if (it is BarItem.Label) it.label.length * 16.0 + 28.0 else 48.0 }
+    return maxOf(left, right) + 6.0
+}
+
 private fun barButton(item: BarItem, tint: UIColor, error: UIColor): UIBarButtonItem = when (item) {
     is BarItem.Icon -> if (item.badge > 0 && navIosMajor >= 26) {
         // iOS 26：系统标题栏按钮自带角标（UIBarButtonItem.badge，Kotlin 绑定没有 setter，用 KVC 设置）
@@ -125,13 +155,20 @@ internal actual fun NativeNavBar(title: String, onBack: (() -> Unit)?, collector
                 standardAppearance = look
                 scrollEdgeAppearance = look
                 compactAppearance = look
+                addSubview(holder.titleLabel)
+                NSLayoutConstraint.activateConstraints(listOf(
+                    holder.titleLabel.centerXAnchor.constraintEqualToAnchor(centerXAnchor),
+                    holder.titleLabel.centerYAnchor.constraintEqualToAnchor(centerYAnchor),
+                ))
+                holder.widthLimit = holder.titleLabel.widthAnchor.constraintLessThanOrEqualToAnchor(widthAnchor, constant = -32.0).apply { active = true }
             }
         },
         update = { bar ->
             // 跟随 App 内选择的浅色 / 深色
             bar.overrideUserInterfaceStyle = style
             bar.tintColor = tint
-            holder.item.title = title
+            holder.titleLabel.text = title
+            holder.titleLabel.accessibilityLabel = title
             val hasBack = onBack != null
             if (holder.hasBack != hasBack) {
                 // 有返回：先放一个空标题的上一级条目，系统就会画出原生返回键（只显示箭头）
@@ -143,6 +180,8 @@ internal actual fun NativeNavBar(title: String, onBack: (() -> Unit)?, collector
                 holder.item.rightBarButtonItems = items.reversed().map { barButton(it, tint, error) }
                 holder.signature = items
             }
+            holder.widthLimit?.constant = -2 * sideInset(hasBack, items)
+            bar.bringSubviewToFront(holder.titleLabel)
         },
         modifier = modifier,
         // 放在 Compose 内容之上，系统毛玻璃才能透出下面滚动的内容

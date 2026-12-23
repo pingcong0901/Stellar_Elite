@@ -1,5 +1,6 @@
 package com.transitpulse.designsystem
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,16 +16,11 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.hazeBlur
 
 /**
- * 玻璃标题栏页面：标题栏浮在内容上方，内容可以滚到标题栏下面并模糊透出。
- * iOS = 系统原生 UINavigationBar（系统毛玻璃，iOS 26 起液态玻璃按钮）；Android / 桌面 = Haze 模糊（停在顶部时透明）。
+ * 浮动标题栏页面：标题栏浮在内容上方，内容可以滚到标题栏下面。
+ * iOS = 系统原生 UINavigationBar（系统材质背景，iOS 26 起液态玻璃按钮）；
+ * Android / 桌面 = 与页面同色的纯色标题栏（界面规范：不自绘毛玻璃）。
  *
  * [content] 收到标题栏高度 `top`，滚动容器要把它作为“滚动区内”的顶部留白
  * （`verticalScroll(...).padding(top = top)` 或 `LazyColumn(contentPadding = PaddingValues(top = top))`），
@@ -38,25 +34,15 @@ fun GlassPage(
     actions: @Composable () -> Unit = {},
     content: @Composable (top: Dp) -> Unit,
 ) {
-    val haze = rememberHazeState()
     val density = LocalDensity.current
     var headerHeight by remember { mutableStateOf(60.dp) }
     val background = MaterialTheme.colorScheme.background
-    val style = remember(background) {
-        HazeBlurStyle {
-            blurRadius(24.dp)
-            backgroundColor(background)
-            colorEffects(listOf(HazeColorEffect.tint(background.copy(alpha = 0.62f))))
-            noiseFactor(0f)
-        }
-    }
     Box(modifier) {
-        // iOS：标题栏是系统原生 UINavigationBar（系统毛玻璃），不用 Compose 模糊
-        Box(Modifier.fillMaxSize().then(if (hasNativeNavBar) Modifier else Modifier.hazeSource(haze))) { content(headerHeight) }
+        Box(Modifier.fillMaxSize()) { content(headerHeight) }
         Box(
             Modifier.align(Alignment.TopCenter).fillMaxWidth()
                 .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
-                .then(if (hasNativeNavBar) Modifier else Modifier.hazeBlur(HazeInput.Sources(haze), style)),
+                .then(if (hasNativeNavBar) Modifier else Modifier.background(background)),
         ) { PageHeader(title, onBack, actions) }
     }
 }
