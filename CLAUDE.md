@@ -85,5 +85,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/supabase_stub.sql \
   -f supabase/migrations/20261224000100_legal_v1_5.sql \
   -f supabase/tests/legal_v1_5_test.sql \
   -f supabase/migrations/20261225000000_order_customer_contacts.sql \
-  -f supabase/tests/order_customer_contacts_test.sql   # 数据库测试（空 Postgres 16）
+  -f supabase/tests/order_customer_contacts_test.sql \
+  -f supabase/migrations/20261226000000_fk_indexes.sql \
+  -f supabase/tests/fk_indexes_test.sql   # 数据库测试（空 Postgres 16）
 ```

@@ -122,7 +122,17 @@ psql -v ON_ERROR_STOP=1 \
   -f supabase/migrations/20261222000000_sync_single_device.sql \
   -f supabase/tests/sync_single_device_test.sql \
   -f supabase/migrations/20261222000100_legal_v1_4.sql \
-  -f supabase/tests/legal_v1_4_test.sql
+  -f supabase/tests/legal_v1_4_test.sql \
+  -f supabase/migrations/20261223000000_document_authenticity.sql \
+  -f supabase/tests/document_authenticity_test.sql \
+  -f supabase/migrations/20261224000000_driver_vehicle_profiles.sql \
+  -f supabase/tests/driver_vehicle_profiles_test.sql \
+  -f supabase/migrations/20261224000100_legal_v1_5.sql \
+  -f supabase/tests/legal_v1_5_test.sql \
+  -f supabase/migrations/20261225000000_order_customer_contacts.sql \
+  -f supabase/tests/order_customer_contacts_test.sql \
+  -f supabase/migrations/20261226000000_fk_indexes.sql \
+  -f supabase/tests/fk_indexes_test.sql
 
 # 连真实 Supabase 的端到端联调（会注册临时的 qa.*@stellarelite.test 公司与司机，需要一个平台管理员账号；跑完自动删除测试公司）
 STELLAR_LIVE_TEST=1 STELLAR_ADMIN_EMAIL=你的管理员邮箱 STELLAR_ADMIN_PASSWORD=密码 \

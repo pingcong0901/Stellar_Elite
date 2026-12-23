@@ -8,7 +8,7 @@
 > - **🔒UI** = 目前只在界面上限制，如要严格收费，需补数据库限制；
 > - **全部套餐** = 现在不受套餐限制，所有已开通的公司都能用。将来可以考虑把它们放进套餐或加购（见第 9 节）。
 
-最后更新：2026-12-23（上架准备：iOS 隐私清单与三语权限说明、离线待发讯息保存在本机、Google Play 正式签名 AAB）
+最后更新：2026-12-23（交付整理：iOS 标题固定居中、安卓 / 桌面纯色标题栏、外键索引迁移、交付文档）
 
 ---
 
@@ -312,7 +312,7 @@
 ### 3.17 界面规范（两端共用）
 - 操作日志：顶部搜索框（操作者、对象、修改内容），下面筛选栏（全部 / 新增 / 修改 / 删除），每条记录一张卡片——左上日期时间、右上动作，日期下方操作者，中间修改内容。
 - 订单页、讯息页右下角“+”：iOS 26 起为系统透明液态玻璃圆钮（clear glass），更早为系统灰色半透明圆钮；页面右上角多个按钮之间留间距，不再重叠。
-- 标题栏：**iOS 用系统原生 `UINavigationBar`**（标题、原生返回键、右上角 `UIBarButtonItem` 与 `UIMenu` 都由系统绘制；背景为系统毛玻璃，iOS 26 起按钮为系统液态玻璃），浮在内容上方，内容滚到标题栏下由系统模糊；页面放进标题栏的 `PlatformIconButton` / `PlatformMenuButton` / `HeaderTextButton` 会自动变成原生条目（`BarCollector`），通知铃铛角标为原生视图；被全屏页面盖住时收起。Android / 桌面用 `GlassPage` 的 Haze 毛玻璃（停在顶部时透明）。下拉刷新圈从标题栏下方出现。已套用：两端首页、订单、讯息、「我」、司机财务、后台各子页面、司机 / 车辆档案、设置、通知、订阅、隐私中心、权限、协议、个人资料、聊天信息、黑名单、所有全屏页面。后台子页面的面板各自滚动，暂从标题栏下方开始（不滚到标题栏下）。
+- 标题栏：**iOS 用系统原生 `UINavigationBar`**（原生返回键、右上角 `UIBarButtonItem` 与 `UIMenu` 都由系统绘制；背景为系统材质，iOS 26 起按钮为系统液态玻璃；标题固定画在标题栏正中，右侧按钮多时也不会被系统挤到左边，过长时末尾省略），浮在内容上方，内容滚到标题栏下由系统模糊；页面放进标题栏的 `PlatformIconButton` / `PlatformMenuButton` / `HeaderTextButton` 会自动变成原生条目（`BarCollector`），通知铃铛角标为原生视图；被全屏页面盖住时收起。Android / 桌面为与页面同色的纯色标题栏（界面规范不自绘毛玻璃），标题同样居中。下拉刷新圈从标题栏下方出现。已套用：两端首页、订单、讯息、「我」、司机财务、后台各子页面、司机 / 车辆档案、设置、通知、订阅、隐私中心、权限、协议、个人资料、聊天信息、黑名单、所有全屏页面。后台子页面的面板各自滚动，暂从标题栏下方开始（不滚到标题栏下）。
 - **iOS 原生优先**：凡是 iOS 有原生控件的都用原生——
   - 表单类弹窗全部改为全屏页面（`FullScreenDialog`，原生标题栏，保存 / 确认等按钮在右上角 `HeaderTextButton`）：订单详情、派车、收款、行程记录、取消订单、排班、费用 / 报销、驳回报销、部门 / 分行、管理者权限、批量收款、API 密钥、保养记录、企业文件、操作日志、SOS、忘记密码、协议全文等；
   - 纯确认 / 提示用原生 `UIAlertController`（`PlatformAlert`）：移除管理者、关闭同步讯息、更新提示、只有老板可添加车辆、性别选择；
@@ -423,7 +423,6 @@
 | 项目 | 用途 | 位置 / 密钥 |
 |---|---|---|
 | Supabase（Postgres + Auth + Storage + Realtime） | 全部数据与权限 | 客户端只用 anon key |
-| Haze（开源库，Apache-2.0） | Android / 桌面标题栏毛玻璃效果（只在本机绘制，不传任何数据；iOS 用系统原生） | `gradle/libs.versions.toml` 的 `haze` |
 | Edge Function `ocr-document` | 证件识别（Google Cloud Vision） | `GOOGLE_CLOUD_API_KEY`（Supabase Secrets） |
 | Edge Function `places` | 地点搜索、周边地点 | 同上 |
 | Edge Function `static-map` | 静态地图图片（聊天位置、桌面版定位页与司机轨迹） | 同上 |
@@ -452,6 +451,8 @@
 - 相册编辑只支持照片（旋转、正方形裁切），不支持视频编辑。
 - 聊天文件上限暂定 50MB（原计划 2GB，需要更高的存储方案）。
 - 离线待发讯息保存在本机（`ChatOutboxStore`），App 被关闭后重新打开会继续补发；附件内容读不回来的那条会被丢弃。
+- 交付文件：根目录 `PLAN.md`、`DECISIONS.md`、`QA_REPORT.md`、`HANDOFF.md`、`project-brief.md`；`docs/` 另有隐私政策、用户协议、使用手册（正文从数据库导出）、部署说明、环境配置说明。
+- 数据库：所有外键都有索引（迁移 `20261226000000_fk_indexes.sql`，测试 `fk_indexes_test.sql` 防止遗漏）。
 - **上架准备**：
   - iOS 两端已有隐私清单 `PrivacyInfo.xcprivacy`（不跟踪；收集的资料只用于 App 功能），系统权限说明与 App 名称有中 / 英 / 马来三语（`en.lproj`、`ms.lproj` 的 `InfoPlist.strings`）；App Store Connect 的「App 隐私」问卷要按隐私清单填写。
   - Android 正式版（Google Play）：`release.yml` 在设置了上传密钥 Secrets 后打 `.aab`（见 `distribution/signing/README.md`），不混淆（与已真机验证的测试版一致）；Play 版不检查下载站新版本。
